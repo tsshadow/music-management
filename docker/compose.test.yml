@@ -191,6 +191,9 @@ services:
       LMS_MUSIC_MANAGEMENT_API_KEY: test-api-key
       # As in the lms stack: music-manager's portrait folder, kept on every scan (bug report 139).
       LMS_ARTIST_IMAGE_MANAGED_DIRECTORY: /music/artists
+      # As in the lms stack: look behind loopback and the Docker networks only (issue #13).
+      LMS_BEHIND_REVERSE_PROXY: "true"
+      LMS_TRUSTED_PROXIES: "127.0.0.1,::1,172.16.0.0/12"
     ports:
       - "${MUMA_TEST_PORT_LMS:-15082}:5082"
     healthcheck:

@@ -307,10 +307,14 @@ only `X-Forwarded-For` entry, dropping whatever the client sent. Before Septembe
 so every such login came from the LMS container and could only be limited per account
 (bug report [079](bug-reports/079-google-login-unverified-email-and-lms-login-limit.md)).
 
-"The address LMS resolved" is the TCP peer unless LMS is told to look behind the proxy in front of
-it: `behind-reverse-proxy = true` in `lms.conf`, with that proxy (Nginx Proxy Manager) in
-`trusted-proxies` (Wt accepts CIDR ranges). Without that, LMS reports the proxy's address, MuMa sees
-a trusted hop and keys on it -- no worse than before, but not per client.
+"The address LMS resolved" is the TCP peer unless the peer is a proxy LMS trusts. The lms stack
+turns this on (`LMS_BEHIND_REVERSE_PROXY`, default `true`) and trusts loopback, the Docker networks
+and `NGINX_TRUSTED_PROXY` (`LMS_TRUSTED_PROXIES`), the same set nginx trusts. From such a peer LMS
+reads `X-Forwarded-For` from the right and takes the first address that is not itself a trusted
+proxy, so an address a client puts in front of the chain is never taken
+([docs/designs/lms-reverse-proxy/](designs/lms-reverse-proxy/technical.md), issue #13). Without
+`NGINX_TRUSTED_PROXY`, LMS reports Nginx Proxy Manager's address for lms.<domain>, and MuMa keys on
+that.
 
 MuMa believes `X-Forwarded-For` only from a trusted peer: one on `AUTH_TRUSTED_PROXIES` or a
 request carrying the system key. The default is loopback plus `connected`, the IPv4 networks the

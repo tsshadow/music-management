@@ -61,8 +61,38 @@ if [ -z "${TIDY_JOBS:-}" ]; then
     [ "$TIDY_JOBS" -gt "$TIDY_CORES" ] && TIDY_JOBS=$TIDY_CORES
 fi
 
+# On a merge request only the translation units the change touches are
+# analysed (scripts/ci/clang_tidy_scope.py, issue #262): a full run takes 5 to
+# 17 minutes. develop and the release branches have no diff base here and keep
+# the full run, and so does a change to the build files, the baseline or these
+# scripts. TIDY_FULL=1 forces a full run. The baseline check fails only on new
+# findings, so the files left out cannot fail it.
+TIDY_FILES=""
+if [ "$MODE" = check ] && [ -n "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}" ] && [ "${TIDY_FULL:-0}" != "1" ]; then
+    BASE="$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+    # The clone is shallow, so the merge base may not be in it.
+    if ! git -C "$ROOT_DIR" cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+        git -C "$ROOT_DIR" fetch --quiet --depth=200 origin "$BASE" 2>/dev/null || true
+    fi
+    if CHANGED="$(git -C "$ROOT_DIR" diff --name-only "$BASE" HEAD 2>/dev/null)"; then
+        TIDY_FILES="$(printf '%s\n' "$CHANGED" | python3 "$ROOT_DIR/scripts/ci/clang_tidy_scope.py" "$ROOT_DIR")"
+        if [ -z "$TIDY_FILES" ]; then
+            echo "--- Merge request changes no C++ translation unit; nothing to analyse ---"
+            exit 0
+        fi
+        [ "$TIDY_FILES" = "FULL" ] && TIDY_FILES=""
+    else
+        echo "--- Could not diff against ${BASE}; running the full analysis ---"
+    fi
+fi
+
 echo "--- Running clang-tidy over the MuMa Server sources ---"
 echo "--- Host: ${TIDY_CORES} cores, ${TIDY_MEM_GB}GB -> -j${TIDY_JOBS} ---"
+if [ -n "$TIDY_FILES" ]; then
+    echo "--- Merge request: $(printf '%s\n' "$TIDY_FILES" | wc -l) changed translation unit(s) ---"
+else
+    echo "--- Full run: every translation unit ---"
+fi
 
 docker run --rm \
     -u "$(id -u):$(id -g)" \
@@ -70,6 +100,7 @@ docker run --rm \
     -v "$ROOT_DIR:/repo" \
     -w /src \
     -e TIDY_JOBS="$TIDY_JOBS" \
+    -e TIDY_FILES="$TIDY_FILES" \
     "$CPP_TIDY_IMAGE" \
     sh -c '
 set -e
@@ -87,8 +118,11 @@ cmake -S /src -B /tmp/tidybuild \
 echo "--- $(python3 -c "import json;print(len(json.load(open(\"/tmp/tidybuild/compile_commands.json\"))))") translation units, -j${TIDY_JOBS} ---"
 
 # run-clang-tidy exits non-zero whenever it emitted anything; the baseline
-# decides pass or fail, so its status is not the answer here.
-run-clang-tidy -p /tmp/tidybuild -j "$TIDY_JOBS" -quiet >/repo/clang-tidy.log 2>&1 || true
+# decides pass or fail, so its status is not the answer here. TIDY_FILES holds
+# one regex per line and no spaces, so the unquoted expansion splits it; set -f
+# keeps the shell from reading a regex as a file pattern.
+set -f
+run-clang-tidy -p /tmp/tidybuild -j "$TIDY_JOBS" -quiet $TIDY_FILES >/repo/clang-tidy.log 2>&1 || true
 '
 
 echo "--- Comparing against the baseline ---"

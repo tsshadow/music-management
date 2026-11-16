@@ -135,6 +135,10 @@ identical line in the same place counts as new. "We do that elsewhere too" does 
 it. It used SHA-1 for a fingerprint. That is technically harmless. But an exception as the first line in
 a file whose job is to let nothing through is the wrong start. It uses SHA-256 now.
 
+The image is pinned to a semgrep version, and Renovate moves the pin. The rule set comes from
+semgrep's registry once a day and stays in a cache on the runner. If the registry is down, the scan
+uses the cached copy. No unit test job waits for this scan, so a slow scan does not delay the tests.
+
 Details: `scripts/ci/sast.sh`, job `security:sast`.
 
 ---

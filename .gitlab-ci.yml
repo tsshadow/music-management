@@ -391,6 +391,12 @@ server:format:
 # than the wall -- see the parallelism block in scripts/test/muma-server-tidy.sh
 # -- but the runner also has every other job of the pipeline on it, so the
 # margin is worth having on a job that gates nothing downstream.
+#
+# On a merge request it analyses only the translation units the change touches
+# (scripts/ci/clang_tidy_scope.py): a changed .cpp, and every .cpp that
+# includes a changed header. A change to the build files, .clang-tidy, the
+# baseline or the tidy scripts still gets the full run, and so do develop and
+# the release branches (issue #262).
 server:lint:
   stage: quality
   timeout: 45m
@@ -408,6 +414,7 @@ server:lint:
         - docker/Dockerfile-cpp-tidy
         - scripts/test/muma-server-tidy.sh
         - scripts/ci/clang_tidy_baseline.py
+        - scripts/ci/clang_tidy_scope.py
         - .gitlab-ci.yml
   script:
     - ./scripts/test/muma-server-tidy.sh
@@ -513,9 +520,11 @@ security:dependency-audit:
 # per rule, so this is green today and goes red only on something new -- which
 # is the only way a scanner stays worth reading.
 #
-# It does fetch its rules from semgrep's registry, so a registry outage fails
-# the job. That is the same class of dependency as the container registry every
-# other job already pulls from, and .infra_retry covers a blip.
+# The rule pack comes from semgrep's registry, cached on the runner for a day,
+# and the image is pinned to a version (scripts/ci/sast.sh). A registry outage
+# falls back to the cached pack. No unit job waits for this one (their `needs:`
+# name only their own component), so a slow scan no longer delays the tests:
+# on merge requests it ended the quality stage in 15 of 30 pipelines (#262).
 security:sast:
   stage: quality
   timeout: 15m
@@ -678,11 +687,26 @@ runner:disk-janitor:
     - ./scripts/ci/disk-janitor.sh
 
 # --- Unit tests -------------------------------------------------------------
+#
+# Each unit job waits for the format and lint jobs of its own component only,
+# not for the whole quality stage. Without `needs:` they started when the
+# slowest quality job was done, and on merge requests that was security:sast
+# or server:lint in most pipelines: 206 s median before a single test ran
+# (issue #262). A lint failure in one component no longer holds back the tests
+# of another; the pipeline is still red until every job is green.
+#
+# server:unit does not wait for server:lint. That is clang-tidy, 5 to 17
+# minutes, and nothing in the build uses its result.
 
 backend:unit:
   stage: unit
   timeout: 20m
   retry: !reference [.infra_retry, retry]
+  needs:
+    - job: backend:format
+      optional: true
+    - job: backend:lint
+      optional: true
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
@@ -762,6 +786,9 @@ server:unit:
   # needs only a Docker daemon. It is also the longest job in the pipeline, which
   # makes it the one worth handing to a spare 16-core host when there is one.
   tags: !reference [.fast_runner, tags]
+  needs:
+    - job: server:format
+      optional: true
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
@@ -833,6 +860,11 @@ frontend:unit:
   timeout: 15m
   retry: !reference [.infra_retry, retry]
   cache: !reference [.npm_cache, cache]
+  needs:
+    - job: frontend:format
+      optional: true
+    - job: frontend:lint
+      optional: true
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
@@ -976,9 +1008,16 @@ mobile:lint:
     - ./scripts/test/muma-mobile-lint.sh
   after_script: !reference [.mobile_container, after_script]
 
+# Waits for mobile:format only, not for mobile:lint. The resource group still
+# runs one mobile job at a time, but unit no longer sits behind the end of the
+# whole quality stage, and it can take the slot while lint waits for it
+# (issue #262).
 mobile:unit:
   stage: unit
   resource_group: muma-mobile
+  needs:
+    - job: mobile:format
+      optional: true
   # 20m, not the 45m this used to have. The old wall was set when three Android
   # jobs could run at once and starve each other; the resource group above ended
   # that. 45m only ever bought a hung Gradle daemon three quarters of an hour
@@ -1426,6 +1465,11 @@ mobile:build-release:
   needs:
     - release:version-check
     - job: mobile:unit
+      optional: true
+    # mobile:unit no longer waits for mobile:lint (it needs mobile:format
+    # only), so lint has to be named here, or a release APK could ship while
+    # detekt or Android Lint is red.
+    - job: mobile:lint
       optional: true
     # Same reasoning, one stage earlier: the smoke test executes the exact
     # artifact class this job publishes, so a release APK that crashes on

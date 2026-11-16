@@ -1099,6 +1099,9 @@ def delete_user_row(cursor, user_id: int, actor_id=None, protect_last_admin: boo
     tombstone = tombstone_name(user_id)
     for statement in _TOMBSTONE_RENAMES:
         cursor.execute(statement, (tombstone, target['username']))
+    # The stored Wrapped tabs of the account go: a new account with this name must not see
+    # them. Library tabs stay, a rename does not change a total (issue #259).
+    cursor.execute("DELETE FROM wrapped_snapshots WHERE scope = 'user' AND username = %s", (target['username'],))
 
     cursor.execute('DELETE FROM users WHERE id = %s', (user_id,))
     rbac.record_audit_event(

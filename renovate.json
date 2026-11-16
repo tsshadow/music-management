@@ -285,6 +285,17 @@
         "PYTHON_TOOLING_IMAGE:-(?<depName>python):(?<currentValue>[0-9][^}\\s]*)}"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The semgrep image security:sast scans with is pinned in the script, which the Dockerfile managers do not read.",
+      "managerFilePatterns": [
+        "/^scripts/ci/sast\\.sh$/"
+      ],
+      "matchStrings": [
+        "SAST_IMAGE:-(?<depName>semgrep/semgrep):(?<currentValue>[0-9][^}\\s]*)}"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }

@@ -109,7 +109,11 @@
   translation units, which would make clang-tidy report against files that do not exist),
   then compares the result to `security/accepted-clang-tidy-findings.txt`.
   `--write-baseline` accepts the current state. ~10 minutes at `-j16` over 307 translation
-  units, so it is `changes:`-gated on the server sources
+  units, so it is `changes:`-gated on the server sources. On a merge request it analyses only
+  the changed `.cpp` files and the `.cpp` files that include a changed header
+  (`scripts/ci/clang_tidy_scope.py`); a change to the build files, `.clang-tidy`, the baseline
+  or the tidy scripts gets the full run, and so do develop and the release branches.
+  `TIDY_FULL=1` forces the full run
 - Test: `./scripts/test/muma-server-unit.sh` builds and runs the CTest/GTest suite inside
   `Dockerfile-build-alpine` and extracts coverage
 

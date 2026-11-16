@@ -576,6 +576,8 @@ def test_release_apk_waits_for_the_android_unit_tests():
     ci = load_ci()
     targets = [n["job"] if isinstance(n, dict) else n for n in ci["mobile:build-release"]["needs"]]
     assert "mobile:unit" in targets
+    # mobile:unit needs mobile:format only, so the linters are not implied.
+    assert "mobile:lint" in targets
     assert "release:version-check" in targets
     # And the emulator smoke test: a release APK that crashes on startup must
     # never reach the hoster (docs/bug-reports/029 shipped exactly that way).
@@ -815,6 +817,24 @@ def test_integration_jobs_do_not_wait_for_the_android_build():
         assert needs is not None, f"{name} still waits for the entire unit stage"
         targets = [n["job"] if isinstance(n, dict) else n for n in needs]
         assert not any(t.startswith("mobile:") for t in targets)
+
+
+def test_unit_jobs_wait_for_their_own_component_only():
+    """Without `needs:` a unit job waited for the slowest quality job of any
+    component, mostly security:sast or clang-tidy: 206 s median on merge
+    requests before a test ran (issue #262)."""
+    ci = load_ci()
+    expected = {
+        "backend:unit": {"backend:format", "backend:lint"},
+        "server:unit": {"server:format"},
+        "frontend:unit": {"frontend:format", "frontend:lint"},
+        "mobile:unit": {"mobile:format"},
+    }
+    for name, wanted in expected.items():
+        needs = ci[name].get("needs")
+        assert needs is not None, f"{name} waits for the whole quality stage again"
+        targets = {n["job"] if isinstance(n, dict) else n for n in needs}
+        assert targets == wanted, f"{name} needs {sorted(targets)}, expected {sorted(wanted)}"
 
 
 # --- Artifacts ---------------------------------------------------------------

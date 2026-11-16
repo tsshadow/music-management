@@ -484,7 +484,9 @@ To maintain high code quality, the system employs an automated test suite:
 - **Quality gates** — enforced in CI (`quality` stage). The versioned pre-commit hook
   (`./scripts/install-hooks.sh`) is a thin wrapper around the same scripts so the two cannot
   drift, but it runs only `format.sh --check`, `lint.sh` and the Python unit suite — not the
-  type check:
+  type check. Each unit job waits for the format and lint jobs of its own component only
+  (`needs:`), not for the whole stage, so a red lint job in one component does not stop the
+  tests of another (`server:unit` does not wait for clang-tidy; issue #262):
     - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint, threshold 9.87. On a full
       run it also fails any module on the strict type-check list that has an undocumented public
       function or class (rule 5 below); `.pylintrc` still disables those checks for the rest.

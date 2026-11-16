@@ -485,8 +485,7 @@ To maintain high code quality, the system employs an automated test suite:
   (`./scripts/install-hooks.sh`) is a thin wrapper around the same scripts so the two cannot
   drift, but it runs only `format.sh --check`, `lint.sh` and the Python unit suite — not the
   type check:
-    - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint in six processes
-      (`PYLINT_JOBS`), threshold 9.87. On a full
+    - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint, threshold 9.87. On a full
       run it also fails any module on the strict type-check list that has an undocumented public
       function or class (rule 5 below); `.pylintrc` still disables those checks for the rest.
       In test files only (a `tests/` directory, `test_*.py`, `*Test.py`, `conftest.py`) the

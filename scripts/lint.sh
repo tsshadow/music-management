@@ -49,13 +49,12 @@ echo "--- Running ruff (fast lint) on $TARGET ---"
 ruff check $TARGET
 echo "--- Ruff passed ---"
 
-# Six worker processes: 125 s in one process, 31 s with six, 35 s with one per
-# core on a 16-core host (issue #262). A fixed number rather than --jobs=0,
-# because a container on the runner LXC sees the host's cores, not the LXC's.
-# The score is the same either way (9.88 when this was set). Parallel mode
-# loses two inference findings in one test file and adds one cyclic-import,
-# because each worker sees only part of the tree.
-PYLINT_JOBS="${PYLINT_JOBS:-6}"
+# One process. Parallel pylint would cut 125 s to 31 s (six jobs, 16-core
+# host, same score; issue #262), but it sends its state to the workers with
+# dill, and dill fails on the tooling container's Python 3.15
+# ("'code' object has no attribute 'co_lnotab'", backend:lint on MR !1449).
+# PYLINT_JOBS lets a host on an older Python try it.
+PYLINT_JOBS="${PYLINT_JOBS:-1}"
 echo "--- Running pylint on $TARGET (fail-under: $FAIL_UNDER, $PYLINT_JOBS jobs) ---"
 # shellcheck disable=SC2086
 if ! python3 -m pylint --jobs="$PYLINT_JOBS" $TARGET --fail-under="$FAIL_UNDER"; then

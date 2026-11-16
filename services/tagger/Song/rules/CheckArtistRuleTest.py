@@ -1,6 +1,7 @@
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
+from services.common.Helpers.FilterTableHelper import FilterTableHelper
 from services.tagger.constants import ARTIST
 from services.tagger.Song.rules.CheckArtistRule import CheckArtistRule
 from services.tagger.Song.TagCollection import TagCollection
@@ -96,6 +97,47 @@ class CheckArtistRuleTest(unittest.TestCase):
         song.library_artists.return_value = []
         self.rule().apply(song)
         song.tag_collection.get_item.assert_not_called()
+
+
+class RejectionTableTest(unittest.TestCase):
+    """CheckArtistRule over the real FilterTableHelper cache, with production's rows (issue #237)."""
+
+    def ignored_table(self, rows):
+        """A preloaded rules_ignored_artists helper over `rows` of (name, corrected_name)."""
+        patcher = patch('services.common.Helpers.FilterTableHelper.DatabaseConnector')
+        self.addCleanup(patcher.stop)
+        connector = patcher.start()
+        cursor = MagicMock()
+        connection = MagicMock()
+        connection.cursor.return_value.__enter__.return_value = cursor
+        connector.return_value.connect.return_value = connection
+        cursor.fetchall.return_value = rows
+        return FilterTableHelper('rules_ignored_artists', 'name', 'corrected_name', follow_chains=True)
+
+    def test_a_correction_loop_settles_and_stops_flipping(self):
+        rule = CheckArtistRule(
+            CasingArtistTable(), self.ignored_table([('Sinner', 'The Sinner'), ('The Sinner', 'Sinner')])
+        )
+        for start in ('The Sinner', 'Sinner'):
+            song = FakeSong(start)
+            rule.apply(song)
+            self.assertEqual(song.library_artists(), ['Sinner'])
+            song.tag_collection.get_item(ARTIST).clear_changes()
+            rule.apply(song)
+            self.assertEqual(song.library_artists(), ['Sinner'])
+            self.assertFalse(song.tag_collection.get_item(ARTIST).has_changes())
+
+    def test_a_rejection_hits_only_its_own_emoji_variant(self):
+        rule = CheckArtistRule(CasingArtistTable(), self.ignored_table([('MadZON 🥵', 'MadZON')]))
+        song = FakeSong('MadZON 🦘;MadZON 🥵')
+        rule.apply(song)
+        self.assertEqual(song.library_artists(), ['MadZON 🦘', 'MadZON'])
+
+    def test_a_rejection_without_correction_removes_the_name(self):
+        rule = CheckArtistRule(CasingArtistTable(), self.ignored_table([('Studio Brussel', None)]))
+        song = FakeSong('Studio Brussel')
+        rule.apply(song)
+        self.assertEqual(song.library_artists(), [])
 
 
 if __name__ == '__main__':

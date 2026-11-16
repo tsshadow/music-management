@@ -1596,6 +1596,29 @@ class ArtistRedirectsTest:
         assert report['cycles'] == [['Loop A', 'Loop B']]
         assert report['count'] == 2
 
+    def test_an_emoji_twin_of_a_stored_decision_is_refused(self, api, headers, db):
+        """Issue #237: general_ci calls `MadZON 🥵` and `MadZON 🦘` equal; neither may overwrite the other."""
+        self._correct(api, headers, 'MadZON 🥵', 'MadZON')
+        response = api.post(
+            '/api/rules/artists/decide', headers=headers, json={'names': ['MadZON 🦘'], 'state': 'black'}
+        )
+        assert response.status_code == 409, response.text
+        assert api.delete('/api/rules/artists/MadZON 🦘', headers=headers).status_code == 409
+        tagger, decisions = self._redirects(db)
+        assert tagger == {'MadZON 🥵': 'MadZON'}
+        assert decisions['MadZON 🥵'] == ('black', 'MadZON')
+
+    def test_a_correction_loop_cannot_be_stored(self, api, headers, db):
+        """Issue #237: `Sinner -> The Sinner` and `The Sinner -> Sinner` flipped files on every retag."""
+        with db.cursor() as cursor:
+            # As typed on the old Tagger tab: a redirect without a decision.
+            cursor.execute("INSERT INTO rules_ignored_artists (name, corrected_name) VALUES ('Sinner', 'The Sinner')")
+        self._correct(api, headers, 'The Sinner', 'Sinner')
+        tagger, decisions = self._redirects(db)
+        assert tagger == {'The Sinner': 'Sinner'}
+        assert decisions['Sinner'] == ('white', None)
+        assert api.get('/api/rules/artists/redirects/issues', headers=headers).json()['cycles'] == []
+
 
 class ArtistImagesTest:
     def test_the_stats_count_artists_with_and_without_an_image(self, api, headers, db):

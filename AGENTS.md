@@ -79,6 +79,10 @@ The system is split into specialized services, each handling a specific part of 
     - Artist rules match titles only against *trusted* names (`TrustedArtistHelper`): approved in
       artist curation, or already in the library before the queue was wired up. A name the scanner
       records later is pending until decided, so a guessed artist cannot confirm itself.
+    - Rejections and corrections come from `rules_ignored_artists` through `FilterTableHelper`,
+      which re-reads the table once a minute and keeps its last good copy when a read fails, so a
+      downloader started while MariaDB was down catches up (issue #237). A correction loop
+      settles on its alphabetically first name.
     - Release and series markers in download titles (`｜ Q-dance presents SPEQTRUM`, `(Gearbox
       Presents Lockdown 3.0)`, a trailing `｜ <channel>`) are stripped before the artist split and
       the release becomes ALBUM over an empty or channel-default album

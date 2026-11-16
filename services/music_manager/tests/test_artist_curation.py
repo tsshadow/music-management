@@ -432,6 +432,103 @@ class CorrectToRejectedIsNotATransactionTest(ArtistCurationTestCase):
         self.assertNotIn('BEGIN', log)
 
 
+#: What `_collation_twins` finds stored under a name: another emoji variant, which
+#: utf8mb4_general_ci calls equal (issue #237).
+EMOJI_TWIN = ('FROM rules_artists r WHERE r.name', None, [{'name': 'MadZON 🥵'}])
+
+
+class EmojiTwinDecisionTest(ArtistCurationTestCase):
+    """Issue #237: a decision on `MadZON 🦘` would overwrite or delete the one on `MadZON 🥵`."""
+
+    rules = (EMOJI_TWIN,)
+
+    def test_deciding_a_twin_of_a_stored_name_is_refused(self):
+        log = transaction_log(self.conn, self.cursor)
+        response = self.client.post(
+            '/api/rules/artists/decide', json={'names': ['MadZON 🦘'], 'state': 'black'}, headers=self.headers
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('MadZON 🥵', response.json()['detail'])
+        self.assertNotIn('BEGIN', log)
+        self.assertFalse(self.statements('INSERT INTO rules_artists'))
+
+    def test_a_twin_as_the_correction_is_refused(self):
+        response = self.client.post(
+            '/api/rules/artists/decide',
+            json={'names': ['MadZON'], 'state': 'black', 'canonical_name': 'MadZON 🦘'},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(self.statements('INSERT INTO rules_artists'))
+
+    def test_the_stored_spelling_itself_is_not_a_twin(self):
+        response = self.client.post(
+            '/api/rules/artists/decide', json={'names': ['madzon 🥵'], 'state': 'black'}, headers=self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_undoing_a_twin_does_not_delete_the_stored_decision(self):
+        log = transaction_log(self.conn, self.cursor)
+        response = self.client.delete('/api/rules/artists/MadZON 🦘', headers=self.headers)
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn('BEGIN', log)
+        self.assertFalse(self.statements('DELETE FROM rules_artists'))
+
+
+class CorrectionLoopTest(ArtistCurationTestCase):
+    """Issue #237: `Sinner -> The Sinner` and `The Sinner -> Sinner` flipped files on every retag."""
+
+    def test_a_correction_onto_a_name_that_points_back_breaks_the_loop(self):
+        # `Sinner -> The Sinner` typed on the old Tagger tab: a redirect without a decision.
+        self.cursor.rules = [('SELECT id FROM rules_ignored_artists', ('Sinner',), {'id': 9})]
+        response = self.client.post(
+            '/api/rules/artists/decide',
+            json={'names': ['The Sinner'], 'state': 'black', 'canonical_name': 'Sinner'},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        # Approving the target removes its own redirect, so no loop is left.
+        removed = self.statements('DELETE FROM rules_ignored_artists WHERE LOWER(name)')
+        self.assertEqual([params for _sql, params in removed], [('Sinner',)])
+
+    def test_a_correction_onto_a_rejected_name_in_a_loop_is_refused(self):
+        self.cursor.rules = [('SELECT state FROM rules_artists WHERE name', ('Sinner',), {'state': 'black'})]
+        response = self.client.post(
+            '/api/rules/artists/decide',
+            json={'names': ['The Sinner'], 'state': 'black', 'canonical_name': 'Sinner'},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_a_decision_that_would_leave_a_loop_is_rolled_back(self):
+        self.cursor.rules = [
+            (
+                'SELECT name, corrected_name FROM rules_ignored_artists',
+                None,
+                [
+                    {'name': 'Sinner', 'corrected_name': 'The Sinner'},
+                    {'name': 'The Sinner', 'corrected_name': 'Sinner'},
+                ],
+            )
+        ]
+        log = transaction_log(self.conn, self.cursor)
+        response = self.client.post(
+            '/api/rules/artists/decide',
+            json={'names': ['The Sinner'], 'state': 'black', 'canonical_name': 'Sinner'},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('Sinner', response.json()['detail'])
+        assert_rolled_back(self, log)
+        self.assertEqual(self.invalidate.call_count, 0)
+
+    def test_an_approval_does_not_read_the_redirects(self):
+        self.client.post(
+            '/api/rules/artists/decide', json={'names': ['Angerfist'], 'state': 'white'}, headers=self.headers
+        )
+        self.assertFalse(self.statements('SELECT name, corrected_name FROM rules_ignored_artists'))
+
+
 class RedirectIssuesPureTest(unittest.TestCase):
     def test_a_clean_table_has_no_issues(self):
         report = artist_curation.find_redirect_issues(

@@ -307,6 +307,20 @@ def _widen_windows(test):
         test.addCleanup(patcher.stop)
 
 
+def _skip_the_dummy_bcrypt_check(test):
+    """Make the login's throwaway bcrypt check free for the duration of `test`.
+
+    Every login here is for an account without a password hash, so `password_matches`
+    pays for one bcrypt check against the timing dummy (cost 12, about a quarter of a
+    second). These tests count attempts and never look at that result: the two classes
+    below took 45 s of backend:unit (issue #262). The timing behaviour itself is tested
+    in test_auth_polish (LoginEnumerationTest).
+    """
+    patcher = patch.object(users_router, '_equalise_bcrypt_cost', lambda candidate: None)
+    patcher.start()
+    test.addCleanup(patcher.stop)
+
+
 class AuthEndpointRateLimitTest(unittest.TestCase):
     def setUp(self):
         # A peer on the Docker network, like LMS or the nginx in front of the web-player host:
@@ -316,6 +330,7 @@ class AuthEndpointRateLimitTest(unittest.TestCase):
         rate_limit.reset_limiters()
         self.addCleanup(rate_limit.reset_limiters)
         _widen_windows(self)
+        _skip_the_dummy_bcrypt_check(self)
         # No such user and no such refresh token: every call below is a genuine
         # rejection, which is what the limiter counts.
         self.answer_queries_with(None)
@@ -389,6 +404,12 @@ class AuthEndpointRateLimitTest(unittest.TestCase):
 
     def test_the_setup_endpoint_is_limited_too(self):
         self.answer_queries_with({'count': 1})  # setup already completed
+        # Setup hashes the password before it looks at the database; the lowest bcrypt
+        # cost keeps eleven of those from taking two seconds.
+        cheap_salt = users_router.bcrypt.gensalt(rounds=4)
+        patcher = patch.object(users_router.bcrypt, 'gensalt', lambda: cheap_salt)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         for _ in range(rate_limit.auth_limiter.attempts):
             self.client.post('/api/auth/setup', json={'username': 'root', 'password': 'pw'})
         refused = self.client.post('/api/auth/setup', json={'username': 'root', 'password': 'pw'})
@@ -426,6 +447,7 @@ class SuccessfulLoginsAreNotAttemptsTest(unittest.TestCase):
         rate_limit.reset_limiters()
         self.addCleanup(rate_limit.reset_limiters)
         _widen_windows(self)
+        _skip_the_dummy_bcrypt_check(self)
         user = {'id': 1, 'username': 'root', 'enabled': True, 'password_hash': None, 'api_key': 'sekrit'}
         patcher = patch.object(users_router, 'get_db_connection', return_value=_connection_returning(user))
         patcher.start()

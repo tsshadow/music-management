@@ -49,9 +49,15 @@ echo "--- Running ruff (fast lint) on $TARGET ---"
 ruff check $TARGET
 echo "--- Ruff passed ---"
 
-echo "--- Running pylint on $TARGET (fail-under: $FAIL_UNDER) ---"
+# One process. Parallel pylint would cut 125 s to 31 s (six jobs, 16-core
+# host, same score; issue #262), but it sends its state to the workers with
+# dill, and dill fails on the tooling container's Python 3.15
+# ("'code' object has no attribute 'co_lnotab'", backend:lint on MR !1449).
+# PYLINT_JOBS lets a host on an older Python try it.
+PYLINT_JOBS="${PYLINT_JOBS:-1}"
+echo "--- Running pylint on $TARGET (fail-under: $FAIL_UNDER, $PYLINT_JOBS jobs) ---"
 # shellcheck disable=SC2086
-if ! python3 -m pylint $TARGET --fail-under="$FAIL_UNDER"; then
+if ! python3 -m pylint --jobs="$PYLINT_JOBS" $TARGET --fail-under="$FAIL_UNDER"; then
     echo ""
     echo "ERROR: Pylint score too low!"
     exit 1

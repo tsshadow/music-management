@@ -94,11 +94,33 @@ EXCLUDES=(
 # only time this floor has gone down (see docs/bug-reports/047).
 COVERAGE_MIN="${COVERAGE_MIN:-84}"
 
-echo "--- Running music-management Python unit tests (min coverage: ${COVERAGE_MIN}%) ---"
+# Worker processes (pytest-xdist): 130 s in one process, 64 s with four on a
+# 16-core workstation, same tests passed and the same coverage (issue #262).
+# services/tests/mock_base_plugin.py switches sys.modules per test, not per
+# session, so a worker that runs tests of several modules in any order isolates
+# their stubs the way one process does. Four, not one per core: the container
+# sees the host's cores, and other jobs share the runner. A run on named paths
+# stays in one process, where starting workers costs more than it saves.
+# PYTEST_WORKERS=0 turns it off.
+if [ $# -eq 0 ]; then
+    PYTEST_WORKERS="${PYTEST_WORKERS:-4}"
+else
+    PYTEST_WORKERS="${PYTEST_WORKERS:-0}"
+fi
+PARALLEL=()
+if [ "$PYTEST_WORKERS" != "0" ]; then
+    if python3 -c 'import xdist' 2>/dev/null; then
+        PARALLEL=(-n "$PYTEST_WORKERS")
+    else
+        echo "--- pytest-xdist is not installed; running in one process ---"
+    fi
+fi
+
+echo "--- Running music-management Python unit tests (min coverage: ${COVERAGE_MIN}%, workers: ${PYTEST_WORKERS}) ---"
 # Not under `set -e`: a failing run must still leave a usable coverage report for
 # the GitLab widget, so the exit code is captured and re-raised at the very end.
 set +e
-python3 -m pytest -p no:warnings \
+python3 -m pytest -p no:warnings "${PARALLEL[@]}" \
     --cov=services \
     --cov=tools \
     --cov-report=term \

@@ -523,7 +523,10 @@ To maintain high code quality, the system employs an automated test suite:
       run pytest inside `docker/Dockerfile.python-ci` (python:3.14-slim, the images' Python) with
       `requirements.txt` installed — not on the runner's own `python3`;
       `PYTHON_TOOLING_FORCE_CONTAINER=1` does the same locally. A test dependency therefore has
-      to be in `requirements.txt`.
+      to be in `requirements.txt`. A full run uses four pytest-xdist workers (`PYTEST_WORKERS`,
+      0 is one process; a run on named paths stays in one process). A test must therefore not
+      depend on which tests ran before it in the same process: share nothing through
+      `os.environ`, a fixed path or a module-level variable without putting it back.
     - `./scripts/test/db-integration.sh` — every endpoint's SQL against a throwaway MariaDB
       (13.0, like production; `MARIADB_VERSION=10.6` for the old server), plus the schema. The
       unit suite mocks the cursor, so this is the only thing that proves MariaDB accepts the

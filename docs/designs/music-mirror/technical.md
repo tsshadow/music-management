@@ -70,7 +70,8 @@ Steps of a run:
    shared folder exists) and its snapshots list. The SSH connection to the library NAS answers.
    The source root lists, and every folder in `MIRROR_EXPECTED_DIRS` (for example
    `EPs,Soundcloud,Youtube`) exists in it. Pool use is below `MIRROR_POOL_WARN_PERCENT`
-   (default 80), else a push after the run (the run still goes on).
+   (default 80; the Synology role writes 95, because the first full copy fills that volume to
+   about 92%), else a push after the run (the run still goes on).
 2. **Dry run.** `rsync` with the flags below plus `--dry-run --itemize-changes --stats`. From its
    output: the number of files in the library, the files to transfer and their bytes.
 3. **Change guard.** The run is refused (`result: refused`, nothing copied) when:

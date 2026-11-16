@@ -1,8 +1,9 @@
 """Tests for the nightly music mirror job that runs on the mirror NAS.
 
-Nothing here runs rsync or zfs: a fake shell answers every command, keyed on what it is.
+Nothing here runs rsync, zfs or synowebapi: a fake shell answers every command, keyed on what it is.
 """
 
+import ast
 import json
 import random
 import subprocess
@@ -357,6 +358,179 @@ class ConfigTest(unittest.TestCase):
             with mm.run_lock(Path(tmp, 'state')) as locked:
                 self.assertTrue(locked)
                 self.assertEqual(mm.main(['--env', str(env)]), mm.EXIT_LOCKED)
+
+
+class FakeSynology(FakeShell):
+    """Answers ``synowebapi`` the way DSM 7 does: one JSON object, DSM's own time-based names."""
+
+    def __init__(self, library, dsm_snapshots=(), fail_method=None, **kwargs):
+        super().__init__(library, **kwargs)
+        # DSM's name (the handle) -> description.
+        self.dsm = dict(dsm_snapshots)
+        self.fail_method = fail_method
+        self.created_info = []
+
+    def run(self, argv, timeout=None):
+        argv = list(argv)
+        if not argv[0].endswith('synowebapi'):
+            return super().run(argv, timeout)
+        self.calls.append(argv)
+        params = dict(a.split('=', 1) for a in argv[2:])
+        method = params['method']
+        if method == self.fail_method:
+            return done('{"error":{"code":403},"success":false}\n')
+        if method == 'list':
+            snaps = [{'time': handle, 'desc': desc} for handle, desc in self.dsm.items()]
+            return done(json.dumps({'data': {'snapshots': snaps, 'total': len(snaps)}, 'success': True}))
+        if method == 'create':
+            info = json.loads(params['snapinfo'])
+            self.created_info.append(info)
+            handle = f'GMT+01-2026.11.{len(self.dsm) + 10:02}-01.30.00'
+            self.dsm[handle] = info['desc']
+            return done('some log line\n' + json.dumps({'data': handle, 'success': True}))
+        if method == 'delete':
+            for handle in json.loads(params['snapshots']):
+                del self.dsm[handle]
+            return done('{"success":true}')
+        return done(code=1)
+
+
+class SynologyTest(JobTestCase):
+    def setUp(self):
+        super().setUp()
+        self.syno = mm.Config(**{**self.cfg.__dict__, 'snapshot': 'synology', 'dataset': '', 'share': 'music-mirror'})
+
+    def test_a_good_run_takes_a_dsm_snapshot_named_in_its_description(self):
+        shell = FakeSynology(self.library())
+        self.assertEqual(mm.run(self.syno, shell, now=NOW), mm.EXIT_OK)
+        status = self.status()
+        self.assertTrue(status['snapshot'].startswith('mirror-'))
+        self.assertEqual(list(shell.dsm.values()), [status['snapshot']])
+        self.assertEqual(shell.created_info, [{'desc': status['snapshot'], 'lock': False}])
+        self.assertFalse(any(c[0].endswith('zfs') for c in shell.calls), 'a Synology run called zfs')
+        create = next(c for c in shell.calls if 'method=create' in c)
+        self.assertIn('name=music-mirror', create)
+
+    def test_no_snapshot_after_a_failed_copy(self):
+        shell = FakeSynology(self.library(), copy_code=12)
+        self.assertEqual(mm.run(self.syno, shell, now=NOW), mm.EXIT_FAILED)
+        self.assertEqual(shell.created_info, [])
+
+    def test_retention_removes_old_mirror_snapshots_by_dsm_name_and_nothing_else(self):
+        base = datetime(2026, 9, 1, 1, 30, tzinfo=UTC).timestamp()
+        old = {f'GMT+01-old-{d:03}': mm.snapshot_name(datetime.fromtimestamp(base + d * 86400, UTC)) for d in range(40)}
+        foreign = {'GMT+01-2026.09.01-00.00.00': '', 'GMT+01-2026.09.02-00.00.00': 'before the DSM upgrade'}
+        shell = FakeSynology([], dsm_snapshots={**old, **foreign})
+        removed = mm.apply_retention(self.syno, shell)
+        self.assertTrue(removed)
+        for handle in foreign:
+            self.assertIn(handle, shell.dsm)
+        deletes = [
+            json.loads(dict(a.split('=', 1) for a in c[2:])['snapshots'])[0]
+            for c in shell.calls
+            if 'method=delete' in c
+        ]
+        self.assertEqual(sorted(deletes), sorted(h for h, d in old.items() if d in removed))
+
+    def test_immutable_days_lock_the_snapshot(self):
+        cfg = mm.Config(**{**self.syno.__dict__, 'immutable_days': 7})
+        shell = FakeSynology(self.library())
+        mm.run(cfg, shell, now=NOW)
+        self.assertEqual(shell.created_info[0]['worm_lock'], True)
+        self.assertEqual(shell.created_info[0]['worm_lock_day'], 7)
+
+    def test_a_snapshot_api_that_does_not_answer_fails_before_any_copy(self):
+        shell = FakeSynology(self.library(), fail_method='list')
+        self.assertEqual(mm.run(self.syno, shell, now=NOW), mm.EXIT_FAILED)
+        self.assertIn('DSM snapshot list', self.status()['reason'])
+        self.assertFalse(any('rsync' in c[0] and '--dry-run' in c for c in shell.calls))
+
+    def test_a_refused_create_fails_the_run_and_pushes(self):
+        shell = FakeSynology(self.library(), fail_method='create')
+        self.assertEqual(mm.run(self.syno, shell, now=NOW), mm.EXIT_FAILED)
+        self.assertIn('DSM snapshot create', self.status()['reason'])
+        self.notify.assert_called_once()
+
+    def test_an_undeletable_snapshot_is_skipped_not_fatal(self):
+        base = datetime(2026, 9, 1, 1, 30, tzinfo=UTC).timestamp()
+        old = {f'h{d}': mm.snapshot_name(datetime.fromtimestamp(base + d * 86400, UTC)) for d in range(20)}
+        shell = FakeSynology([], dsm_snapshots=old, fail_method='delete')
+        self.assertEqual(mm.apply_retention(self.syno, shell), [])
+        self.assertEqual(len(shell.dsm), 20)
+
+    def test_the_share_need_not_be_a_mount_point(self):
+        with patch.object(mm.os.path, 'ismount', return_value=False):
+            self.assertEqual(mm.run(self.syno, FakeSynology(self.library()), now=NOW), mm.EXIT_OK)
+
+    def test_prune_snapshots_through_dsm_before_it_deletes(self):
+        shell = FakeSynology(self.library(), monthly=['Labels/Gone/x.flac'])
+        self.assertEqual(mm.prune(self.syno, shell), mm.EXIT_OK)
+        create = next(i for i, c in enumerate(shell.calls) if 'method=create' in c)
+        delete = next(i for i, c in enumerate(shell.calls) if '--delete' in c)
+        self.assertLess(create, delete)
+
+    def test_pool_use_comes_from_the_volume(self):
+        self.assertIsInstance(mm.pool_used_percent(self.syno, FakeSynology([])), int)
+
+
+class PortabilityTest(unittest.TestCase):
+    def test_the_job_parses_as_python_3_8(self):
+        """DSM 7 ships Python 3.8; the job runs there from a plain copy."""
+        source = Path(mm.__file__).read_text(encoding='utf-8')
+        ast.parse(source, feature_version=(3, 8))
+        self.assertNotIn('from datetime import UTC', source)
+        self.assertNotIn('removeprefix', source)
+
+    def test_nas_bookkeeping_is_excluded_from_every_pass(self):
+        cfg = mm.Config('s', 'r', 'w', Path('/m'), '', Path('/st'), snapshot='synology', share='music-mirror')
+        for argv in (
+            mm.copy_argv(cfg, dry_run=False),
+            mm.monthly_argv(cfg, checksum=True),
+            mm.prune_argv(cfg),
+            mm.sample_argv(cfg, Path('/x')),
+        ):
+            for pattern in ('--exclude=/#snapshot/', '--exclude=/#recycle/', '--exclude=@eaDir/'):
+                self.assertIn(pattern, argv)
+
+    def test_a_pinned_known_hosts_file_is_used(self):
+        cfg = mm.Config(
+            's', 'r', 'w', Path('/m'), 'tank/m', Path('/st'), known_hosts='/volume1/@muma-mirror/known_hosts'
+        )
+        self.assertIn('UserKnownHostsFile=/volume1/@muma-mirror/known_hosts', ' '.join(mm.copy_argv(cfg, dry_run=True)))
+
+
+class SnapshotConfigTest(unittest.TestCase):
+    BASE = {
+        'MIRROR_SOURCE': 'a@b',
+        'MIRROR_READ_KEY': 'r',
+        'MIRROR_STATUS_KEY': 's',
+        'MIRROR_DEST': '/volume1/music-mirror',
+        'MIRROR_STATE_DIR': '/volume1/@muma-mirror/state',
+    }
+
+    def test_zfs_is_the_default_and_needs_a_dataset(self):
+        with self.assertRaises(mm.ConfigError) as caught:
+            mm.load_config(self.BASE)
+        self.assertIn('MIRROR_DATASET', str(caught.exception))
+        self.assertEqual(mm.load_config({**self.BASE, 'MIRROR_DATASET': 'tank/m'}).snapshot, 'zfs')
+
+    def test_synology_needs_a_share_and_no_dataset(self):
+        with self.assertRaises(mm.ConfigError) as caught:
+            mm.load_config({**self.BASE, 'MIRROR_SNAPSHOT': 'synology'})
+        self.assertIn('MIRROR_SHARE', str(caught.exception))
+        cfg = mm.load_config({**self.BASE, 'MIRROR_SNAPSHOT': 'synology', 'MIRROR_SHARE': 'music-mirror'})
+        self.assertEqual((cfg.snapshot, cfg.share, cfg.immutable_days), ('synology', 'music-mirror', 0))
+
+    def test_an_unknown_kind_is_refused(self):
+        with self.assertRaises(mm.ConfigError):
+            mm.load_config({**self.BASE, 'MIRROR_SNAPSHOT': 'btrfs', 'MIRROR_SHARE': 'x'})
+
+    def test_immutable_days_only_on_synology(self):
+        values = {**self.BASE, 'MIRROR_DATASET': 'tank/m', 'MIRROR_SNAPSHOT_IMMUTABLE_DAYS': '7'}
+        with self.assertRaises(mm.ConfigError):
+            mm.load_config(values)
+        values.update(MIRROR_SNAPSHOT='synology', MIRROR_SHARE='music-mirror')
+        self.assertEqual(mm.load_config(values).immutable_days, 7)
 
 
 if __name__ == '__main__':

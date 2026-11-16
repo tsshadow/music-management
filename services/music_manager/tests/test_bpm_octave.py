@@ -338,3 +338,191 @@ def test_weak_priors_means_a_mainstream_path_without_label_or_artist_prior():
     assert not octave.weak_priors(Evidence(root='Soundcloud'))
     assert not octave.weak_priors(Evidence(root='Lidarr', artist=Prior.around(120, 0.2, 40)))
     assert not octave.weak_priors(Evidence(root='Spotify', label=GENOSHA_RECORDS))
+
+
+# ----------------------------------------------------------------------------- Mutation pilot (issue #261)
+# Each test below kills mutants that survived the first mutmut run: the outcome was right, but
+# no test pinned the number, the boundary or the branch that produced it.
+
+
+def test_a_fold_keeps_the_raw_confidence_times_certainty_and_the_fold_discount():
+    choice = choose_octave(64.123, 0.8, Evidence(genres=('hardstyle',), genre_priors=GENRES))
+    assert choice.bpm == 128.25
+    assert choice.factor == 2.0
+    assert choice.margin == 4.202
+    expected = 0.8 * (1.0 - 0.5 * math.exp(-octave.CERTAINTY_RATE * 4.202)) * octave.FOLD_DISCOUNT
+    assert choice.confidence == round(expected, 3) == 0.718
+
+
+def test_confidence_never_passes_one():
+    assert choose_octave(150.0, 1.5).confidence == 1.0
+
+
+def test_an_unsettled_estimate_has_the_confidence_of_a_tie():
+    """A fast reading whose uploader folder sides with the half, while the audio picks the reading:
+    the reading stays, but nothing real backs it (the second unsettled branch of choose_octave)."""
+    evidence = Evidence(folder=Prior.around(110.0, 0.1, 50))
+    choice = choose_octave(450.0, 1.0, evidence, Scores(0.5, 0.31, None))
+    assert (choice.bpm, choice.evidence, choice.margin, choice.confidence) == (
+        450.0,
+        octave.EVIDENCE_UNSETTLED,
+        0.0,
+        0.5,
+    )
+
+
+def test_a_reading_with_no_octave_in_range_keeps_the_full_margin():
+    # Half of 1100 is above 500 and double is far above the fold limit: one candidate only.
+    choice = choose_octave(1100.0, 1.0, Evidence(), Scores(0.5, 0.1, None))
+    assert (choice.bpm, choice.evidence, choice.margin) == (1100.0, octave.EVIDENCE_ESTIMATE, 10.0)
+
+
+def test_the_fold_up_limit_itself_is_not_fast():
+    # At exactly 205 the reading is not "fast": the neutral prior may halve it, nothing is unsettled.
+    choice = choose_octave(octave.FOLD_UP_LIMIT, 1.0)
+    assert choice.evidence == octave.EVIDENCE_NEUTRAL
+
+
+def test_a_half_out_of_range_does_not_stop_the_doubling():
+    # Half of 70 is below 40; the doubled 140 must still be weighed.
+    assert choose_octave(70.0, 1.0, Evidence(genres=('hardstyle',), genre_priors=GENRES)).bpm == 140.0
+
+
+def test_the_implausibility_penalty_starts_past_the_limits():
+    def neutral(bpm):
+        return octave._terms(bpm, 1.0, bpm, Evidence(), None)[octave.EVIDENCE_NEUTRAL]
+
+    def plain(bpm):
+        return -octave.W_NEUTRAL_ALONE * octave._penalty(bpm, Prior.around(135.0, octave.NEUTRAL_SPREAD))
+
+    assert math.isclose(neutral(octave.FOLD_UP_LIMIT), plain(octave.FOLD_UP_LIMIT))
+    assert math.isclose(neutral(octave.IMPLAUSIBLE_BELOW), plain(octave.IMPLAUSIBLE_BELOW))
+    assert math.isclose(neutral(206.0), plain(206.0) - octave.IMPLAUSIBLE_PENALTY)
+    assert math.isclose(neutral(69.0), plain(69.0) - octave.IMPLAUSIBLE_PENALTY)
+
+
+def test_any_track_evidence_lowers_the_neutral_weight():
+    def neutral(evidence):
+        return octave._terms(150.0, 1.0, 150.0, evidence, None)[octave.EVIDENCE_NEUTRAL]
+
+    alone = neutral(Evidence())
+    ratio = octave.W_NEUTRAL_WITH_EVIDENCE / octave.W_NEUTRAL_ALONE
+    good = Prior.around(150.0, 0.1, 50)
+    for evidence in (
+        Evidence(label=good),
+        Evidence(artist=good),
+        Evidence(folder=good),
+        Evidence(genres=('hardstyle',), genre_priors=GENRES),
+        Evidence(external=Prior.around(150.0, octave.EXTERNAL_SPREAD)),
+    ):
+        assert math.isclose(neutral(evidence), alone * ratio), evidence
+
+
+def test_thin_priors_add_no_term_and_leave_the_neutral_weight_alone():
+    thin = Prior.around(150.0, 0.1, 2)
+    terms = octave._terms(150.0, 1.0, 150.0, Evidence(label=thin, artist=thin, folder=thin), None)
+    assert set(terms) == {octave.EVIDENCE_ESTIMATE, octave.EVIDENCE_NEUTRAL}
+    assert terms == octave._terms(150.0, 1.0, 150.0, Evidence(), None)
+
+
+def test_the_path_prior_counts_half_next_to_a_genre():
+    alone = octave._terms(150.0, 1.0, 150.0, Evidence(root='Hitzone'), None)[octave.EVIDENCE_PATH]
+    with_genre = octave._terms(
+        150.0, 1.0, 150.0, Evidence(root='Hitzone', genres=('hardstyle',), genre_priors=GENRES), None
+    )[octave.EVIDENCE_PATH]
+    assert alone < 0.0
+    assert math.isclose(with_genre, alone * octave.PATH_WITH_GENRE)
+
+
+def test_a_learned_prior_at_the_sample_and_spread_limits_still_counts():
+    at_limits = Prior.around(150.0, octave.MAX_SPREAD, 10)
+    assert octave._learned_weight(at_limits, 1.5, 10, 20) == 0.5
+    assert octave._learned_weight(Prior.around(150.0, octave.MAX_SPREAD, 9), 1.5, 10, 20) == 0.0
+
+
+def test_an_empty_or_unknown_genre_does_not_hide_a_known_one():
+    for genres in (('', 'hardstyle'), ('aaa unknown', 'hardstyle')):
+        assert octave.genre_evidence(genres, GENRES)[0] == GENRES['hardstyle']
+
+
+def test_a_band_weighs_less_than_a_learned_genre():
+    _, weight, kind = octave.genre_evidence(('hardstyle',), {})
+    assert kind == octave.EVIDENCE_BAND
+    assert math.isclose(weight, octave.W_GENRE * octave.BAND_WEIGHT)
+
+
+def test_the_reading_itself_is_vouched_against_its_other_octave():
+    uptempo = octave.genre_evidence(('uptempo hardcore',), GENRES)
+    hardstyle = octave.genre_evidence(('hardstyle',), GENRES)
+    # A fast reading is compared with its half.
+    assert octave._vouched(Evidence(), uptempo, 220.0, 220.0)
+    assert not octave._vouched(Evidence(), hardstyle, 220.0, 220.0)
+    # A slow reading is compared with its double.
+    assert octave._vouched(Evidence(), (Prior.around(60.0, 0.1), 1.0, 'genre'), 60.0, 60.0)
+    assert not octave._vouched(Evidence(), (Prior.around(100.0, 0.1), 1.0, 'genre'), 60.0, 60.0)
+    # A reading at exactly the fold limit is not fast: it is compared with its double.
+    assert not octave._vouched(Evidence(), (Prior.around(300.0, 0.1), 1.0, 'genre'), 205.0, 205.0)
+    # A doubled candidate is compared with the reading, not with another octave.
+    assert not octave._vouched(Evidence(), (Prior.around(150.0, 0.1), 1.0, 'genre'), 214.0, 107.0)
+
+
+def test_a_thin_label_vouches_for_nothing():
+    assert not octave._vouched(Evidence(label=Prior.around(220.0, 0.1, 2)), None, 220.0, 220.0)
+    thin = Evidence(label=Prior.around(110.0, 0.1, 2))
+    assert choose_octave(220.0, 1.0, thin).evidence == octave.EVIDENCE_UNSETTLED
+
+
+def test_a_listed_half_tempo_halves_a_fast_reading():
+    choice = choose_octave(240.0, 1.0, Evidence(external=_listed(120.0)))
+    assert (choice.bpm, choice.evidence, choice.external_bpm) == (120.0, octave.EVIDENCE_EXTERNAL, 120.0)
+
+
+def test_a_listed_tempo_equal_to_the_reading_matches():
+    assert octave.external_prior(Evidence(external=_listed(150.0)), 150.0) is not None
+
+
+def test_the_genre_alone_supports_a_fast_reading():
+    uptempo = octave.genre_evidence(('uptempo hardcore',), GENRES)
+    assert octave._estimate_supported(Evidence(), uptempo, 220.0, None)
+    choice = choose_octave(220.0, 1.0, Evidence(genres=('uptempo hardcore',), genre_priors=GENRES))
+    assert (choice.bpm, choice.evidence) == (220.0, octave.EVIDENCE_GENRE)
+
+
+def test_only_a_clearly_weaker_half_pulse_supports_a_fast_reading():
+    assert octave._estimate_supported(Evidence(), None, 220.0, Scores(0.5, 0.25, None))
+    assert not octave._estimate_supported(Evidence(), None, 220.0, Scores(0.2, 0.15, None))
+    assert not octave._estimate_supported(Evidence(), None, 220.0, Scores(0.0, 0.1, None))
+    assert not octave._estimate_supported(Evidence(), None, 220.0, None)
+
+
+def test_a_prior_nearer_the_half_does_not_support_a_fast_reading():
+    assert not octave._estimate_supported(Evidence(label=Prior.around(140.0, 0.1, 50)), None, 220.0, None)
+    assert octave._estimate_supported(Evidence(external=_listed(220.0)), None, 220.0, None)
+
+
+def test_a_zero_reading_has_no_listed_tempo():
+    assert octave.external_prior(Evidence(external=_listed(120.0)), 0.0) is None
+
+
+def test_the_listed_tempo_is_reported_to_two_decimals():
+    choice = choose_octave(123.456, 1.0, Evidence(external=_listed(123.456)))
+    assert choice.external_bpm == 123.46
+    assert choice.bpm == 123.46
+
+
+def test_the_octave_bounds_40_and_500_are_candidates():
+    at_40 = {'x': Prior.around(40.0, 0.1, 100)}
+    assert choose_octave(80.0, 1.0, Evidence(genres=('x',), genre_priors=at_40)).bpm == 40.0
+    at_500 = {'x': Prior.around(500.0, 0.1, 100)}
+    assert choose_octave(250.0, 1.0, Evidence(genres=('x',), genre_priors=at_500)).bpm == 500.0
+
+
+def test_a_double_at_exactly_the_fold_limit_needs_no_vouching():
+    # An artist prior never vouches, yet a double of exactly 205 is not above the limit.
+    choice = choose_octave(102.5, 1.0, Evidence(artist=Prior.around(205.0, 0.1, 50)))
+    assert choice.bpm == 205.0
+
+
+def test_a_music_root_with_a_trailing_slash_works_the_same():
+    assert octave.folder_key('/mnt/music/Soundcloud/Up/a.mp3', '/mnt/music/') == 'soundcloud/up'
+    assert octave.root_of('/mnt/music/Hitzone/a.mp3', '/mnt/music/') == 'Hitzone'

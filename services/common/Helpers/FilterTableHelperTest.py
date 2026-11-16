@@ -154,11 +154,24 @@ class ResolveRedirectChainsTest(unittest.TestCase):
         self.assertEqual(resolved['angerfist'], 'Angerfist')
         self.assertEqual(resolved['Angerfst'], 'Angerfist')
 
-    def test_a_loop_is_reported_once_and_keeps_its_one_hop_answers(self):
+    def test_a_loop_is_reported_once_and_settles_on_its_first_name(self):
         resolved, paths, cycles = resolve_redirect_chains({'b': 'c', 'c': 'a', 'a': 'b', 'd': 'a'})
         self.assertEqual(cycles, [['a', 'b', 'c']])
-        self.assertEqual(resolved, {'b': 'c', 'c': 'a', 'a': 'b', 'd': 'a'})
+        # Every member, and the name that runs into the loop, ends on the anchor, and the
+        # anchor ends on itself: a second pass changes nothing (issue #237).
+        self.assertEqual(resolved, {'b': 'a', 'c': 'a', 'a': 'a', 'd': 'a'})
         self.assertEqual(paths, {})
+
+    def test_the_sinner_loop_settles_on_sinner(self):
+        """Issue #237: production rejects each with the other as its correction."""
+        resolved, _paths, cycles = resolve_redirect_chains({'Sinner': 'The Sinner', 'The Sinner': 'Sinner'})
+        self.assertEqual(cycles, [['Sinner', 'The Sinner']])
+        self.assertEqual(resolved, {'Sinner': 'Sinner', 'The Sinner': 'Sinner'})
+
+    def test_the_anchor_is_chosen_without_regard_to_case(self):
+        resolved, _paths, cycles = resolve_redirect_chains({'beta': 'Alpha', 'Alpha': 'beta'})
+        self.assertEqual(cycles, [['Alpha', 'beta']])
+        self.assertEqual(set(resolved.values()), {'Alpha'})
 
     def test_a_chain_longer_than_the_bound_keeps_its_one_hop_answer(self):
         chain = {f'n{i}': f'n{i + 1}' for i in range(MAX_CHAIN_DEPTH + 5)}
@@ -184,12 +197,86 @@ class FollowChainsPreloadTest(unittest.TestCase):
         helper = FilterTableHelper('rules_ignored_artists', 'name', 'corrected_name', follow_chains=True)
         self.assertEqual(helper.get_corrected('y'), 'Z')
         self.assertEqual(helper.get_corrected_or_exists('Y'), 'Z')
-        # A loop cannot be resolved; it answers as it always did.
-        self.assertEqual(helper.get_corrected('Loop A'), 'Loop B')
+        # A loop settles on its first name, which maps to itself.
+        self.assertEqual(helper.get_corrected('Loop B'), 'Loop A')
+        self.assertEqual(helper.get_corrected('Loop A'), 'Loop A')
 
     def test_without_the_flag_the_helper_still_answers_one_hop(self):
         helper = FilterTableHelper('rules_genres', 'name', 'corrected_genre')
         self.assertEqual(helper.get_corrected('Y'), 'X')
+
+
+class EmojiTwinTest(unittest.TestCase):
+    """Issue #237: MariaDB's general_ci calls `MadZON 🥵` and `MadZON 🦘` equal; the cache must not."""
+
+    def setUp(self):
+        patcher = patch('services.common.Helpers.FilterTableHelper.DatabaseConnector')
+        self.addCleanup(patcher.stop)
+        connector = patcher.start()
+        cursor = MagicMock()
+        connection = MagicMock()
+        connection.cursor.return_value.__enter__.return_value = cursor
+        connector.return_value.connect.return_value = connection
+        cursor.fetchall.return_value = [('MadZON 🥵', 'MadZON')]
+        self.helper = FilterTableHelper('rules_ignored_artists', 'name', 'corrected_name', follow_chains=True)
+
+    def test_the_rejected_variant_is_corrected(self):
+        self.assertTrue(self.helper.exists('MadZON 🥵'))
+        self.assertEqual(self.helper.get_corrected('MadZON 🥵'), 'MadZON')
+
+    def test_another_emoji_variant_is_not_rejected(self):
+        self.assertFalse(self.helper.exists('MadZON 🦘'))
+        self.assertEqual(self.helper.get_corrected('MadZON 🦘'), '')
+        self.assertFalse(self.helper.get_corrected_or_exists('MadZON 🦘'))
+
+
+class RecoveryAfterAFailedReadTest(unittest.TestCase):
+    """Issue #237: the downloader started while MariaDB was down and tagged with no rejections."""
+
+    def setUp(self):
+        patcher = patch('services.common.Helpers.FilterTableHelper.DatabaseConnector')
+        self.addCleanup(patcher.stop)
+        self.connector = patcher.start()
+        self.cursor = MagicMock()
+        self.connection = MagicMock()
+        self.connection.cursor.return_value.__enter__.return_value = self.cursor
+        self.cursor.fetchall.return_value = [('Studio Brussel', None)]
+        clock = patch('services.common.Helpers.FilterTableHelper.time.monotonic', return_value=1000.0)
+        self.addCleanup(clock.stop)
+        self.clock = clock.start()
+
+    def _helper_whose_first_read_fails(self):
+        self.connector.return_value.connect.side_effect = [
+            Exception("(2003, \"Can't connect to MySQL server on 'db'\")"),
+            self.connection,
+        ]
+        return FilterTableHelper('rules_ignored_artists', 'name', 'corrected_name', follow_chains=True)
+
+    def test_a_failed_start_up_read_is_retried_once_the_cache_is_stale(self):
+        helper = self._helper_whose_first_read_fails()
+        self.assertFalse(helper.exists('Studio Brussel'))
+        self.clock.return_value = 1000.0 + FilterTableHelper.STALE_AFTER_SECONDS
+        self.assertTrue(helper.exists('Studio Brussel'))
+
+    def test_the_retry_waits_for_the_stale_window(self):
+        helper = self._helper_whose_first_read_fails()
+        self.clock.return_value = 1000.0 + FilterTableHelper.STALE_AFTER_SECONDS - 1
+        self.assertFalse(helper.exists('Studio Brussel'))
+        self.assertEqual(self.connector.return_value.connect.call_count, 1)
+
+    def test_a_failed_reload_keeps_the_previous_snapshot(self):
+        self.connector.return_value.connect.side_effect = [self.connection, Exception('down')]
+        helper = FilterTableHelper('rules_ignored_artists', 'name', 'corrected_name', follow_chains=True)
+        helper.reload()
+        self.assertTrue(helper.exists('Studio Brussel'))
+
+    def test_a_new_decision_reaches_a_running_process(self):
+        self.connector.return_value.connect.return_value = self.connection
+        helper = FilterTableHelper('rules_ignored_artists', 'name', 'corrected_name', follow_chains=True)
+        self.cursor.fetchall.return_value = [('Studio Brussel', None), ('MNM', None)]
+        self.assertFalse(helper.exists('MNM'))
+        self.clock.return_value = 1000.0 + FilterTableHelper.STALE_AFTER_SECONDS
+        self.assertTrue(helper.exists('MNM'))
 
 
 unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromTestCase(FilterTableHelperTest))

@@ -40,9 +40,18 @@ This runs in the same transaction as the decision, and the reply lists the names
 `returned_to_queue`). A new correction to a rejected name is refused on the curation page and on
 the Tagger tab; the Tagger tab also refuses a redirect that would close a loop. For rows stored
 before this, the tagger's preloaded helper follows every chain to its end with a depth bound and a
-cycle guard (a looping name keeps its one-hop answer), and
-`GET /api/rules/artists/redirects/issues` reports what is dangling or looping. That endpoint only
-reports: which way a stored loop should be broken is a curation decision.
+cycle guard, and `GET /api/rules/artists/redirects/issues` reports what is dangling or looping.
+That endpoint only reports: which way a stored loop should be broken is a curation decision. Until
+it is decided, every name in a loop resolves to the loop's alphabetically first member, which keeps
+its own name, so a file settles instead of swapping names on each retag (`Sinner` and
+`The Sinner`, issue #237). `decide` also checks the redirects inside its transaction and rolls a
+correction back with a 409 when it would close a loop.
+
+The two tables are keyed on utf8mb4_general_ci, which gives every emoji the same weight, so
+`MadZON 🥵` and `MadZON 🦘` are one key there. `decide` and the undo refuse such a twin of a stored
+name with a 409 rather than overwrite or delete its decision. The tagger compares in Python and
+keeps the two apart. `library_artists` has the same blind spot, so both variants count under one
+artist row; a query that joins files to a rejection by name over-counts for that reason.
 
 ## Wiring the queue (2026-09-25)
 

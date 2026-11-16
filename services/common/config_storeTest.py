@@ -1,22 +1,16 @@
-import importlib.util
 import json
-import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-# services/tests/mock_base.py replaces services.common.config_store with a MagicMock
-# for the whole test session, so a plain import would hand these tests a mock instead
-# of the store. Load the real file under its own name; coverage still attributes the
-# executed lines to services/common/config_store.py. The sys.modules entry has to be
-# in place before the module body runs, because @dataclass looks its class up there.
-_MODULE_NAME = 'services.common.config_store_under_test'
-_spec = importlib.util.spec_from_file_location(_MODULE_NAME, Path(__file__).with_name('config_store.py'))
-assert _spec is not None and _spec.loader is not None
-config_store = importlib.util.module_from_spec(_spec)
-sys.modules[_MODULE_NAME] = config_store
-_spec.loader.exec_module(config_store)
+# A plain import. This module declares no mock_base stubs, so it gets the real
+# store (services/tests/mock_base_plugin.py). Keep it a plain import: the mutation
+# job (scripts/test/mutation.sh) links a test to the code it runs by the module's
+# import name, and a copy loaded from its file path under another name hid all of
+# config_store.py from it (issue #261).
+from services.common import config_store
+
 ConfigField = config_store.ConfigField
 ConfigStore = config_store.ConfigStore
 credential = config_store.credential

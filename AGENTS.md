@@ -509,6 +509,14 @@ To maintain high code quality, the system employs an automated test suite:
       default branch, not as a merge-request gate (it audits the runner's environment, which
       this repository does not manage). Accepted findings, with a reason, live in
       `security/accepted-vulnerabilities.txt`.
+    - `./scripts/test/mutation.sh` — mutmut over `services/common` and
+      `services/music_manager/bpm` against the tests under `services/` (`[tool.mutmut]` in
+      `pyproject.toml`, mutmut pinned in `requirements-mutation.txt`). The `backend:mutation`
+      job runs it weekly from a schedule with `MUTATION=true` and publishes `mutation-report/`:
+      the score per module and the survivors. Report only, never a merge gate (issue #261).
+      Two things keep a module visible to it: a test imports the code by its module name, never
+      from a file path, and a test that only fails inside mutmut (the Hypothesis
+      `*PropertyTest` classes) is deselected there.
 - **Ratchets** — `FAIL_UNDER` in `scripts/lint.sh` (9.87), `COVERAGE_MIN` in
   `scripts/test/music-management-unit.sh` (84%) and the `thresholds` in
   `services/frontend/vite.config.js` are floors. Raise them as the numbers climb; never lower

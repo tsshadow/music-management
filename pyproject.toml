@@ -169,3 +169,36 @@ omit = [
     # DEPRECATED.md). Counted, it would read as ~0% covered code nobody runs.
     "services/ml-analyzer/*",
 ]
+
+[tool.mutmut]
+# The weekly mutation job (scripts/test/mutation.sh, CI job backend:mutation,
+# issue #261). It changes the code under source_paths one small edit at a time and
+# runs the tests that cover the changed function; a change no test notices is a
+# "survivor". Report only: nothing here fails a pipeline.
+source_paths = ["services/common", "services/music_manager/bpm"]
+do_not_mutate = ["*Test.py", "*/test_*.py", "*/tests/*", "*/conftest.py"]
+# mutmut runs the tests in a copy of the tree (mutants/), so it needs the whole
+# services/ package, the pytest configuration, and the repository files that tests
+# under services/ read (the release scripts, the docs, the changelog fragments).
+also_copy = [
+    "services/",
+    "conftest.py",
+    "pytest.ini",
+    "scripts/",
+    "docs/",
+    "docker/",
+    "changelog.d/",
+    "tools/",
+    "VERSION",
+    "CHANGELOG.md",
+    "RELEASE_NOTES.md",
+    "requirements.txt",
+]
+pytest_add_cli_args_test_selection = [
+    "services/",
+    "--ignore=services/ml-analyzer",
+    "--ignore-glob=services/tests/MlAnalyzer*Test.py",
+]
+# The Hypothesis property tests (*PropertyTest) fail inside mutmut with "called
+# from multiple different executors", so they are left out of the run.
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-k", "not PropertyTest"]

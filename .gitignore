@@ -44,6 +44,9 @@ cobertura-muma-mobile.xml
 # JUnit report, published by music-management:unit so failures show up in the
 # merge request instead of only in the raw job log.
 report-python.xml
+# The mutation job's work tree and report (scripts/test/mutation.sh).
+/mutants/
+/mutation-report/
 htmlcov/
 .coverage
 .coverage.*

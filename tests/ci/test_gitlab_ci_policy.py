@@ -70,6 +70,7 @@ SCHEDULE_OWNED_JOBS = {
     "deps:renovate": "$RENOVATE",
     "muma:refresh-downloader": "$REFRESH_DOWNLOADER",
     "runner:disk-janitor": "$DISK_JANITOR",
+    "backend:mutation": "$MUTATION",
 }
 
 GUARD = [".dedicated_schedule_guard", "rules"]
@@ -194,8 +195,9 @@ CORE_VERBS = {"format", "lint", "unit"}
 EXTRA_VERBS = {
     # typecheck-all is the whole tree at the loose floor; typecheck is the strict list.
     # ml-analyzer-unit is the deprecated ml-analyzer's manual test job, kept out of
-    # backend:unit (services/ml-analyzer/DEPRECATED.md).
-    "backend": {"typecheck", "typecheck-all", "integration", "ml-analyzer-unit"},
+    # backend:unit (services/ml-analyzer/DEPRECATED.md). mutation is the weekly
+    # report-only mutation run (issue #261).
+    "backend": {"typecheck", "typecheck-all", "integration", "ml-analyzer-unit", "mutation"},
     # `bundle` produces services/frontend/dist as an artifact for the Android build, which
     # runs in an image without Node. It is a frontend job because it is the frontend's own
     # toolchain that builds it; it is not a check, which is why it needs a verb of its own.
@@ -257,6 +259,21 @@ def test_the_disk_janitor_stays_untagged():
     Untagged always lands on the always-on LXC."""
     ci = load_ci()
     assert "tags" not in ci["runner:disk-janitor"]
+
+
+def test_the_mutation_job_is_never_a_merge_gate():
+    """Sorting a real gap from an equivalent mutant needs a person (issue #261),
+    so the job runs only from a schedule or by hand, on the `fast` runners, and
+    keeps its report even when the run breaks."""
+    ci = load_ci()
+    job = ci["backend:mutation"]
+    conditions = " ".join(rule.get("if", "") for rule in job["rules"] if isinstance(rule, dict))
+    assert "merge_request_event" not in conditions
+    assert "$MUTATION" in conditions
+    assert job["tags"] == [".fast_runner", "tags"]
+    assert job["needs"] == []
+    assert job["artifacts"]["when"] == "always"
+    assert job["script"] == ["./scripts/test/mutation.sh"]
 
 
 def test_credentialed_jobs_never_carry_the_fast_tag():
@@ -733,7 +750,8 @@ def test_every_dockerfile_is_built_or_tested_by_some_job():
     dockerfiles = [
         str(p.relative_to(REPO_ROOT))
         for p in REPO_ROOT.rglob("Dockerfile*")
-        if ".git" not in p.parts and "node_modules" not in p.parts
+        # mutants/ is the copy of the tree a local mutation run leaves behind.
+        if not {".git", "node_modules", "mutants"} & set(p.relative_to(REPO_ROOT).parts)
     ]
     assert dockerfiles, "no Dockerfiles found - the glob above is wrong"
     missing = [f for f in dockerfiles if not any(_matches_file(g, f) for g in globs)]

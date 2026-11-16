@@ -162,7 +162,7 @@ stages:
 # tests/ci/test_gitlab_ci_policy.py.
 .dedicated_schedule_guard:
   rules:
-    - if: '$RENOVATE == "true" || $REFRESH_DOWNLOADER == "true" || $DISK_JANITOR == "true"'
+    - if: '$RENOVATE == "true" || $REFRESH_DOWNLOADER == "true" || $DISK_JANITOR == "true" || $MUTATION == "true"'
       when: never
 
 # Referenced by every job that is not part of the release sequence.
@@ -685,6 +685,38 @@ runner:disk-janitor:
     DOCKER_USER: $DOCKERHUB_USERNAME
   script:
     - ./scripts/ci/disk-janitor.sh
+
+# Weekly mutation testing of services/common and services/music_manager/bpm
+# (issue #261). mutmut changes the code one small edit at a time and runs the
+# tests that cover it; a change no test notices is a gap that line coverage
+# does not show. The pilot found 97 such gaps in three modules that had close
+# to 100% line coverage.
+#
+# Report only, and never a merge gate: sorting a real gap from an equivalent
+# mutant (a change that cannot alter behavior) needs a person. The report is
+# the artifact: the score per module and the list of survivors. A ratchet on
+# the total comes after two or three runs show the number is stable.
+#
+# Only from a schedule (or a pipeline started by hand) with MUTATION=true. On
+# the `fast` runners, with at most MUTATION_MAX_CHILDREN mutants at a time so
+# the runner keeps cores for other jobs.
+backend:mutation:
+  stage: audit
+  needs: []
+  timeout: 3h
+  interruptible: true
+  tags: !reference [.fast_runner, tags]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE =~ /^(schedule|web|api)$/ && $MUTATION == "true"'
+  variables:
+    MUTATION_MAX_CHILDREN: "6"
+  script:
+    - ./scripts/test/mutation.sh
+  artifacts:
+    when: always
+    expire_in: 12 weeks
+    paths:
+      - mutation-report/
 
 # --- Unit tests -------------------------------------------------------------
 #

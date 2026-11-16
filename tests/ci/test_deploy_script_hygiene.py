@@ -98,7 +98,10 @@ def test_the_dump_password_travels_through_the_environment() -> None:
 def test_docker_login_happens_only_inside_a_throwaway_docker_config() -> None:
     offenders = []
     for path in sorted(REPO_ROOT.rglob("*.sh")):
-        if "node_modules" in path.parts or ".git" in path.parts or path == DOCKER_HUB_SESSION_SH:
+        # mutants/ is the copy of the tree a local mutation run leaves behind.
+        if {"node_modules", ".git", "mutants"} & set(
+            path.relative_to(REPO_ROOT).parts
+        ) or path == DOCKER_HUB_SESSION_SH:
             continue
         for line in _text(path).splitlines():
             stripped = line.strip()

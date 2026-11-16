@@ -69,7 +69,11 @@ Ours inside upstream files (modified, not new) -- the places a port most often l
 - `src/libs/subsonic/impl/ParameterParsing.*` -- `parameterMapToDebugString`, moved out of
   `SubsonicResource.cpp`, also redacts `t` and `s`, and the credentials inside a value that is a
   URL itself (bug report 150).
-- `src/lms/main.cpp` -- wiring of the MuMa services, the `/muma` resource and the user sync.
+- `src/lms/main.cpp` -- wiring of the MuMa services, the `/muma` resource and the user sync;
+  each `trusted-proxies` entry is checked before it reaches Wt (new file
+  `src/libs/core/*/TrustedProxy.*`, issue #13).
+- `src/libs/core/impl/Config.cpp` -- a list setting (`visitStrings`) is overridable from the
+  environment too, as comma separated `LMS_<NAME>`; upstream reads lists from the file only.
 - `src/libs/services/scrobbling/impl/ScrobblingService.cpp`, `feedback/impl/FeedbackService.cpp`
   -- the always-on MuMa relay next to the configured backend.
 - `src/libs/services/scanner/impl/steps/ScanStepAssociateArtistImages.cpp` -- keeps an artist's

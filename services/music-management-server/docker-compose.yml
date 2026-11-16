@@ -73,6 +73,16 @@ services:
       # An artist pointing at a portrait there keeps it on every scan (bug report 139).
       # tests/ci/test_managed_portrait_directory.py keeps the two in step.
       - LMS_ARTIST_IMAGE_MANAGED_DIRECTORY=${LMS_ARTIST_IMAGE_MANAGED_DIRECTORY:-/music/artists}
+      # LMS takes the client address from X-Forwarded-For only when the peer is one of these
+      # proxies, and reads the chain from the right (issue #13,
+      # docs/designs/lms-reverse-proxy/). The list is the one nginx trusts below: loopback, the
+      # Docker networks (the reverse-proxy container) and the LAN proxy in NGINX_TRUSTED_PROXY
+      # (Nginx Proxy Manager for lms.<domain>). The address LMS resolves is what MuMa's login
+      # rate limit and LMS's own login throttle count per client. Flat interpolation only:
+      # production's docker-compose v1 renders a nested default as literal text.
+      # tests/ci/test_lms_trusted_proxies.py keeps this list and nginx's in step.
+      - LMS_BEHIND_REVERSE_PROXY=${LMS_BEHIND_REVERSE_PROXY:-true}
+      - LMS_TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12,${NGINX_TRUSTED_PROXY:-}
     networks:
       - default
       - music-management_db

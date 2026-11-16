@@ -14,6 +14,7 @@ add_executable(test-core
 	Service.cpp
 	String.cpp
 	TraceLogger.cpp
+	TrustedProxy.cpp
 	Utils.cpp
 	UUID.cpp
 	XxHash3.cpp

@@ -3,8 +3,9 @@
 # status: fixed
 
 Code fixed on both sides. For the per-client limit to see real clients on `lms.<domain>`, LMS has
-to look behind Nginx Proxy Manager, which is a setting in production's `lms.conf` and is tracked in
-the GitLab issues.
+to look behind Nginx Proxy Manager. The image's `lms.conf` could not be changed per installation,
+so the lms stack now sets it from the environment (issue #13,
+[docs/designs/lms-reverse-proxy/](../designs/lms-reverse-proxy/technical.md)).
 
 # reported problem
 Found in the September 2026 repository audit (items C13 and the rest of A1.13).

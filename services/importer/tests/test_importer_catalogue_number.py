@@ -98,6 +98,36 @@ class IsCatalogueNumberTest(unittest.TestCase):
     def test_surrounding_whitespace_is_ignored(self):
         self.assertTrue(is_catalogue_number(' SCAN123 '))
 
+    def test_an_empty_or_missing_value_is_too_short(self):
+        self.assertEqual(rejection(None), 'length')
+        self.assertEqual(rejection(''), 'length')
+        self.assertEqual(rejection('  '), 'length')
+        self.assertEqual(rejection('1'), 'length')
+
+    def test_the_length_and_part_limits_are_inclusive(self):
+        """Found by mutation testing (issue #261): each bound moved by one went unnoticed."""
+        self.assertIsNone(rejection('A1'))
+        self.assertIsNone(rejection('A' * 23 + '1'))
+        self.assertEqual(rejection('A' * 24 + '1'), 'length')
+        self.assertIsNone(rejection('AB_CD_EF_1'))
+        self.assertEqual(rejection('AB_CD_EF_GH_1'), 'parts')
+
+    def test_a_short_word_is_refused_in_any_case(self):
+        self.assertEqual(rejection('FT_123'), 'word:FT')
+        self.assertEqual(rejection('Pt._2'), 'word:Pt')
+
+    def test_a_three_letter_word_with_digits_glued_on_is_refused(self):
+        self.assertEqual(rejection('VIP2'), 'word:VIP2')
+        self.assertEqual(rejection('OST1'), 'word:OST1')
+
+    def test_two_letters_glued_to_digits_are_not_a_word(self):
+        # `ft` and `pt` are words only as a whole part: `PT2` is a prefix plus a number.
+        self.assertIsNone(rejection('PT2'))
+
+    def test_two_parts_with_a_cased_word_are_refused(self):
+        self.assertEqual(rejection('Cenobite_52'), 'cased-words')
+        self.assertEqual(rejection('Ep_12'), 'cased-words')
+
 
 class FromFolderNameTest(unittest.TestCase):
     def test_the_minus_militia_release_has_no_catalogue_number(self):

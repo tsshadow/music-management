@@ -120,6 +120,34 @@ class DeriveFormTest(unittest.TestCase):
         self.assertEqual(track_form.derive_form(f'{ROOT}/Soundcloud/x/a.mp3', ROOT, LONG, 'Defqon.1 2012'), 'set')
 
 
+class DeriveFormEdgeTest(unittest.TestCase):
+    """Bounds and inputs the first mutation run showed no test pinned (issue #261)."""
+
+    def test_a_file_directly_in_a_top_folder_uses_that_folder(self):
+        self.assertEqual(form(f'{ROOT}/Livesets/a.mp3'), 'liveset')
+        self.assertEqual(form(f'{ROOT}/Podcasts/a.mp3'), 'podcast')
+
+    def test_a_file_loose_in_the_root_has_no_folder(self):
+        self.assertEqual(form(f'{ROOT}/Livesets.mp3'), 'set')
+
+    def test_without_a_music_root_the_first_folder_of_the_path_counts(self):
+        self.assertEqual(track_form.derive_form('/Livesets/x/a.mp3', None, LONG, 'x'), 'liveset')
+        self.assertEqual(track_form.derive_form('Podcasts/x/a.mp3', '', LONG, 'x'), 'podcast')
+
+    def test_the_set_threshold_is_inclusive(self):
+        self.assertEqual(form(f'{ROOT}/Warm Up Mixes/a.mp3', duration=599.9), 'track')
+        self.assertEqual(form(f'{ROOT}/Warm Up Mixes/a.mp3', duration=600.0), 'set')
+        self.assertEqual(form(f'{ROOT}/Warm Up Mixes/a.mp3', duration=1), 'track')
+        self.assertIsNone(form(f'{ROOT}/Warm Up Mixes/a.mp3', duration=-5))
+
+    def test_a_live_word_in_the_title_alone_keeps_a_label_track_a_liveset(self):
+        path = f'{ROOT}/EPs/QDance/QCD011 - Defqon 2012/05-coone.mp3'
+        self.assertEqual(form(path, title='Coone Live at Defqon.1 2012'), 'liveset')
+
+    def test_a_show_named_only_in_the_path_makes_a_podcast(self):
+        self.assertEqual(form(f'{ROOT}/Soundcloud/Hard With Style/a.mp3', title='Episode 120'), 'podcast')
+
+
 class NonMusicFormTest(unittest.TestCase):
     """Interviews and DVD previews among the downloads (docs/designs/non-music-forms/)."""
 
@@ -232,6 +260,12 @@ class DerivePerformanceDateTest(unittest.TestCase):
         )
         self.assertEqual(result, ('track', None))
         self.assertIsNone(track_form.derive_performance_date('set', '/x', 'Defqon.1 2012', festivals()))
+
+    def test_classify_passes_the_podcast_shows_on(self):
+        result = track_form.classify(
+            f'{ROOT}/Soundcloud/x/a.mp3', ROOT, LONG, 'HWS 12 - live from Defqon.1 2012', festivals(), podcasts()
+        )
+        self.assertEqual(result, ('podcast', None))
 
     def test_a_liveset_without_a_festival_has_no_date(self):
         self.assertIsNone(track_form.derive_performance_date('liveset', f'{ROOT}/Telegram/x/a.mp3', 'rip', festivals()))

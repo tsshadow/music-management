@@ -1,0 +1,28 @@
+# docker/compose.test.prebuilt.yml
+#
+# Override for docker/compose.test.yml: start music-manager and LMS from the
+# images muma:test-images built for this pipeline, instead of building them in
+# the job (issue #263). scripts/lib/test-images.sh adds this file only when both
+# images exist on the runner's Docker daemon. scripts/ci/test-images.sh uses it to
+# build and tag them.
+#
+# The build sections of compose.test.yml stay in force, so `docker compose build`
+# with this file tags the result under MUMA_TEST_IMAGE_NAMESPACE. `pull_policy:
+# never` keeps `up` from looking for the tag on Docker Hub.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  music-manager:
+    logging: *default-logging
+    image: ${MUMA_TEST_IMAGE_NAMESPACE:?set by scripts/lib/test-images.sh}/music-manager:ci
+    pull_policy: never
+
+  music-management-server:
+    logging: *default-logging
+    image: ${MUMA_TEST_IMAGE_NAMESPACE:?set by scripts/lib/test-images.sh}/music-management-server:ci
+    pull_policy: never

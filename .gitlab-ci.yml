@@ -230,7 +230,9 @@ stages:
 # the strength of a `docker` line in their script and failed in 5 seconds on
 # the workstation with `No module named pytest` (pipeline 2618).
 # muma:e2e looks identical and is not: core-e2e.sh falls back to running the
-# feature inside its own image when pytest-bdd is missing.
+# feature inside its own image when pytest-bdd is missing. It could carry the
+# tag, and stays untagged anyway since issue #263: it starts from the images
+# muma:test-images leaves on the LXC's Docker daemon.
 # The workstation also has an unrelated Qt binary at /usr/bin/vite, which has
 # already eaten a quarter of an hour of a frontend build once.
 #
@@ -1149,6 +1151,54 @@ backend:integration:
   script:
     - ./scripts/test/db-integration.sh
 
+# --- Test-stack images, once per pipeline -------------------------------------
+# muma:e2e, muma:contracts and frontend:e2e each start docker/compose.test.yml.
+# Each used to build its music-manager and LMS images itself, so a pipeline
+# that changed the server compiled LMS once per job: muma:e2e took a median of
+# 313 s with the compile against 61 s without it, muma:contracts 417 s against
+# 144 s (issue #263). This job builds both images once and tags them
+# `muma-test-p<pipeline id>/<service>:ci`; scripts/lib/test-images.sh makes the
+# three jobs start from those tags.
+#
+# The tags live on one Docker daemon, not in a registry: this GitLab has no
+# container registry (/jwt/auth answers 404), and the Docker Hub credentials
+# belong to the release jobs. So the build job and the three consumers are all
+# untagged, and only the always-on LXC runner takes untagged jobs (the second
+# runner has run_untagged off). Do not give any of them the `fast` tag: a
+# consumer on the other runner finds no images and compiles LMS again. It still
+# passes, because the scripts fall back to building, but the gain is gone.
+# tests/ci/test_gitlab_ci_policy.py pins this.
+#
+# Same rules as muma:e2e, which runs in every pipeline, so the job exists
+# wherever one of its consumers does.
+muma:test-images:
+  stage: unit
+  timeout: 45m
+  retry: !reference [.infra_retry, retry]
+  needs: []
+  rules:
+    - !reference [.dedicated_schedule_guard, rules]
+    - !reference [.not_on_master, rules]
+    - when: on_success
+  script:
+    - ./scripts/ci/test-images.sh build
+
+# Removes the pipeline's test-image tags once every stack job is done. A
+# cancelled pipeline skips .post; the disk janitor removes those tags by age
+# (the `muma-test-` prefix). Untagged for the same reason as muma:test-images:
+# the tags are on the LXC's daemon.
+muma:test-images-cleanup:
+  stage: .post
+  timeout: 5m
+  interruptible: false
+  allow_failure: true
+  rules:
+    - !reference [.dedicated_schedule_guard, rules]
+    - !reference [.not_on_master, rules]
+    - when: always
+  script:
+    - ./scripts/ci/test-images.sh remove
+
 # --- Integration / contract tests -------------------------------------------
 # These build and start docker/compose.test.yml from a clean state, so they
 # always run on the default branch, and on any merge request that touches
@@ -1163,6 +1213,8 @@ muma:contracts:
       optional: true
     - job: server:unit
       optional: true
+    # The stack's images, built once for the pipeline (see muma:test-images).
+    - muma:test-images
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
@@ -1250,8 +1302,9 @@ muma:images:
 # it runs on every pipeline and it gates, like every other test here. The
 # compose project name carries CI_JOB_ID and both ports are picked free at
 # runtime, so two pipelines running it at once do not collide the way
-# backend:integration used to, and core-e2e.sh removes its images on the way out
-# rather than leaving a pair per run on the runner's disk.
+# backend:integration used to. The images come from muma:test-images; a run
+# that has to build its own removes them on the way out rather than leaving a
+# pair per run on the runner's disk.
 #
 # The chain is written as Gherkin: tests/bdd/features/scan_to_listen.feature,
 # with pytest-bdd steps under it. It ran for a while as a manual pilot beside a
@@ -1267,8 +1320,11 @@ muma:e2e:
   stage: e2e
   timeout: 30m
   retry: !reference [.infra_retry, retry]
-  tags: !reference [.fast_runner, tags]
-  needs: []
+  # Untagged since issue #263: it starts from muma:test-images' images, which
+  # exist only on the Docker daemon of the always-on LXC. With the `fast` tag
+  # the second runner took 17 of 25 runs and compiled LMS on its own.
+  needs:
+    - muma:test-images
   script:
     - ./scripts/test/core-e2e.sh
   rules:
@@ -1337,6 +1393,8 @@ frontend:e2e:
   needs:
     - job: frontend:unit
       optional: true
+    # The stack's images, built once for the pipeline (see muma:test-images).
+    - muma:test-images
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]

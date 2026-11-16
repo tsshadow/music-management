@@ -9,7 +9,8 @@
 set -e
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-COMPOSE_FILE="$ROOT_DIR/docker/compose.test.yml"
+# shellcheck source=scripts/lib/test-images.sh
+source "$ROOT_DIR/scripts/lib/test-images.sh"
 COMPOSE_PROJECT_NAME="muma-test${CI_JOB_ID:+-}${CI_JOB_ID:-}"
 
 # Function to find a free port
@@ -29,7 +30,9 @@ export MUMA_TEST_PORT_FRONTEND
 
 echo "--- Using dynamic ports: Manager=$MUMA_TEST_PORT_MANAGER, LMS=$MUMA_TEST_PORT_LMS, Frontend=$MUMA_TEST_PORT_FRONTEND ---"
 
-COMPOSE="docker compose -f $COMPOSE_FILE -p $COMPOSE_PROJECT_NAME"
+# This pipeline's images from muma:test-images when this daemon has them (issue #263).
+test_images_select
+COMPOSE="docker compose $TEST_IMAGES_COMPOSE_FILES -p $COMPOSE_PROJECT_NAME"
 FIXTURE="$ROOT_DIR/tests/fixtures/music/ci-test-track-001.mp3"
 FRONTEND_DIR="$ROOT_DIR/services/frontend"
 
@@ -44,7 +47,7 @@ trap cleanup EXIT
 
 echo "--- Building and starting test stack from a clean state ---"
 $COMPOSE down -v --remove-orphans 2>/dev/null || true
-$COMPOSE up -d --build
+$COMPOSE up -d $TEST_IMAGES_UP_FLAG
 
 echo "--- Waiting for services to become healthy ---"
 DEADLINE=$((SECONDS + 300))

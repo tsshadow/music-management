@@ -82,7 +82,8 @@ namespace lms::core
         // A list setting is overridable like the others: LMS_<NAME> holds its values separated by
         // commas, each trimmed, empty ones skipped. An empty variable counts as unset, so a compose
         // file can pass ${VAR:-} without wiping the list in lms.conf.
-        if (const char* envVal = std::getenv(getEnvName(setting).c_str()); envVal && *envVal)
+        // Read at start, before any thread that could change the environment exists.
+        if (const char* envVal = std::getenv(getEnvName(setting).c_str()); envVal && *envVal) // NOLINT(concurrency-mt-unsafe)
         {
             for (std::string_view value : stringUtils::splitString(envVal, ','))
             {

@@ -217,7 +217,7 @@ namespace lms
                     }
                 },
                                     { "127.0.0.1", "::1" });
-                std::cout << "Behind a reverse proxy; trusted proxies: " << (trustedList.empty() ? "none" : trustedList) << std::endl;
+                std::cout << "Behind a reverse proxy; trusted proxies: " << (trustedList.empty() ? "none" : trustedList) << '\n';
             }
 
             {

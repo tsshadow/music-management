@@ -791,6 +791,24 @@ class DeleteUserTest(UsersEndpointTestCase):
         )
         self.assertTrue(all(params == ('deleted-4', 'user') for params in renames.values()))
 
+    def test_the_stored_wrapped_tabs_of_the_account_are_deleted(self):
+        """Issue #259: a new account with the same name never sees the old account's Wrapped."""
+        self.cursor.fetchone.return_value = {'id': 4, 'username': 'user', 'role_id': 2}
+        with (
+            patch.object(users_router.rbac, 'get_role_by_name', return_value={'id': 1}),
+            patch.object(users_router.rbac, 'record_audit_event'),
+        ):
+            self.client.delete('/api/users/4', headers=self.headers)
+        deletes = [
+            call.args
+            for call in self.cursor.execute.call_args_list
+            if call.args[0].startswith('DELETE FROM wrapped_snapshots')
+        ]
+        self.assertEqual(len(deletes), 1)
+        sql, params = deletes[0]
+        self.assertIn("scope = 'user'", sql)
+        self.assertEqual(params, ('user',))
+
     def test_the_renames_and_the_delete_are_one_transaction(self):
         log = transaction_log(self.conn, self.cursor)
         self.cursor.fetchone.return_value = {'id': 4, 'username': 'user', 'role_id': 2}
@@ -800,7 +818,12 @@ class DeleteUserTest(UsersEndpointTestCase):
         ):
             self.client.delete('/api/users/4', headers=self.headers)
         assert_atomic(
-            self, log, 'UPDATE rating_tracks SET username', 'UPDATE feeds_snapshot SET username', 'DELETE FROM users'
+            self,
+            log,
+            'UPDATE rating_tracks SET username',
+            'UPDATE feeds_snapshot SET username',
+            'DELETE FROM wrapped_snapshots',
+            'DELETE FROM users',
         )
 
     def test_a_failing_delete_leaves_the_history_with_the_account(self):

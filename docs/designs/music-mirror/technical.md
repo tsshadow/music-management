@@ -1,13 +1,15 @@
 # Music Mirror: Technical Design
 
-Implements [functional.md](functional.md), with the decisions of 2026-11-12 listed there. The mirror is one nightly `rsync` run from the library
-NAS to a second NAS, without `--delete`, followed by a ZFS snapshot on the second NAS. A status
-file records each run. The production host reads that file, writes the events and serves
-`/health/music-mirror`.
+Implements [functional.md](functional.md), with the decisions of 2026-11-12 and 2026-11-16 listed
+there. The mirror is one nightly `rsync` run from the library NAS to a second NAS, without
+`--delete`, followed by a snapshot on the second NAS. A status file records each run. The
+production host reads that file, writes the events and serves `/health/music-mirror`.
 
 In this document, the **library NAS** holds the live library (the SMB share that production mounts
-as `HOST_MUSIC_PATH`, see below). The **mirror NAS** is the 27 TB machine. Host names are
-placeholders: `library-nas.example.com`, `mirror-nas.example.com`.
+as `HOST_MUSIC_PATH`, see below). The **mirror NAS** is the 27 TB machine: a Synology on DSM 7, with
+the copy in its own shared folder on a Btrfs volume (see "The Mirror NAS: Synology"). The job also
+runs on a ZFS NAS; the snapshot step is the only part that differs. Host names are placeholders:
+`library-nas.example.com`, `mirror-nas.example.com`.
 
 ## How the Library Is Reached Today
 
@@ -42,8 +44,8 @@ The job runs on the **mirror NAS** and pulls (decision 1 of the functional desig
 mirror or remove a snapshot. A compromised production host or library NAS can at worst damage the
 library itself, and every snapshot on the mirror stays out of its reach.
 
-Two keys, both made on the mirror NAS for the job's account (`muma-mirror`), installed on the
-library NAS by a person:
+Two keys, both made on the mirror NAS for the job (root on the Synology, the `muma-mirror` account
+on a ZFS NAS), installed on the library NAS for its `muma-mirror` account by a person:
 
 | Key | `authorized_keys` options on the library NAS | Lets the job |
 |---|---|---|
@@ -56,17 +58,19 @@ production already sees it through its read-only `/backups` mount (below).
 
 ## The Job: `tools/music_mirror.py`
 
-One Python file, standard library only, so it runs from a root-owned copy on the mirror NAS
-(`/opt/muma-mirror/bin/`) without the rest of the repository. A cron entry on the mirror NAS
-starts it nightly at 01:30. It holds a lock file, so two runs never overlap. Configuration is
-one `KEY=VALUE` file (`/opt/muma-mirror/env`, mode 0600), parsed without a shell.
+One Python file, standard library only and Python 3.8 or later, so it runs from a root-owned copy
+on the mirror NAS without the rest of the repository: `/volume1/@muma-mirror/bin/` on the
+Synology, `/opt/muma-mirror/bin/` on a ZFS NAS. DSM's Task Scheduler (Synology) or a cron entry
+(ZFS) starts it nightly at 01:30. It holds a lock file, so two runs never overlap. Configuration
+is one `KEY=VALUE` file (`env` next to `bin/`, mode 0600), parsed without a shell.
 
 Steps of a run:
 
-1. **Preflight.** The SSH connection to the library NAS answers. The source root lists, and every
-   folder in `MIRROR_EXPECTED_DIRS` (for example `EPs,Soundcloud,Youtube,artists`) exists in it.
-   The mirror dataset is mounted. Pool use is below `MIRROR_POOL_WARN_PERCENT` (default 80), else
-   a `WARNING` (the run still goes on).
+1. **Preflight.** The mirror's file system is there (ZFS: the dataset is mounted; Synology: the
+   shared folder exists) and its snapshots list. The SSH connection to the library NAS answers.
+   The source root lists, and every folder in `MIRROR_EXPECTED_DIRS` (for example
+   `EPs,Soundcloud,Youtube`) exists in it. Pool use is below `MIRROR_POOL_WARN_PERCENT`
+   (default 80), else a push after the run (the run still goes on).
 2. **Dry run.** `rsync` with the flags below plus `--dry-run --itemize-changes --stats`. From its
    output: the number of files in the library, the files to transfer and their bytes.
 3. **Change guard.** The run is refused (`result: refused`, nothing copied) when:
@@ -86,11 +90,14 @@ Steps of a run:
    ```
 
    - No `--delete` in any form. A test pins that (see Tests).
+   - `--exclude=/#snapshot/ --exclude=/#recycle/ --exclude=@eaDir/` on every pass: DSM's snapshot
+     folder and recycle bin and its index folders are not library content. An excluded name on
+     the mirror is also out of reach of the `--delete` of `--prune`.
    - `-rltH`: content, symlinks, times and hard links. No owner, group, mode or ACL: the library
      NAS has POSIX ACLs that lock files in unexpected ways, and copying them would make the mirror
      as hard to read as the library was. A restore sets ownership and mode for the target.
-   - `--inplace` writes changed blocks into the existing file instead of a new copy. ZFS then
-     keeps only the changed blocks in the snapshot of the night before, not a second copy of the
+   - `--inplace` writes changed blocks into the existing file instead of a new copy. ZFS and
+     Btrfs then keep only the changed blocks in the snapshot of the night before, not a second copy of the
      whole file. The cost: a run that stops halfway leaves a half-written file in the mirror head.
      The snapshot before it has the good version, and the next run finishes the file.
    - Exit code 0 is `ok`. Exit code 24 (files vanished during the run, for example an import in
@@ -99,10 +106,19 @@ Steps of a run:
    call against the library, through the same read key) as `manifest-<stamp>.txt.gz` on the mirror, outside the copied tree. A full
    restore uses it, so that files deleted or moved in the library do not come back (see Restore).
    It keeps the manifests of the last 30 runs.
-6. **Snapshot.** After an `ok` run only: `zfs snapshot <mirror dataset>@mirror-<UTC stamp>`.
-7. **Retention.** Of the snapshots named `mirror-*`, keep the newest of each of the last 14 days,
-   of each of the last 8 ISO weeks and of each of the last 12 months, and remove the rest.
-   It never removes the newest snapshot, and never a snapshot without the `mirror-` prefix.
+6. **Snapshot.** After an `ok` run only, named `mirror-<UTC stamp>`. `MIRROR_SNAPSHOT` picks how:
+   - `zfs`: `zfs snapshot <mirror dataset>@mirror-<UTC stamp>`.
+   - `synology`: DSM's shared-folder snapshot API, called locally as root:
+     `synowebapi --exec api=SYNO.Core.Share.Snapshot method=create version=1 name=<share>
+     snapinfo={"desc":"mirror-<UTC stamp>","lock":false}`. DSM names the snapshot after its time
+     (`GMT+01-2026.11.16-01.30.00`), so the job's name goes in the description and DSM's name is
+     the handle for the removal. With `MIRROR_SNAPSHOT_IMMUTABLE_DAYS` above 0 (DSM 7.2 and later)
+     the snapshot also gets `"worm_lock":true,"worm_lock_day":<days>`.
+7. **Retention.** Of the snapshots named `mirror-*` (on DSM: described so), keep the newest of
+   each of the last 14 days, of each of the last 8 ISO weeks and of each of the last 12 months, and
+   remove the rest. It never removes the newest snapshot, and never a snapshot without the
+   `mirror-` name: one that a person or a DSM schedule made stays. A snapshot that DSM will not
+   remove yet (immutable) is logged and tried again after the next run.
 8. **Sample check.** `rsync --checksum --dry-run --files-from=<sample>` against the library, for
    200 files: up to 100 from tonight's transfers, the rest random. rsync reads both sides in full
    and lists every file that differs, which `rrsync -ro` allows. A difference is `ERROR`.
@@ -144,6 +160,49 @@ with `--delete`, and writes the removed count into the status. Without the snaps
 ```
 
 `result` is `ok`, `failed` or `refused`. The numbers are an example.
+
+## The Mirror NAS: Synology
+
+The owner chose the Synology on 2026-11-16 (functional design, decisions of 2026-11-16). It runs
+DSM 7 on a 27 TB Btrfs volume and has no ZFS. The copy goes into a new shared folder,
+`music-mirror`, on that volume.
+
+### How the snapshot is taken
+
+| Option | For | Against |
+|---|---|---|
+| The run calls DSM's snapshot API (`synowebapi`, chosen) | A snapshot only after a good run, as on ZFS, and its name in `latest.json`, so a manifest and its snapshot pair up for a restore. DSM knows the snapshot: Snapshot Replication shows, browses and restores it. Immutable snapshots are one flag. | The call needs root, so the job runs as root. The API is DSM's internal one: the same call the web UI makes, with no published reference. `install.sh synology` takes and removes a probe snapshot, so a DSM that answers differently stops the install, not a night. |
+| A Snapshot Replication schedule in DSM | No code. DSM's own retention (daily, weekly, monthly counts) and immutable option. | It fires at a clock time, not after a run. The first copy takes about 28 hours and a nightly run has no measured length yet, so a schedule can catch a run halfway, and it also snapshots after a refused or failed run. Nothing records which snapshot belongs to which run. |
+| `btrfs subvolume snapshot -r` as root | The plain Btrfs tool. | DSM does not know such a snapshot: it is not in Snapshot Replication, not in its space report, and DSM's own handling of the share's subvolume may not expect it. |
+
+### What DSM changes for the job
+
+- **Root.** DSM's snapshot API needs root, so the job runs as root from DSM's Task Scheduler, not
+  as `muma-mirror` from cron. DSM rewrites `/etc/crontab`, so a cron file would not survive.
+- **Location.** The root file system of DSM is small and an update may reset it, so the job lives
+  on the data volume: `/volume1/@muma-mirror/` with `bin/`, `keys/` (the two SSH keys),
+  `state/` (status, manifests, `run.log`), `env` and `known_hosts` (the library NAS's pinned host
+  key, `MIRROR_KNOWN_HOSTS`). All of it is root-only (mode 0700/0600).
+- **Python.** DSM 7 ships Python 3.8. The job uses nothing newer; a test parses it as 3.8.
+- **Pool use** is the volume's, from `statvfs` on the shared folder: other shared folders fill the
+  same volume.
+
+### The shared folder
+
+Made in DSM (Control Panel > Shared Folder), because DSM keeps its own record of every shared
+folder: name `music-mirror` on the Btrfs volume, recycle bin off (a pruned file must free its
+space), "Enable data checksum for advanced data integrity" on (Btrfs then finds a damaged block on
+read), file compression off (audio does not compress). No SMB write access for any account: only
+the job writes, as root. Snapshot Replication (Package Center) must be installed for the API.
+
+### Security property
+
+Nothing on the library side or on the production host holds a key to the Synology, as on ZFS: the
+Synology pulls. The job runs as root there, so the job itself could remove snapshots; immutable
+snapshots (`MIRROR_SNAPSHOT_IMMUTABLE_DAYS`, 7 by default in `install.sh synology`) close that
+for the last 7 days: DSM refuses to remove one, also for root, until its protection ends. The
+retention only removes snapshots older than 14 days, so it never meets a protected one, except the
+extra snapshot of a second run on the same day, which it removes after the protection ends.
 
 ## Production Side
 
@@ -203,8 +262,10 @@ it in `latest.json`, and the staleness limit stays at 36 hours until then.
 
 ## Restore
 
-**One file or one folder.** On the mirror NAS, every snapshot is readable at
-`<mirror dataset mount>/.zfs/snapshot/mirror-<stamp>/<path>`. A person copies the file to the
+**One file or one folder.** On the mirror NAS, every snapshot is readable. ZFS:
+`<mirror dataset mount>/.zfs/snapshot/mirror-<stamp>/<path>`. Synology: Snapshot Replication >
+Snapshots > `music-mirror` > Browse, or, with "Make snapshot visible" on for the share,
+`/volume1/music-mirror/#snapshot/<DSM name>/<path>`; the description gives the `mirror-<stamp>`. A person copies the file to the
 library with their own access, not with a mirror key:
 
 ```
@@ -232,11 +293,11 @@ checksums with the library. Record the date in the issue.
 
 ## What a Person Does
 
-1. Bring the mirror NAS online on the LAN, create a pool and a dataset for the mirror (ZFS,
-   compression off: audio does not compress), and say where it lives (its address and the
-   dataset name) in issue #25.
-2. On the mirror NAS: create the `muma-mirror` account, its two SSH keys, and the cron entry. Copy
-   `tools/music_mirror.py` to `/opt/muma-mirror/bin/` as root, and fill `/opt/muma-mirror/env`.
+1. Bring the mirror NAS online on the LAN with a place for the copy: on the Synology, the
+   `music-mirror` shared folder and Snapshot Replication (above); on a ZFS NAS, a dataset with
+   compression off (audio does not compress).
+2. On the mirror NAS: the job's two SSH keys, the job itself, its env file and the nightly start
+   (Synology: a Task Scheduler entry as root; ZFS: the `muma-mirror` account and a cron entry).
 3. On the library NAS: check that `rrsync` exists, create the `muma-mirror` account, and install
    the two keys with the forced commands above. Make sure the SSH service starts at boot.
 4. On production: set `MIRROR_STATUS_PATH=/backups/music-mirror`, deploy, and install the check
@@ -244,7 +305,8 @@ checksums with the library. Record the date in the issue.
 5. Add the Uptime Kuma monitor on `https://<domain>/health/music-mirror`.
 6. Start the first run with `--initial` and watch it to the end. Then do the restore drill.
 
-`scripts/music-mirror/install.sh mirror` does step 2 and `install.sh library` step 3. Each prints
+`scripts/music-mirror/install.sh synology` (or `mirror` on ZFS) does step 2, except the DSM web UI
+parts it prints, and `install.sh library` step 3. Each prints
 every change first and applies them only after the person types `yes`. Step 4 is
 `scripts/backup/install-systemd.sh`, as for the database backup. An agent does not run them.
 
@@ -255,7 +317,7 @@ every change first and applies them only after the person types `yes`. Step 4 is
 | `tools/music_mirror.py` | mirror NAS | the nightly job and `--prune`; standard library only |
 | `services/common/music_mirror_status.py` | production | reads `latest.json` and decides the status; shared by the endpoint and the check |
 | `tools/music_mirror_check.py` | production, tools image | the daily check that writes the events |
-| `scripts/music-mirror/install.sh` | mirror NAS, library NAS | the person's install script: `mirror` or `library` role, dry run first, then confirm by typing `yes` |
+| `scripts/music-mirror/install.sh` | mirror NAS, library NAS | the person's install script: `synology`, `mirror` (ZFS) or `library` role, dry run first, then confirm by typing `yes` |
 | `scripts/backup/systemd/muma-music-mirror-check.{service,timer}` | production | the daily check, installed by `scripts/backup/install-systemd.sh` |
 
 ## Data Model
@@ -281,7 +343,8 @@ full run and the drill are done.
 
 1. A unit test builds the rsync argument list for a normal run and asserts it contains no option
    that starts with `--delete`, `--remove-source-files` or `--max-delete`. Only `--prune` mode
-   adds `--delete`, and only after the snapshot call succeeded (a fake `zfs` records the order).
+   adds `--delete`, and only after the snapshot call succeeded (a fake `zfs` or `synowebapi`
+   records the order).
 2. The change guard refuses a run at 90% minus one file of the last count, and at the changed
    percent or bytes limit plus one. `--allow-large-change` passes the second and not the first.
 3. The retention test, over a generated list of 400 daily snapshot names, keeps exactly the
@@ -294,6 +357,9 @@ full run and the drill are done.
 7. The check emits one `ERROR` with a push for each non-`ok` status, and an `INFO` without a push
    for a recent `ok` run.
 8. The restore drill restored one release folder from a snapshot with equal checksums.
+9. With `MIRROR_SNAPSHOT=synology`, a good run creates one DSM snapshot whose description is the
+   status's `snapshot`; a failed copy creates none; the retention removes only described
+   `mirror-*` snapshots, by DSM's name; a DSM answer without `"success": true` fails the run.
 
 ## Related Docs
 

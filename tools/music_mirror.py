@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Nightly mirror of the music library to the mirror NAS.
 
-Runs on the mirror NAS, from a root-owned copy in ``/opt/muma-mirror/bin/``, started by cron.
-It pulls the library from the library NAS with rsync over SSH and **never deletes on the
-mirror**: a file that is gone from the library stays on the mirror at its old path. After a
-good run it takes a ZFS snapshot, so an overwritten file stays readable in the snapshot before.
+Runs on the mirror NAS, from a root-owned copy, started nightly (cron, or DSM's Task Scheduler on
+a Synology). It pulls the library from the library NAS with rsync over SSH and **never deletes on
+the mirror**: a file that is gone from the library stays on the mirror at its old path. After a
+good run it takes a snapshot of the mirror, so an overwritten file stays readable in the snapshot
+before. ``MIRROR_SNAPSHOT`` picks how: ``zfs`` (a ZFS dataset) or ``synology`` (a DSM shared
+folder on Btrfs, through DSM's own snapshot API).
 
-Standard library only: the NAS has Python but not this repository.
+Standard library only, and Python 3.8 or later: the NAS has Python but not this repository, and
+DSM 7 ships Python 3.8.
 
 Design and the decisions behind it: docs/designs/music-mirror/technical.md.
 Operating manual: scripts/music-mirror/README.md.
@@ -36,9 +39,12 @@ import tempfile
 import urllib.request
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+# DSM 7 ships Python 3.8, which has no datetime.UTC. The job must run there unchanged.
+UTC = timezone.utc  # noqa: UP017
 
 DEFAULT_ENV = '/opt/muma-mirror/env'
 STATUS_NAME = 'latest.json'
@@ -58,7 +64,19 @@ RSYNC_OK_CODES = frozenset({0, 24})
 # ACLs would make the mirror as hard to read as the library was. --inplace writes only the changed
 # blocks, so ZFS keeps only those in the snapshot of the night before. No --delete, ever: see
 # copy_argv() and the test that pins it.
-BASE_FLAGS = ('-rltH', '--inplace', '--partial')
+#
+# The excludes keep NAS bookkeeping out of both sides: DSM's snapshot folder and recycle bin at the
+# top of a shared folder, and its per-folder index directories. An excluded name on the mirror is
+# also safe from the --delete of --prune and of the monthly count.
+BASE_FLAGS = (
+    '-rltH',
+    '--inplace',
+    '--partial',
+    '--exclude=/#snapshot/',
+    '--exclude=/#recycle/',
+    '--exclude=@eaDir/',
+)
+SNAPSHOT_KINDS = ('zfs', 'synology')
 # One line per item: flags|size|name. Given -ii, rsync also lists the unchanged files, which
 # makes the dry run the manifest as well.
 OUT_FORMAT = '--out-format=%i|%l|%n'
@@ -98,6 +116,11 @@ class Config:
     rsync: str = '/usr/bin/rsync'
     ssh: str = '/usr/bin/ssh'
     zfs: str = '/usr/sbin/zfs'
+    snapshot: str = 'zfs'
+    share: str = ''
+    synowebapi: str = '/usr/syno/bin/synowebapi'
+    immutable_days: int = 0
+    known_hosts: str = ''
 
 
 def parse_env_file(text: str) -> dict[str, str]:
@@ -117,14 +140,17 @@ def parse_env_file(text: str) -> dict[str, str]:
 
 def load_config(values: dict[str, str]) -> Config:
     """Build the config and name every missing required key at once."""
-    required = (
+    required: tuple[str, ...] = (
         'MIRROR_SOURCE',
         'MIRROR_READ_KEY',
         'MIRROR_STATUS_KEY',
         'MIRROR_DEST',
-        'MIRROR_DATASET',
         'MIRROR_STATE_DIR',
     )
+    kind = values.get('MIRROR_SNAPSHOT', 'zfs') or 'zfs'
+    if kind not in SNAPSHOT_KINDS:
+        raise ConfigError(f'MIRROR_SNAPSHOT must be one of {", ".join(SNAPSHOT_KINDS)}, not {kind!r}')
+    required += ('MIRROR_DATASET',) if kind == 'zfs' else ('MIRROR_SHARE',)
     missing = [key for key in required if not values.get(key)]
     if missing:
         raise ConfigError(f'missing in the env file: {", ".join(missing)}')
@@ -134,7 +160,7 @@ def load_config(values: dict[str, str]) -> Config:
             read_key=values['MIRROR_READ_KEY'],
             status_key=values['MIRROR_STATUS_KEY'],
             dest=Path(values['MIRROR_DEST']),
-            dataset=values['MIRROR_DATASET'],
+            dataset=values.get('MIRROR_DATASET', ''),
             state_dir=Path(values['MIRROR_STATE_DIR']),
             expected_dirs=tuple(d.strip() for d in values.get('MIRROR_EXPECTED_DIRS', '').split(',') if d.strip()),
             max_changed_percent=float(values.get('MIRROR_MAX_CHANGED_PERCENT', '5')),
@@ -148,11 +174,20 @@ def load_config(values: dict[str, str]) -> Config:
             rsync=values.get('MIRROR_RSYNC', '/usr/bin/rsync'),
             ssh=values.get('MIRROR_SSH', '/usr/bin/ssh'),
             zfs=values.get('MIRROR_ZFS', '/usr/sbin/zfs'),
+            snapshot=kind,
+            share=values.get('MIRROR_SHARE', ''),
+            synowebapi=values.get('MIRROR_SYNOWEBAPI', '/usr/syno/bin/synowebapi'),
+            immutable_days=int(values.get('MIRROR_SNAPSHOT_IMMUTABLE_DAYS', '0') or '0'),
+            known_hosts=values.get('MIRROR_KNOWN_HOSTS', ''),
         )
     except ValueError as exc:
         raise ConfigError(f'a number in the env file does not parse: {exc}') from exc
     if cfg.ntfy_url and not cfg.ntfy_url.startswith(('https://', 'http://')):
         raise ConfigError('MIRROR_NTFY_URL must start with https:// or http://')
+    if cfg.immutable_days < 0:
+        raise ConfigError('MIRROR_SNAPSHOT_IMMUTABLE_DAYS must be 0 (off) or a number of days')
+    if cfg.immutable_days and cfg.snapshot != 'synology':
+        raise ConfigError('MIRROR_SNAPSHOT_IMMUTABLE_DAYS needs MIRROR_SNAPSHOT=synology')
     return cfg
 
 
@@ -160,8 +195,11 @@ def load_config(values: dict[str, str]) -> Config:
 
 
 def _ssh(cfg: Config, key: str) -> str:
-    """The ``-e`` value: batch mode, one key, a pinned host key."""
-    return f'{cfg.ssh} -i {key} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes'
+    """The ``-e`` value: batch mode, one key, a pinned host key (in its own file when configured)."""
+    argv = f'{cfg.ssh} -i {key} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes'
+    if cfg.known_hosts:
+        argv += f' -o UserKnownHostsFile={cfg.known_hosts}'
+    return argv
 
 
 def _source(cfg: Config) -> str:
@@ -400,7 +438,20 @@ def notify(cfg: Config, title: str, message: str) -> None:
 
 
 def pool_used_percent(cfg: Config, shell: Shell) -> int | None:
-    """Used space of the mirror dataset as a percentage of used plus available."""
+    """Used space of the mirror as a percentage of used plus available.
+
+    ZFS: the dataset's own numbers. Synology: the Btrfs volume that holds the shared folder, which
+    is what fills up there.
+    """
+    if cfg.snapshot == 'synology':
+        try:
+            stat = os.statvfs(cfg.dest)
+        except OSError:
+            return None
+        total = stat.f_blocks * stat.f_frsize
+        avail = stat.f_bavail * stat.f_frsize
+        used = total - stat.f_bfree * stat.f_frsize
+        return round(100 * used / (used + avail)) if used + avail else None
     result = shell.run([cfg.zfs, 'list', '-H', '-p', '-o', 'used,avail', cfg.dataset], timeout=60)
     if result.returncode != 0:
         return None
@@ -411,34 +462,112 @@ def pool_used_percent(cfg: Config, shell: Shell) -> int | None:
     return round(100 * used / (used + avail)) if used + avail else None
 
 
-def list_snapshots(cfg: Config, shell: Shell) -> list[str]:
-    """The short names of the dataset's own snapshots."""
+# --- snapshots: ZFS or a DSM shared folder -----------------------------------------------------
+#
+# Each kind answers the same three calls: list (name -> handle), take, destroy. The name is always
+# ``mirror-<UTC stamp>``, so the retention is the same code for both. ZFS takes the name as the
+# snapshot's own name, so the handle is the name. DSM names a snapshot after its time
+# (``GMT+01-2026.11.16-01.30.00``); the job puts its name in the description and keeps DSM's name
+# as the handle. A snapshot without a ``mirror-`` name -- one a person or a DSM schedule made --
+# is never listed, so never removed.
+
+SYNO_SNAPSHOT_API = 'SYNO.Core.Share.Snapshot'
+
+
+def synology_call(cfg: Config, shell: Shell, method: str, version: int, **params: str) -> Any:
+    """Call DSM's shared-folder snapshot API on this NAS (root only) and return its ``data``.
+
+    ``synowebapi --exec`` runs one web API call locally, without a login or a network hop. It
+    prints one JSON object, ``{"success": true, "data": ...}``; anything else is a failure.
+    """
+    argv = [cfg.synowebapi, '--exec', f'api={SYNO_SNAPSHOT_API}', f'method={method}', f'version={version}']
+    argv += [f'{key}={value}' for key, value in params.items()]
+    result = shell.run(argv, timeout=300)
+    out = result.stdout
+    start, end = out.find('{'), out.rfind('}')
+    try:
+        answer = json.loads(out[start : end + 1]) if 0 <= start < end else None
+    except ValueError:
+        answer = None
+    if result.returncode != 0 or not isinstance(answer, dict) or answer.get('success') is not True:
+        detail = (out.strip() or result.stderr.strip())[:300]
+        raise RunFailed(f'DSM snapshot {method} on {cfg.share} failed (exit {result.returncode}): {detail}')
+    return answer.get('data')
+
+
+def list_snapshots(cfg: Config, shell: Shell) -> dict[str, str]:
+    """The job's own snapshots of the mirror: ``mirror-<stamp>`` name -> the handle to destroy it."""
+    if cfg.snapshot == 'synology':
+        data = synology_call(cfg, shell, 'list', 2, name=cfg.share, additional=json.dumps(['desc']))
+        found: dict[str, str] = {}
+        for snap in (data or {}).get('snapshots') or []:
+            desc, handle = str(snap.get('desc') or ''), str(snap.get('time') or '')
+            if handle and parse_snapshot_time(desc) is not None:
+                found[desc] = handle
+        return found
     result = shell.run([cfg.zfs, 'list', '-H', '-t', 'snapshot', '-d', '1', '-o', 'name', cfg.dataset], timeout=120)
     if result.returncode != 0:
         raise RunFailed(f'zfs list of the snapshots failed: {result.stderr.strip()[:300]}')
     prefix = cfg.dataset + '@'
-    return [line[len(prefix) :] for line in result.stdout.splitlines() if line.startswith(prefix)]
+    names = [line[len(prefix) :] for line in result.stdout.splitlines() if line.startswith(prefix)]
+    return {name: name for name in names}
 
 
 def take_snapshot(cfg: Config, shell: Shell, now: datetime) -> str:
-    """Snapshot the mirror dataset and return the snapshot's short name."""
+    """Snapshot the mirror and return the snapshot's ``mirror-<stamp>`` name."""
     name = snapshot_name(now)
+    if cfg.snapshot == 'synology':
+        info: dict[str, Any] = {'desc': name, 'lock': False}
+        if cfg.immutable_days:
+            # DSM 7.2+: nobody, root included, can remove it before the protection period ends.
+            info.update(worm_lock=True, worm_lock_day=cfg.immutable_days)
+        synology_call(cfg, shell, 'create', 1, name=cfg.share, snapinfo=json.dumps(info))
+        return name
     result = shell.run([cfg.zfs, 'snapshot', f'{cfg.dataset}@{name}'], timeout=120)
     if result.returncode != 0:
         raise RunFailed(f'zfs snapshot failed: {result.stderr.strip()[:300]}')
     return name
 
 
+def destroy_snapshot(cfg: Config, shell: Shell, handle: str) -> str | None:
+    """Remove one snapshot; returns None when it is gone, else the reason it is not."""
+    if cfg.snapshot == 'synology':
+        try:
+            synology_call(cfg, shell, 'delete', 1, name=cfg.share, snapshots=json.dumps([handle]))
+        except RunFailed as exc:
+            return str(exc)
+        return None
+    result = shell.run([cfg.zfs, 'destroy', f'{cfg.dataset}@{handle}'], timeout=600)
+    return None if result.returncode == 0 else result.stderr.strip()[:300]
+
+
 def apply_retention(cfg: Config, shell: Shell) -> list[str]:
-    """Destroy the snapshots that fall outside the retention; returns their names."""
+    """Destroy the snapshots that fall outside the retention; returns their names.
+
+    A snapshot that cannot go yet (an immutable DSM snapshot inside its protection period) is
+    logged and tried again after the next run.
+    """
+    snapshots = list_snapshots(cfg, shell)
     removed = []
-    for name in snapshots_to_remove(list_snapshots(cfg, shell)):
-        result = shell.run([cfg.zfs, 'destroy', f'{cfg.dataset}@{name}'], timeout=600)
-        if result.returncode == 0:
+    for name in snapshots_to_remove(snapshots):
+        error = destroy_snapshot(cfg, shell, snapshots[name])
+        if error is None:
             removed.append(name)
         else:
-            _log(f'could not remove snapshot {name}: {result.stderr.strip()[:300]}')
+            _log(f'could not remove snapshot {name}: {error}')
     return removed
+
+
+def check_destination(cfg: Config) -> None:
+    """The mirror's file system is there: a mounted ZFS dataset, or the DSM shared folder."""
+    if cfg.snapshot == 'synology':
+        # A DSM shared folder is a Btrfs subvolume under /volumeN, not always a mount point.
+        # Its snapshot list in preflight() proves DSM knows the share.
+        if not os.path.isdir(cfg.dest):
+            raise RunFailed(f'{cfg.dest} is not a directory; is the volume of shared folder {cfg.share} mounted?')
+        return
+    if not os.path.ismount(cfg.dest):
+        raise RunFailed(f'{cfg.dest} is not a mount point; the mirror dataset is not mounted')
 
 
 def save_manifest(cfg: Config, files: Sequence[str], now: datetime) -> Path:
@@ -470,9 +599,9 @@ def _rsync(shell: Shell, argv: Sequence[str], what: str) -> subprocess.Completed
 
 
 def preflight(cfg: Config, shell: Shell) -> None:
-    """The mirror dataset is mounted and the library lists with every expected folder."""
-    if not os.path.ismount(cfg.dest):
-        raise RunFailed(f'{cfg.dest} is not a mount point; the mirror dataset is not mounted')
+    """The mirror is there, its snapshots answer, and the library lists with every expected folder."""
+    check_destination(cfg)
+    list_snapshots(cfg, shell)
     result = shell.run([cfg.rsync, '--list-only', '-e', _ssh(cfg, cfg.read_key), _source(cfg)], timeout=120)
     if result.returncode != 0:
         raise RunFailed(f'the library does not list (exit {result.returncode}): {result.stderr.strip()[:300]}')

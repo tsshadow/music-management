@@ -7,8 +7,8 @@ and about 680,000 files, on one NAS. The database has a nightly verified dump an
 drill (`scripts/backup/README.md`). The files have nothing, and `docs/product-goal.md` names that
 as the largest risk of the project (issue #25).
 
-This design adds a mirror: a full copy of the library on a second NAS of 27 TB, refreshed every
-night. The mirror does two things that a plain copy does not:
+This design adds a mirror: a full copy of the library on a second NAS of 27 TB (a Synology,
+decisions of 2026-11-16), refreshed every night. The mirror does two things that a plain copy does not:
 
 - It never deletes a file because the file is gone from the library. A file that the tagger, the
   importer or a person removes, renames or moves stays on the mirror at its old path.
@@ -82,3 +82,22 @@ The owner accepted these on 2026-11-12. They were the open questions of this des
    against a dead NAS and a wrong command, not against fire or theft; that is a later decision.
 5. **Verification:** the nightly sample of 200 files, plus a full checksum comparison over all
    files on the first run of each month.
+
+## Decisions (2026-11-16)
+
+1. **The mirror NAS is the Synology.** It runs DSM 7 with one 27 TB Btrfs volume and no ZFS. The
+   copy goes into a new shared folder, `music-mirror`, on that volume.
+2. **The snapshot after each good run is a DSM snapshot that the run takes itself**, through DSM's
+   own snapshot API, so it shows up in DSM's Snapshot Replication and can be restored from there.
+   A snapshot schedule in DSM was rejected: it fires at a clock time, not after a good run, and
+   would also capture a half-finished or refused run. Each snapshot is immutable for 7 days: not
+   even an administrator of the Synology can remove it in that time.
+3. **The old copy goes first.** The shared folder `Music` on the same volume is an old copy of the
+   library: 2.8 TB in 279,114 files, measured on 2026-11-16. A person removes it with a guided
+   script that shows every folder first. Folders with files that the library does not have
+   (videos, two live-set folders, the festival line-ups in `metadata`) are listed apart and are
+   not removed without a separate answer.
+4. **Space is tight.** The volume has 6.4 TB free with the old copy, about 9.2 TB without it,
+   because other shared folders use the rest. The library is about 7 TB of audio, so after the
+   first full copy the volume is about 92% used, and the 80% pool warning fires from the first
+   night. The mirror run itself is not affected; growth and snapshots are.

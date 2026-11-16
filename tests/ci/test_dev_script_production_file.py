@@ -1,5 +1,6 @@
 """scripts/dev.sh reads the optional owner-local .production file; a missing file or line must not stop it."""
 
+import os
 import re
 import subprocess
 
@@ -19,7 +20,10 @@ def _run(tmp_path, content):
     if content is not None:
         (tmp_path / ".production").write_text(content, encoding="utf-8")
     script = f'set -eo pipefail\nPROJECT_ROOT="{tmp_path}"\n{_snippet()}\necho "$DOCKER_USER"\n'
-    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+    # Without DOCKER_USER: config_store's load_dotenv() puts it into os.environ when a
+    # .env sits above the checkout, and the default under test would never be read.
+    env = {k: v for k, v in os.environ.items() if k != "DOCKER_USER"}
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False, env=env)
     assert result.returncode == 0, result.stderr
     return result.stdout.strip()
 

@@ -568,7 +568,13 @@ $1" < /dev/null
             LAST_SIZE=-1
             STILL=0
             while kill -0 \"\$PIPE_PID\" 2>/dev/null; do
-                sleep 1
+                # One look a second, in ten steps, so a dump that ends within the
+                # second is seen at once instead of a full second later.
+                TICK=0
+                while [ \"\$TICK\" -lt 10 ] && kill -0 \"\$PIPE_PID\" 2>/dev/null; do
+                    sleep 0.1
+                    TICK=\$((TICK + 1))
+                done
                 SIZE=\$(stat -c %s \"\$PART\" 2>/dev/null || echo 0)
                 if [ \"\$SIZE\" = \"\$LAST_SIZE\" ]; then
                     STILL=\$((STILL + 1))

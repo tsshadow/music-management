@@ -141,50 +141,33 @@ def _fixture_track_rated(username, song, stars):
     return wait_until(stored, timeout=60, interval=1, description=f"the rating of {stars} to reach music-manager")
 
 
-def test_a_listen_made_while_music_manager_is_down_arrives_after_it_is_back(
+def test_a_listen_and_the_last_rating_made_while_music_manager_is_down_arrive_after_it_is_back(
     admin_credentials, song_id, scanned_into_music_manager
 ):
+    """One outage for both: each outage costs about 35 s of relay backoff (issue #262)."""
     username, password = admin_credentials
     _issue_admin_token(username, password)
+    entity_id = _fixture_track_rated(username, song_id, 1)
     before = _query_listen_count(username)
 
-    music_manager = _get_container_id(MUSIC_MANAGER_SERVICE)
-    subprocess.run(["docker", "stop", "-t", "5", music_manager], check=True, capture_output=True, timeout=60)
-    try:
+    with _music_manager_stopped():
         resp = _signed_scrobble(username, song_id, int(time.time() * 1000))
         assert resp.status_code == 200, resp.text
         assert resp.json()["subsonic-response"]["status"] == "ok", resp.text
+        _signed_rating(username, song_id, 2)
+        _signed_rating(username, song_id, 4)
         # Long enough for the relay to fail at least once and fall back on the outbox.
         time.sleep(8)
         assert _query_listen_count(username) == before, "music-manager is down; nothing can have arrived yet"
-    finally:
-        subprocess.run(["docker", "start", music_manager], check=True, capture_output=True, timeout=60)
+        assert _query_track_ratings(username).get(entity_id) == 1, "music-manager is down; nothing can have changed"
 
-    wait_until(_music_manager_healthy, timeout=120, interval=2, description="music-manager healthy again")
-    # The relay's backoff tops out at 60 s, so the listen follows within about a minute.
+    # The relay's backoff tops out at 60 s, so both follow within about a minute.
     wait_until(
         lambda: _query_listen_count(username) == before + 1,
         timeout=120,
         interval=2,
         description="the listen made during the outage to arrive from LMS's outbox",
     )
-
-
-def test_the_last_rating_made_while_music_manager_is_down_arrives_after_it_is_back(
-    admin_credentials, song_id, scanned_into_music_manager
-):
-    username, password = admin_credentials
-    _issue_admin_token(username, password)
-    entity_id = _fixture_track_rated(username, song_id, 1)
-
-    with _music_manager_stopped():
-        _signed_rating(username, song_id, 2)
-        _signed_rating(username, song_id, 4)
-        # Long enough for the relay to fail at least once and keep the rating in the outbox.
-        time.sleep(8)
-        assert _query_track_ratings(username).get(entity_id) == 1, "music-manager is down; nothing can have changed"
-
-    # The relay's backoff tops out at 60 s, so the rating follows within about a minute.
     wait_until(
         lambda: _query_track_ratings(username).get(entity_id) == 4,
         timeout=120,

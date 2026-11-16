@@ -49,9 +49,16 @@ echo "--- Running ruff (fast lint) on $TARGET ---"
 ruff check $TARGET
 echo "--- Ruff passed ---"
 
-echo "--- Running pylint on $TARGET (fail-under: $FAIL_UNDER) ---"
+# Six worker processes: 125 s in one process, 31 s with six, 35 s with one per
+# core on a 16-core host (issue #262). A fixed number rather than --jobs=0,
+# because a container on the runner LXC sees the host's cores, not the LXC's.
+# The score is the same either way (9.88 when this was set). Parallel mode
+# loses two inference findings in one test file and adds one cyclic-import,
+# because each worker sees only part of the tree.
+PYLINT_JOBS="${PYLINT_JOBS:-6}"
+echo "--- Running pylint on $TARGET (fail-under: $FAIL_UNDER, $PYLINT_JOBS jobs) ---"
 # shellcheck disable=SC2086
-if ! python3 -m pylint $TARGET --fail-under="$FAIL_UNDER"; then
+if ! python3 -m pylint --jobs="$PYLINT_JOBS" $TARGET --fail-under="$FAIL_UNDER"; then
     echo ""
     echo "ERROR: Pylint score too low!"
     exit 1

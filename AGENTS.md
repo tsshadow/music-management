@@ -485,7 +485,8 @@ To maintain high code quality, the system employs an automated test suite:
   (`./scripts/install-hooks.sh`) is a thin wrapper around the same scripts so the two cannot
   drift, but it runs only `format.sh --check`, `lint.sh` and the Python unit suite — not the
   type check:
-    - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint, threshold 9.87. On a full
+    - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint in six processes
+      (`PYLINT_JOBS`), threshold 9.87. On a full
       run it also fails any module on the strict type-check list that has an undocumented public
       function or class (rule 5 below); `.pylintrc` still disables those checks for the rest.
       In test files only (a `tests/` directory, `test_*.py`, `*Test.py`, `conftest.py`) the
@@ -521,7 +522,10 @@ To maintain high code quality, the system employs an automated test suite:
       run pytest inside `docker/Dockerfile.python-ci` (python:3.14-slim, the images' Python) with
       `requirements.txt` installed — not on the runner's own `python3`;
       `PYTHON_TOOLING_FORCE_CONTAINER=1` does the same locally. A test dependency therefore has
-      to be in `requirements.txt`.
+      to be in `requirements.txt`. A full run uses four pytest-xdist workers (`PYTEST_WORKERS`,
+      0 is one process; a run on named paths stays in one process). A test must therefore not
+      depend on which tests ran before it in the same process: share nothing through
+      `os.environ`, a fixed path or a module-level variable without putting it back.
     - `./scripts/test/db-integration.sh` — every endpoint's SQL against a throwaway MariaDB
       (13.0, like production; `MARIADB_VERSION=10.6` for the old server), plus the schema. The
       unit suite mocks the cursor, so this is the only thing that proves MariaDB accepts the

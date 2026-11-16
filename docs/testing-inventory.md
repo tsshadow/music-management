@@ -187,6 +187,24 @@
 - **Adding a read endpoint means adding it to `READ_ENDPOINTS` in
   `tests/integration/test_router_sql.py`** -- that list is what keeps the gap closed.
 
+## Test-stack images (`muma:test-images`)
+- `muma:e2e`, `muma:contracts` and `frontend:e2e` start `docker/compose.test.yml`. In CI they
+  start from images that `muma:test-images` builds once per pipeline
+  (`./scripts/ci/test-images.sh build`), so LMS compiles once and not once per job (issue #263).
+- The images are tagged `muma-test-p<pipeline id>/music-manager:ci` and
+  `muma-test-p<pipeline id>/music-management-server:ci` on the runner's Docker daemon, with the
+  override `docker/compose.test.prebuilt.yml`. The `.post` job `muma:test-images-cleanup` removes
+  the tags. The disk janitor removes the tags of a cancelled pipeline (prefix `muma-test-`).
+- The tags are on one daemon. This GitLab has no container registry, so the build job and the
+  three consumers are untagged, and only the always-on LXC runner takes untagged jobs. Do not
+  give one of them the `fast` tag.
+- `scripts/lib/test-images.sh` decides per job. If the daemon has both tags, the stack starts with
+  `--no-build`. If not (a local run, a job retried after the cleanup), the job builds its own
+  images as before and removes them at teardown with `--rmi local`. The job log tells you which:
+  "Starting from this pipeline's test images" or "No test images of pipeline N".
+- `muma:smoke` (`core-smoke.sh`) still builds its own images: it proves that the stack builds and
+  starts from a clean state.
+
 ## Existing root-level test infrastructure
 - `pytest.ini`: `pythonpath = services .`, test patterns `*Test.py` and `test_*.py`, `norecursedirs = modules/scrobbler`
 - `conftest.py` (repo root): excludes `tools/test_fetcher_trace.py`, a hand-run diagnostic script that matches pytest's discovery pattern but contains no tests

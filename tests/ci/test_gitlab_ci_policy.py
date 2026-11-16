@@ -297,11 +297,37 @@ def test_host_pytest_jobs_are_not_handed_to_the_second_runner():
     """muma:contracts starts its stack in Docker but runs the tests from the
     host, and only the LXC has pytest installed. Tagging it (and, back then,
     backend:integration) on the strength of the `docker` line in its script
-    failed in five seconds with `No module named pytest` (pipeline 2618).
-    muma:e2e may carry the tag because core-e2e.sh falls back to its own image
-    when pytest-bdd is missing."""
+    failed in five seconds with `No module named pytest` (pipeline 2618)."""
     ci = load_ci()
     assert "tags" not in ci["muma:contracts"], "muma:contracts runs pytest on the host, keep it LXC-only"
+
+
+TEST_IMAGE_CONSUMERS = ("muma:e2e", "muma:contracts", "frontend:e2e")
+
+
+def test_test_stack_images_share_one_docker_daemon():
+    """muma:test-images tags the stack's images on the daemon of the runner that
+    builds them; there is no registry to carry them to another one (issue #263).
+    Only the always-on LXC takes untagged jobs, so the builder, its consumers and
+    the cleanup must all stay untagged. A `fast` consumer would land on the
+    second runner most of the time (17 of 25 muma:e2e runs) and compile LMS again."""
+    ci = load_ci()
+    for name in ("muma:test-images", "muma:test-images-cleanup", *TEST_IMAGE_CONSUMERS):
+        assert "tags" not in ci[name], f"{name} must stay untagged, on the daemon that holds the test images"
+
+
+def test_test_stack_jobs_wait_for_the_pipeline_images():
+    """A consumer that started before the build would build its own images and
+    compile LMS next to muma:test-images, which is the cost the job removes."""
+    ci = load_ci()
+    for name in TEST_IMAGE_CONSUMERS:
+        assert "muma:test-images" in ci[name]["needs"], f"{name} should need muma:test-images"
+    # The builder must exist wherever a consumer does: muma:e2e's rules, which match every pipeline.
+    assert ci["muma:test-images"]["rules"] == ci["muma:e2e"]["rules"]
+    cleanup = ci["muma:test-images-cleanup"]
+    assert cleanup["stage"] == ".post"
+    assert cleanup["rules"][-1] == {"when": "always"}
+    assert cleanup["script"] == ["./scripts/ci/test-images.sh remove"]
 
 
 def test_containerised_backend_suites_run_on_either_runner():

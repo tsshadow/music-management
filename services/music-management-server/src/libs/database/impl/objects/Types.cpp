@@ -137,6 +137,22 @@ namespace lms::db
         }
     }
 
+    std::string releaseSortDateSQL(std::string_view columnPrefix)
+    {
+        const std::string prefix{ columnPrefix };
+        const std::string originalDate{ prefix + "original_date" };
+        const std::string date{ prefix + "date" };
+        const std::string fileAdded{ prefix + "file_added" };
+        const std::string known{ "COALESCE(" + originalDate + ", " + date + ")" };
+
+        std::string sql{ "(CASE" };
+        sql += " WHEN LENGTH(" + originalDate + ") >= 10 THEN SUBSTR(" + originalDate + ", 1, 10)";
+        sql += " WHEN LENGTH(" + date + ") >= 10 AND SUBSTR(" + date + ", 1, LENGTH(" + known + ")) = " + known + " THEN SUBSTR(" + date + ", 1, 10)";
+        sql += " WHEN SUBSTR(" + fileAdded + ", 1, LENGTH(" + known + ")) = " + known + " THEN SUBSTR(" + fileAdded + ", 1, 10)";
+        sql += " ELSE " + known + " END)";
+        return sql;
+    }
+
     std::string sortMethodToSQL(TrackSortMethod input)
     {
         switch (input)
@@ -160,7 +176,7 @@ namespace lms::db
         case TrackSortMethod::DateDescAndRelease:
             return "t.date DESC, t.release_id, m.position, t.track_number";
         case TrackSortMethod::OriginalDateDescAndRelease:
-            return "COALESCE(t.original_date, t.date) DESC, t.release_id, m.position, t.track_number";
+            return releaseSortDateSQL("t.") + " DESC, t.release_id, m.position, t.track_number";
         case TrackSortMethod::Release:
             return "m.position, t.track_number";
         case TrackSortMethod::TrackList:

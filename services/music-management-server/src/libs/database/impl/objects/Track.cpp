@@ -455,7 +455,7 @@ namespace lms::db
                 query.orderBy("t.date DESC,t.release_id,m.position,t.track_number");
                 break;
             case TrackSortMethod::OriginalDateDescAndRelease:
-                query.orderBy("COALESCE(t.original_date, t.date) DESC,t.release_id,m.position,t.track_number");
+                query.orderBy(sortMethodToSQL(TrackSortMethod::OriginalDateDescAndRelease));
                 break;
             case TrackSortMethod::Release:
                 query.orderBy("m.position,t.track_number");

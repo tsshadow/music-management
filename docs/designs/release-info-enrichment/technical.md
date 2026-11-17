@@ -70,8 +70,8 @@ New tags (`services/tagger/constants.py`, registered in `tag_registration.CUSTOM
 | `BARCODE` | `TXXX:BARCODE` (EasyID3's own `barcode`) | `BARCODE` | `TXXX:BARCODE` | freeform `BARCODE` |
 
 The release date itself goes where the tagger already puts a resolved release date: ORIGINALDATE
-(`TDOR` on MP3). LMS reads it into `track.original_date`, sorts "recent" on
-`COALESCE(t.original_date, t.date)`, and the release-date sync copies
+(`TDOR` on MP3). LMS reads it into `track.original_date` and sorts "recent" on it first
+([release-sort-date](../release-sort-date/technical.md)), and the release-date sync copies
 `COALESCE(NULLIF(original_date, ''), date)` into `library_tracks.release_date`. DATE stays the
 file's own value, as the tagger has always kept it. No second sync is built: the existing chain
 (tag -> LMS scan -> release-date sync) carries the new date everywhere.

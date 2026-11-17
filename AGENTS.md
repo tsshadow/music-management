@@ -96,6 +96,10 @@ The system is split into specialized services, each handling a specific part of 
       release/street date, the file's own full date (DATE, else Beatport's `RELEASE_TIME`), `.nfo` rip date, arrival date -- written to
       ORIGINALDATE with its rung in `DATE_SOURCE`; a worse rung never replaces a better one
       (`InferReleaseDateFromNfoRule`). Backlog: the operator script `backfill-release-dates.sh`.
+      "Recently released" (LMS `OriginalDateDescAndRelease`, every client) files a track under
+      that day, else a DATE day in the same year, else its arrival day (`track.file_added`) when
+      it falls in the known year; a reissue keeps its year, an undated track sorts last
+      (`releaseSortDateSQL`, [docs/designs/release-sort-date/](docs/designs/release-sort-date/technical.md)).
     - Cleanup of invalid characters (e.g., zero-width spaces).
     - Channel links: a SoundCloud/YouTube download whose channel a curator linked to a label or artist
       (Beheer → Downloaders → Koppelingen, by proposal or by hand) gets that label as its publisher and

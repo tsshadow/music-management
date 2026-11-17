@@ -336,5 +336,57 @@ class ReadDateSourceTest(unittest.TestCase):
             self.assertEqual(backfill.DateTags('', '2023-01-10', '2023'), backfill.read_date_tags('/x.mp3'))
 
 
+BEATPORT = f'{EPS}/Disciple/Dr_Donk_-_ZAAGSTEP-WEB-FLAC-2026'
+
+
+class ReleaseTimeVerdictTest(unittest.TestCase):
+    """A release with nothing but a year in its .nfo is liftable when its files carry RELEASE_TIME."""
+
+    def setUp(self):
+        self.paths = [f'{BEATPORT}/01.flac', f'{BEATPORT}/02.flac', f'{BARE}/01.mp3']
+        self.connection, self.cursor = connection_with(self.paths)
+        self.tags = {
+            f'{BEATPORT}/01.flac': backfill.DateTags(date='2026', release_time='2026-11-06'),
+            f'{BARE}/01.mp3': backfill.DateTags(date='2026'),
+        }
+        self.read = []
+
+    def read_tags(self, path):
+        self.read.append(path)
+        return self.tags.get(path, backfill.DateTags())
+
+    def run_backfill(self, **kwargs):
+        return backfill.run(
+            self.connection,
+            EPS,
+            ImportQueue(f'{EPS}/__TODO'),
+            FakeStore(),
+            read_nfo=lambda directory: 'Year        : 2026\n',
+            read_tags=self.read_tags,
+            **kwargs,
+        )
+
+    def test_the_release_time_makes_the_release_liftable(self):
+        report = self.run_backfill()
+        self.assertEqual({'tracks': 2, 'directories': 1}, report['counts']['tag'])
+        self.assertEqual({'tracks': 1, 'directories': 1}, report['counts']['none'])
+        self.assertEqual(2, report['liftable_tracks'])
+
+    def test_one_file_per_release_is_read(self):
+        self.run_backfill()
+        self.assertEqual(sorted([f'{BARE}/01.mp3', f'{BEATPORT}/01.flac']), sorted(self.read))
+
+    def test_a_release_time_from_another_year_is_not_a_lift(self):
+        self.tags[f'{BEATPORT}/01.flac'] = backfill.DateTags(release_time='2019-03-01')
+        report = self.run_backfill()
+        self.assertNotIn('tag', report['counts'])
+
+    def test_read_date_tags_finds_the_vorbis_release_time(self):
+        audio = MagicMock()
+        audio.tags = {'release_time': ['2026-11-06'], 'date': ['2026']}
+        with patch.object(backfill.mutagen, 'File', return_value=audio):
+            self.assertEqual('2026-11-06', backfill.read_date_tags('/x.flac').release_time)
+
+
 if __name__ == '__main__':
     unittest.main()

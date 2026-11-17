@@ -40,6 +40,7 @@ class RuleCase(unittest.TestCase):
     def setUp(self):
         self.song = MagicMock()
         self.song.arrival_date = None
+        self.song.music_file = {}
         self.song.path = MagicMock(return_value='/music/EPs/008 Recordings/X_-_Y-(008R017)-WEB-2026-ZzZz/01-x.mp3')
         self.tags = {}
         self.song.tag_collection.get_item_as_string = MagicMock(side_effect=lambda tag: self.tags.get(tag, ''))
@@ -217,6 +218,65 @@ class DateLadderTest(RuleCase):
         self.tags[ORIGINAL_DATE] = '2026-10-01'
         self.tags[DATE_SOURCE] = 'nfo-rip'
         self._apply(MINUS_MILITIA_NFO)
+        self.song.tag_collection.set_item.assert_not_called()
+
+
+ZAAGSTEP_DIR = '/music/EPs/Disciple/Dr_Donk_-_ZAAGSTEP-WEB-FLAC-2026'
+# The .nfo of that Beatport release as it reads on production (bug report 162): a year, no date line.
+ZAAGSTEP_NFO = """Dr Donk - ZAAGSTEP
+
+Artist      : Dr Donk
+Album       : ZAAGSTEP
+Year        : 2026
+Genre       : Hardcore
+Source      : WEB
+Label       : Disciple
+Catalognr   :
+Tracks      : 18
+URL         : https://www.beatport.com/release/zaagstep/7440534
+"""
+
+
+class StoreReleaseTagTest(RuleCase):
+    """A Beatport FLAC keeps the store's release date in RELEASE_TIME while DATE holds the year."""
+
+    def setUp(self):
+        super().setUp()
+        self.song.path = MagicMock(return_value=ZAAGSTEP_DIR + '/01_dr_donk_-_rise_of_the_demons_(original_mix).flac')
+        self.tags[DATE] = '2026'
+        self.song.music_file = {'RELEASE_TIME': ['2026-11-06'], 'DATE': ['2026']}
+
+    def test_the_release_time_tag_beats_the_arrival_date(self):
+        self.song.arrival_date = date(2026, 11, 16)
+        self._apply(ZAAGSTEP_NFO)
+        self.assertEqual({ORIGINAL_DATE: '2026-11-06', DATE_SOURCE: 'tag'}, self.written())
+
+    def test_a_retag_lifts_an_arrival_date_to_the_release_time(self):
+        self.tags.update({ORIGINAL_DATE: '2026-11-16', DATE_SOURCE: 'arrival'})
+        self._apply(ZAAGSTEP_NFO)
+        self.assertEqual({ORIGINAL_DATE: '2026-11-06', DATE_SOURCE: 'tag'}, self.written())
+
+    def test_a_release_time_in_another_year_is_ignored(self):
+        self.song.music_file = {'RELEASE_TIME': ['2019-05-01']}
+        self._apply(ZAAGSTEP_NFO)
+        self.song.tag_collection.set_item.assert_not_called()
+
+    def test_a_street_date_in_the_nfo_still_wins(self):
+        self._apply(ZAAGSTEP_NFO + 'Str.date : 05-11-2026\n')
+        self.assertEqual({ORIGINAL_DATE: '2026-11-05', DATE_SOURCE: 'nfo-street'}, self.written())
+
+    def test_a_day_precision_date_tag_is_read_before_release_time(self):
+        self.tags[DATE] = '2026-11-04'
+        self._apply(ZAAGSTEP_NFO)
+        self.assertEqual('2026-11-04', self.written()[ORIGINAL_DATE])
+
+    def test_a_file_whose_tags_refuse_the_key_reads_as_no_date(self):
+        class EasyId3Like(dict):
+            def get(self, key, default=None):
+                raise KeyError(key)
+
+        self.song.music_file = EasyId3Like()
+        self._apply(ZAAGSTEP_NFO)
         self.song.tag_collection.set_item.assert_not_called()
 
 

@@ -791,6 +791,16 @@ def test_merge_request_image_build_never_pushes():
     assert ci["muma:images"]["variables"]["PUSH_IMAGES"] == "false"
 
 
+def test_frontend_unit_caps_its_vitest_workers():
+    """Without a cap Vitest starts one worker per CPU it sees: 19 on the LXC,
+    which sees the whole node. They peak at about 6.8 GB in a 12 GB container
+    that runs four jobs, and the tests time out when it reaches its cap
+    (issue #267)."""
+    ci = load_ci()
+    workers = int(ci["frontend:unit"]["variables"]["VITEST_MAX_WORKERS"])
+    assert 1 <= workers <= 8
+
+
 def test_the_release_image_build_still_pushes():
     """The inverse of the test above: PUSH_IMAGES defaults to true, and
     release:build-images must never be the job that opts out."""

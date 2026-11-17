@@ -85,6 +85,10 @@ time you play it.
 > **Screenshot to add:** `docs/images/readme/preset-builder.png`. Advanced search on desktop with
 > genre Hardstyle, years 2009 to 2012 and sort Random, with the result list visible.
 
+<img src="docs/images/readme/shortcuts-phone.png" width="360" alt="Three saved shortcuts under Favorieten in the app">
+
+*Saved shortcuts in the Android app, with the sort and the genre of each one.*
+
 > **Screenshot to add:** `docs/images/readme/android-auto-presets.png`. The Android Auto Start tab
 > with the Presets list, from the Desktop Head Unit emulator.
 
@@ -365,8 +369,15 @@ whole library: what everyone played, and what MuMa downloaded and tagged that ye
 
 ### More screenshots
 
-> **Screenshot to add:** `docs/images/readme/memories.png`. The Memories page on a phone with groups
-> for at least three earlier years.
+The phone screenshots come from the Android app with a demo library.
+
+<img src="docs/images/readme/home-phone.png" width="270" alt="The home screen of the app"> <img src="docs/images/readme/browse-phone.png" width="270" alt="The browse grid of the app">
+
+*Home with the feeds and the Memories row, and the browse grid.*
+
+<img src="docs/images/readme/memories.png" width="270" alt="The Memories page with one tile per year"> <img src="docs/images/readme/daily-mixes-phone.png" width="270" alt="The Daily mixes page with six mixes">
+
+*Memories, one tile per year that has music from this day, and the daily mixes by hardness.*
 
 > **Screenshot to add:** `docs/images/readme/daily-mixes.png`. The Daily mixes page on desktop with
 > the Zachter, Middenin and Harder tiles and one mix open.
@@ -374,8 +385,9 @@ whole library: what everyone played, and what MuMa downloaded and tagged that ye
 > **Screenshot to add:** `docs/images/readme/radio.png`. The Radio page on a phone with the station
 > logo grid and two favorites.
 
-> **Screenshot to add:** `docs/images/readme/now-playing-phone.png`. Now Playing on a phone with the
-> news button and the equalizer button visible.
+<img src="docs/images/readme/now-playing-phone.png" width="270" alt="Now Playing in the app">
+
+*Now Playing, with the rating, the output device and the buttons for the equalizer, the news, the versions and the queue.*
 
 > **Screenshot to add:** `docs/images/readme/android-auto-start.png`. The Android Auto Start tab
 > with the feeds, from the Desktop Head Unit emulator.

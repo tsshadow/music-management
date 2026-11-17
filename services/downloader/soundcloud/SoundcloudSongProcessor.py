@@ -65,6 +65,11 @@ class SoundcloudSongProcessor(PostProcessor):
         self._ydl_opts = ydl_opts or {}
 
     def run(self, info):
+        """Archive and tag the downloaded file, then announce it; yt-dlp gets `([], info)` back.
+
+        The track metadata comes from a second, enriched lookup of the URL. Without it the
+        file is still tagged from the download-time data, but not archived.
+        """
         path = info.get('filepath') or info.get('_filename')
         url = info.get('webpage_url')
         if not path or not url:

@@ -1,4 +1,8 @@
+import { get } from "svelte/store";
+
+import { demoCover } from "./demoCover.js";
 import { apiBase, restUrl } from "./mumaApi.js";
+import { demoMode } from "./store.js";
 
 /**
  * Splits a comma-separated string of artists into an array of trimmed names.
@@ -69,6 +73,8 @@ export function primaryArtistOf(track) {
  * @returns {string} The image URL.
  */
 export function getArtistImageUrl(artist, authParams) {
+  if (get(demoMode) && artist && (artist.name || artist.id))
+    return demoCover(artist.name || artist.id);
   if (artist && artist.coverArt) {
     return restUrl(`/rest/getCoverArt?id=${artist.coverArt}&size=300&${authParams}`);
   }

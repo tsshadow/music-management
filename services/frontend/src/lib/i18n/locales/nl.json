@@ -1956,6 +1956,8 @@
       "artistRelationsHelp": "Toon extra rollen (zoals componist of remixer) direct bij de artiest.",
       "dedupe": "Deduplicatie",
       "dedupeHelp": "Verberg dubbele nummers op basis van artiest en titel.",
+      "demoMode": "Demomodus",
+      "demoModeHelp": "Toont verzonnen namen voor artiesten, nummers, albums, labels, festivals, podcasts, afspeellijsten en gebruikers, en gegenereerde hoesjes, voor screenshots. Alleen op dit apparaat. De pagina laadt opnieuw als je hem omzet.",
       "downloads": "Downloads",
       "externalClients": "Externe Clients (Subsonic)",
       "externalServices": "Externe Diensten",

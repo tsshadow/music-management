@@ -16,8 +16,8 @@ import {
   SHELF_FEEDS,
   listFeeds,
 } from "./feeds.js";
-import { apiBase } from "./mumaApi.js";
 import { gatedFetch } from "./mumaGate.js";
+import { getArtistImageUrl } from "./utils.js";
 
 /** The radar's own blue -- the same one the phone's quick-access tile has always used. */
 export const RADAR_COLOR = "#0D73EC";
@@ -101,7 +101,7 @@ export async function loadDailyMixCards(authParams, { radar = false } = {}) {
     const artist = cards.find((card) => card.slug === DAILY_MIX_ARTIST);
     if (!artist || !artist.title || !authParams) return;
     try {
-      const cover = `${apiBase()}/api/artists/${encodeURIComponent(artist.title)}/image?${authParams}`;
+      const cover = getArtistImageUrl({ name: artist.title }, authParams);
       if (await imageLoads(cover)) onRefine({ ...artist, cover });
     } catch {
       // Optional decoration must never hide an otherwise playable card.

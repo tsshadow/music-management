@@ -38,7 +38,8 @@
   import { loadIndexedTags } from './scanTags.js';
   import { DAILY_MIX, DAILY_MIXES, OLD_HITS, RELEASE_RADAR } from './feeds.js';
   import { activeManagementTab, downloaderSubTabRequest, userPermissions } from './store.js';
-  import { allSortOptions, authParams, credentials, currentPlaylist, viewMode, favoriteGenres, favoriteLabels, favoritePlaylists, deduplicateEnabled, memoriesOnHomeEnabled, trackPageSize, hasPermission, isMobile, restUrl, mumaUser } from './store.js';
+  import { allSortOptions, authParams, credentials, currentPlaylist, viewMode, favoriteGenres, favoriteLabels, favoritePlaylists, deduplicateEnabled, memoriesOnHomeEnabled, trackPageSize, hasPermission, isMobile, restUrl, mumaUser, demoMode } from './store.js';
+  import { fakeName, realName } from './demoMode.js';
 
   // Navigation that has to survive a refresh goes through onnavigate, which App turns into a URL.
   // The local assignment stays the fallback for the many places that only switch the screen.
@@ -145,7 +146,7 @@
   const visiblePlaylists = $derived(
     queryCollection(playlists, 'playlists', playlistView, {
       favorites: $favoritePlaylists,
-      username: $credentials.username
+      username: $demoMode ? fakeName('user', $credentials.username) : $credentials.username
     })
   );
 
@@ -1338,8 +1339,8 @@
         items={allLabels}
         bind:state={labelView}
         loading={isLoading}
-        favorites={$favoriteLabels}
-        onfavorite={(value) => toggleFavoriteIn(favoriteLabels, value)}
+        favorites={$demoMode ? $favoriteLabels.map((label) => fakeName('label', label)) : $favoriteLabels}
+        onfavorite={(value) => toggleFavoriteIn(favoriteLabels, $demoMode ? realName(value) : value)}
         favoriteAriaLabel={$t('collection.toggleFavoriteLabel')}
         emptyText={$t('dashboard.noLabels')}
         onselect={(item) => (activeView = `label:${item.value}`)}

@@ -1956,6 +1956,8 @@
       "artistRelationsHelp": "Show extra roles, such as composer or remixer, directly on the artist.",
       "dedupe": "Deduplication",
       "dedupeHelp": "Hide duplicate tracks based on artist and title.",
+      "demoMode": "Demo mode",
+      "demoModeHelp": "Shows made-up names for artists, tracks, albums, labels, festivals, podcasts, playlists and users, and generated covers, so you can take screenshots. Only on this device. The page reloads when you switch it.",
       "downloads": "Downloads",
       "externalClients": "External clients (Subsonic)",
       "externalServices": "External services",

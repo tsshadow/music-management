@@ -3005,6 +3005,33 @@ class BpmBrowseSqlTest:
             )
         return track_id
 
+    def test_the_refold_reads_tracks_with_and_without_a_primary_artist(self, db):
+        """refold.FOLD_INPUTS_SQL and EVIDENCE_SQL against a real schema, with a track that has no
+        primary artist: the artist name comes from a join, not a subquery keyed on a NULL id,
+        which failed every pass on production (bug report 163)."""
+        from services.music_manager.bpm import refold
+        from services.music_manager.bpm.priors import Priors
+
+        named = self._track(db, 'Refold Named', genre='Hardstyle')
+        nameless = self._track(db, 'Refold Nameless')
+        run_sql(db, "INSERT IGNORE INTO library_artists (name) VALUES ('Refold Artist')")
+        artist_id = run_sql(db, "SELECT id FROM library_artists WHERE name = 'Refold Artist'")[0]['id']
+        run_sql(db, 'UPDATE library_tracks SET primary_artist_id = %s WHERE id = %s', (artist_id, named))
+        for title in ('Refold Named', 'Refold Nameless'):
+            run_sql(
+                db,
+                "INSERT INTO library_track_bpm (track_uid, status, bpm, raw_bpm, raw_confidence, confidence,"
+                " method, analyzed_at) VALUES (%s, 'ok', 150.0, 150.0, 0.9, 0.9, 'acf-comb-v1', NOW())",
+                (f'uid-bpm-{title}',),
+            )
+
+        result = refold.refold(_connect, Priors(), track_ids=[named, nameless], dry_run=True)
+        assert result.rows == 2
+
+        evidence = refold.evidence_for(_connect, [named, nameless])
+        assert evidence[named]['artist_name'] == 'Refold Artist'
+        assert evidence[nameless]['artist_name'] is None
+
     def test_the_tag_writeback_queue_and_bookkeeping_run_against_a_real_schema(self, db):
         """Issue #139, bpm/tag_writeback.py: confident, current, in-scope measurements newest first;
         an outcome takes a file off the queue until its measurement changes; a write moves the

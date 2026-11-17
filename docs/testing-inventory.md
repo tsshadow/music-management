@@ -61,7 +61,9 @@
   `downloaderTiming`, `genreCuration`); browser tests in `tests/browser/` via Playwright, in a `desktop`
   and a `phone` project, including a screenshot per route against committed references
   (`docs/frontend-screenshots.md`). Run in CI by `scripts/test/frontend-unit.sh` (lint +
-  `svelte-check` + coverage) and `scripts/test/frontend-browser.sh`.
+  `svelte-check` + coverage) and `scripts/test/frontend-browser.sh`. The `frontend:unit` job runs
+  Vitest with 6 workers (`VITEST_MAX_WORKERS`): by default Vitest starts one per CPU it sees, 19 on
+  the CI container, and those need about 6.8 GB of its 12 GB (issue #267).
   Component rendering is covered for a handful of screens (`generalSettings`, `librariesTab`,
   `scannerTab`, `artistImagesTab`, `usersTabSubsonicToken`, `aboutSettings`); the rest of the unit
   tests target the plain-JS modules the components delegate to

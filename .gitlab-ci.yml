@@ -904,6 +904,15 @@ frontend:unit:
     - !reference [.not_on_master, rules]
     - !reference [.release_rule, rules]
     - changes: *frontend_paths
+  # Vitest starts one worker per CPU it sees, minus one. The LXC sees all 20
+  # cores of the Proxmox node, so that is 19 jsdom workers with a peak of about
+  # 6.8 GB, in a container capped at 12 GB that runs four jobs at once. When the
+  # container reaches its cap, the kernel slows every process in it, and the
+  # tests that wait one second for a lazy view time out (issue #267). Six
+  # workers peak at about 2.5 GB. With 2 CPUs and 2.5 GB plus swap, 19 workers
+  # failed 60 tests and 6 workers passed all of them.
+  variables:
+    VITEST_MAX_WORKERS: "6"
   script:
     - ./scripts/test/frontend-unit.sh unit
   coverage: '/All files\s*\|\s*[\d\.]+\s*\|\s*[\d\.]+\s*\|\s*[\d\.]+\s*\|\s*([\d\.]+)/'

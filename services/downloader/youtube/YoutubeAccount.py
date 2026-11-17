@@ -19,6 +19,8 @@ DEFAULT_MIN_DURATION = 60
 
 @dataclass(frozen=True)
 class YoutubeAccount:
+    """One followed YouTube channel: audio or video, the shortest upload to take, and whether it is checked."""
+
     name: str
     download_type: str = AUDIO
     min_duration: int = DEFAULT_MIN_DURATION
@@ -26,6 +28,7 @@ class YoutubeAccount:
 
     @property
     def is_video(self) -> bool:
+        """Whether this row downloads video instead of audio."""
         return self.download_type == VIDEO
 
     @property

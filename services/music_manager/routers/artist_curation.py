@@ -86,6 +86,8 @@ ANALYZER_CONFIG_KEY = 'artist_curation_analyzer'
 
 
 class DecisionRequest(BaseModel):
+    """The body of POST /decide: the names, the state to give them and an optional name to rewrite them to."""
+
     names: list[str]
     state: str
     canonical_name: str | None = None

@@ -69,6 +69,11 @@ def list_events(
     offset: int = 0,
     _auth: dict = Depends(verify_api_key),
 ):
+    """One page of events, newest first, filtered by level, source, time span and text.
+
+    Also returns the total that matches and the count per level without the level filter, for the
+    level chips. since and until take '-1h' or an ISO timestamp; a bad filter answers 400.
+    """
     unknown = [item for item in level if item not in LEVELS]
     if unknown:
         raise HTTPException(status_code=400, detail=f'unknown level(s): {unknown}')

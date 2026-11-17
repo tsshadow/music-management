@@ -36,6 +36,7 @@ class AccountSnapshot:
 
     @property
     def coverage(self) -> float | None:
+        """The share of listed ids the archive holds, 0 to 1; None when nothing was listed."""
         if self.listed <= 0:
             return None
         return self.held / self.listed

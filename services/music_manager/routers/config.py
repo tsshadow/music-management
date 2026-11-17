@@ -18,16 +18,20 @@ MANAGE = Depends(require_permission('config.manage'))
 
 
 class ConfigUpdatePayload(BaseModel):
+    """The body of a config save: the setting keys to change and their new values."""
+
     updates: dict[str, Any] = Field(default_factory=dict)
 
 
 @router.get('/')
 def get_config(_auth: dict = MANAGE):
+    """Returns every runtime setting, secrets masked, and the groups the config page shows them in."""
     return {'config': config_store.all_configs(), 'groups': config_store.groups()}
 
 
 @router.post('/')
 def update_config(payload: ConfigUpdatePayload, _auth: dict = MANAGE):
+    """Saves the changed settings and returns the config as it is now; 400 when a value is refused."""
     try:
         updated = config_store.update(payload.updates)
         return {'status': 'success', 'config': updated}
@@ -37,4 +41,5 @@ def update_config(payload: ConfigUpdatePayload, _auth: dict = MANAGE):
 
 @router.get('/fields')
 def get_fields(_auth: dict = MANAGE):
+    """Returns the schema of every setting, from which the config page draws its form."""
     return config_store.fields()

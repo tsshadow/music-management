@@ -95,6 +95,7 @@ class ImporterService:
 
 
 def main() -> None:
+    """Run the importer: one import pass, or a pass on every interval with --repeat, until SIGTERM or Ctrl+C."""
     setup_logging('importer')
     # Only SIGTERM: that is what a deploy sends. Python's default ends the process
     # outright, mid-move if need be; with this the running step finishes, the

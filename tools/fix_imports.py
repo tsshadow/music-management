@@ -88,16 +88,20 @@ MODULE_MAP = {
 
 
 class ImportRewriter(ast.NodeTransformer):
+    """Rewrites import statements whose module is a key of the map to the module it maps to."""
+
     def __init__(self, module_map: dict[str, str]):
         # alleen mappings met een niet-lege value
         self.module_map = {k: v for k, v in module_map.items() if v}
 
     def visit_ImportFrom(self, node: ast.ImportFrom):
+        """Point a `from X import ...` at the new module when X is in the map."""
         if node.module in self.module_map:
             node.module = self.module_map[node.module]
         return self.generic_visit(node)
 
     def visit_Import(self, node: ast.Import):
+        """Point every name of an `import X` at the new module when X is in the map."""
         for alias in node.names:
             if alias.name in self.module_map:
                 alias.name = self.module_map[alias.name]
@@ -105,6 +109,7 @@ class ImportRewriter(ast.NodeTransformer):
 
 
 def fix_file(path: Path) -> None:
+    """Rewrite the old imports in one Python file in place; a file that does not parse is left alone."""
     src = path.read_text(encoding="utf-8")
     try:
         tree = ast.parse(src, filename=str(path))
@@ -122,6 +127,7 @@ def fix_file(path: Path) -> None:
 
 
 def main():
+    """Rewrite the old imports in every Python file of the repository, except .venv and tools."""
     for py in ROOT.rglob("*.py"):
         if ".venv" in py.parts or "__pycache__" in py.parts or "tools" in py.parts:
             continue

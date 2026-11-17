@@ -47,6 +47,7 @@ _BACKFILL_TRACKS = (
 
 
 def tiers() -> list[MatchTier]:
+    """The match tiers to try, in ladder order, from the SCROBBLE_MATCH_TIERS setting."""
     return enabled_tiers(os.getenv('SCROBBLE_MATCH_TIERS'))
 
 

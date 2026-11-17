@@ -7,6 +7,10 @@ from tqdm import tqdm
 
 
 def update_metadata():
+    """Read the tags of every file in library_track_audio_features again and store them in its row.
+
+    The columns: artist, label, year, release date, BPM, genre, source platform and file path.
+    """
     load_dotenv()
     analyzer = TrackAnalyzer()
     if analyzer.engine is None:

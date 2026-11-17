@@ -17,6 +17,8 @@ def is_placeholder_image(url):
 
 
 class LastFmArtistImageProvider(ArtistImageProvider):
+    """Artist image candidates from the Last.fm API (artist.getinfo); disabled without a Last.fm API key."""
+
     API_URL = 'https://ws.audioscrobbler.com/2.0/'
 
     def __init__(self, api_key=None):

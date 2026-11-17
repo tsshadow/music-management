@@ -58,6 +58,7 @@ def is_captured(logger_name: str, levelno: int) -> bool:
 
 
 def level_name(levelno: int) -> str:
+    """The event level for a logging level number: CRITICAL, ERROR, WARNING, else INFO (DEBUG included)."""
     for threshold, name in _LEVEL_NAMES:
         if levelno >= threshold:
             return name
@@ -65,6 +66,8 @@ def level_name(levelno: int) -> str:
 
 
 class EventLogHandler(logging.Handler):
+    """Logging handler that writes each captured record as an event (see is_captured), tagged with source."""
+
     def __init__(self, source: str, service=None) -> None:
         super().__init__(level=logging.NOTSET)
         self._source = source

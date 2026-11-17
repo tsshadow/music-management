@@ -257,6 +257,7 @@ def get_library_genres(_auth: dict = Depends(verify_api_key)):
 
 @router.post('/tracks/{track_id}/rerun-parse')
 def rerun_parse(track_id: int, _auth: dict = Depends(require_rules_manage)):
+    """Mark the file of a track for a rescan, then tag and scan it at once; 404 without a file."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)

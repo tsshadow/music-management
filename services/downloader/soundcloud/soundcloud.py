@@ -72,6 +72,7 @@ def account_from_url(url: str) -> str:
 
 
 def get_accounts_from_db():
+    """The SoundCloud account names in downloads_soundcloud_accounts; empty on a database error."""
     try:
         with DatabaseConnector().connection() as db, db.cursor() as cursor:
             cursor.execute('SELECT name FROM downloads_soundcloud_accounts')
@@ -135,10 +136,12 @@ class SoundcloudDownloader:
 
     @property
     def timing(self):
+        """The effective timing settings of the sweep policy."""
         return self.policy.timing
 
     @property
     def rate_state(self):
+        """The sweep policy's backoff state for SoundCloud: multiplier, error counts and cooldown."""
         return self.policy.rate_state
 
     def _make_match_filter(self, account: str, report: AccountReport):
@@ -439,6 +442,7 @@ class SoundcloudDownloader:
         return learned
 
     def download_account(self, name: str, yt_dl_opts: dict | None = None):
+        """Download the new tracks of one account's tracks page."""
         self.policy.guard(name)
         link = f'http://soundcloud.com/{name}/tracks'
         logging.info(f'Downloading from SoundCloud account: {name}')
@@ -544,6 +548,7 @@ class SoundcloudDownloader:
         self.policy.note_progress()
 
     def run(self, account: str | None = '', break_on_existing_arg: bool | None = None, redownload: bool = False):
+        """Sweep the given account, or every account that is due, in batches with a pause between them."""
         if not getattr(self, 'downloader_config', {}).get('enabled', True):
             logging.warning('SoundCloud soundcloud is not configured; skipping run().')
             return

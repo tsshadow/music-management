@@ -461,6 +461,7 @@ def promote_monthly(backup: Path, now: datetime) -> Path | None:
 def write_latest(
     destination: Path, backup: Path, started: datetime, finished: datetime, counts: dict[str, int]
 ) -> Path:
+    """Write latest.json, which describes the finished backup: file, size, duration and row counts. Returns its path."""
     payload = {
         'file': backup.name,
         'finished_at': finished.isoformat(),
@@ -483,6 +484,7 @@ def write_latest(
 
 
 def read_latest(destination: Path) -> dict:
+    """The contents of latest.json; BackupError when no backup ever finished here."""
     target = destination / LATEST_NAME
     if not target.exists():
         raise BackupError(f'{target} does not exist; no backup has ever completed here')
@@ -617,6 +619,10 @@ def run_backup(argv_destination: str | None = None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Make a backup and return the exit code; a failure sends an alert.
+
+    `--check-destination` and `--check-stale` only check, and make no backup.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--destination', help='override BACKUP_PATH')
     parser.add_argument(

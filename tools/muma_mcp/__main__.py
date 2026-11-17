@@ -292,6 +292,7 @@ def pve_get(path: str) -> str:
 
 
 def main() -> None:
+    """Start the muma-prod MCP server."""
     mcp.run()
 
 

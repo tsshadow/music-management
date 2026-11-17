@@ -450,6 +450,7 @@ def list_feeds(response: Response, username: str | None = None, auth: dict = Dep
 
 @router.get('/profile')
 def get_profile(username: str | None = None, auth: dict = Depends(verify_api_key)):
+    """The listener's taste profile the feeds are built from: top artists, labels and genres, and their exclusions."""
     resolved = _resolve_username(auth, username)
     conn = get_db_connection()
     if not conn:
@@ -472,6 +473,8 @@ def get_profile(username: str | None = None, auth: dict = Depends(verify_api_key
 
 
 class ExclusionUpdate(BaseModel):
+    """The body of PUT /profile/exclusions: one artist, label or genre to leave out of the feeds, or to bring back."""
+
     entity_type: Literal['artist', 'label', 'genre']
     entity_name: str
     excluded: bool
@@ -479,6 +482,7 @@ class ExclusionUpdate(BaseModel):
 
 @router.put('/profile/exclusions')
 def update_exclusion(payload: ExclusionUpdate, username: str | None = None, auth: dict = Depends(verify_api_key)):
+    """Leave an artist, label or genre out of the listener's feeds, or bring it back, and drop the stored feeds."""
     resolved = _resolve_username(auth, username)
     conn = get_db_connection()
     if not conn:

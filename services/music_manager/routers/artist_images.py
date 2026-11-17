@@ -56,6 +56,7 @@ STORAGE_PATH = os.getenv('STORAGE_PATH', '/mnt/music/artists')
 
 @router.get('/search')
 def search_artist_images(q: str = '', _auth: dict = Depends(verify_api_key)):
+    """Returns up to 100 artists that have a primary image, with its size and type; `q` filters by name."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -77,6 +78,7 @@ def search_artist_images(q: str = '', _auth: dict = Depends(verify_api_key)):
 
 @router.get('/search-all')
 def search_all_artists(q: str = '', _auth: dict = Depends(verify_api_key)):
+    """Returns up to 100 artists, with or without an image; `q` filters by name."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -98,6 +100,7 @@ def search_all_artists(q: str = '', _auth: dict = Depends(verify_api_key)):
 
 @router.get('/images/stats')
 def get_artist_image_stats(_auth: dict = Depends(verify_api_key)):
+    """Returns how many artists there are, and how many have and lack a primary image."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -118,6 +121,7 @@ def get_artist_image_stats(_auth: dict = Depends(verify_api_key)):
 
 @router.get('/fetch-progress')
 def get_fetch_progress(_auth: dict = Depends(verify_api_key)):
+    """Returns the progress of the bulk image fetch: active, counts, last artist and status."""
     return fetch_progress
 
 
@@ -135,10 +139,14 @@ def get_fetch_progress(_auth: dict = Depends(verify_api_key)):
 
 
 class ArtistImageUrlRequest(BaseModel):
+    """The body of an image-from-URL request: the public http(s) address of the image."""
+
     url: str
 
 
 class ArtistImageUploadRequest(BaseModel):
+    """The body of an image upload: the image as base64 or a data URL, with an optional file name."""
+
     filename: str | None = None
     # Raw image bytes, base64-encoded (optionally as a "data:image/png;base64,..."
     # data URL). The proxy forwards request bodies as text, so binary multipart
@@ -377,6 +385,7 @@ def upload_artist_image(artist_id: int, req: ArtistImageUploadRequest, _auth: di
 
 @router.post('/{artist_id}/image/select/{image_id}')
 def select_artist_primary_image(artist_id: int, image_id: int, _auth: dict = Depends(require_rules_manage)):
+    """Makes one of the artist's stored images its primary image; 404 when the image is not the artist's."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500, detail='Database connection failed')
@@ -453,6 +462,7 @@ def _quietly(action, artist_id: int) -> None:
 
 @router.get('/{artist_name}/image')
 def get_artist_image(artist_name: str):
+    """Returns the artist's primary image file; 404 when there is none. Starts no lookup."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500, detail='Database connection failed')
@@ -506,6 +516,7 @@ def fetch_artist_image_manual(
 
 
 def run_fetch_missing():
+    """Look up portraits for every artist that lacks one, and keep `fetch_progress` up to date while it runs."""
     logger.info('Background task run_fetch_missing started')
     fetch_progress.update(
         {

@@ -81,6 +81,7 @@ def _prepare_final_features(df_flat, le_dict, scaler, audio_features):
 
 
 def train_model(test_mode=False):
+    """Train the genre classifier and print its report; saves the model in models/ unless test_mode."""
     analyzer = TrackAnalyzer()
     print('Ophalen van training data...')
     if test_mode:

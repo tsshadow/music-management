@@ -106,6 +106,8 @@ def request_retag(path):
 
 
 class ScannerManager:
+    """Keeps the library tables in step with the music folder: full scans, single-file scans and their lock."""
+
     #: How long a single-file scan waits for a running full scan before giving up. Kept
     #: under the 10 s the tagger's announce() gives the request: a full scan holds the
     #: lock for hours, and every announce that waited for it kept its thread-pool thread
@@ -143,6 +145,7 @@ class ScannerManager:
         self.podcast_helper.reload()
 
     def get_file_hash(self, path):
+        """The SHA-256 of the path string (not of the file contents), the key of library_media_files."""
         return hashlib.sha256(path.encode('utf-8')).hexdigest()
 
     def scan_single(self, path: str | Path, force=False):
@@ -184,6 +187,10 @@ class ScannerManager:
             self._lock.release()
 
     def run_full(self, force=False):
+        """Walk the whole music folder and scan every file, then drop vanished rows and ask LMS to rescan.
+
+        Returns at once without a scan when one is already running or the music folder is missing.
+        """
         if not self.music_path or not os.path.exists(self.music_path):
             logger.error(f'Music path does not exist: {self.music_path}')
             return
@@ -521,6 +528,11 @@ class ScannerManager:
         return ids
 
     def process_file(self, conn, path, force=False):
+        """Write one file's track, artist, genre, label and channel rows; True when it wrote, False when skipped.
+
+        A file whose mtime and size match the stored row is skipped unless `force` is set, and so is a file that cannot
+        be read.
+        """
         path_hash = self.get_file_hash(path)
         mtime = os.path.getmtime(path)
         size = os.path.getsize(path)
@@ -623,6 +635,7 @@ scanner_manager = ScannerManager()
 
 @router.get('/health')
 async def health():
+    """Answers OK, and whether a scan is running now."""
     return {'status': 'OK', 'busy': scanner_manager._lock.locked()}
 
 
@@ -635,6 +648,7 @@ require_rules_manage = require_permission('rules.manage')
 async def api_scan_all(
     background_tasks: BackgroundTasks, force: bool = False, _auth: dict = Depends(require_rules_manage)
 ):
+    """Starts a full library scan in the background; 409 when a scan is already running."""
     if scanner_manager._lock.locked():
         raise HTTPException(status_code=409, detail='A scan operation is already in progress')
     background_tasks.add_task(scanner_manager.run_full, force=force)
@@ -643,6 +657,7 @@ async def api_scan_all(
 
 @router.post('/scan/file')
 def api_scan_file(path: str = Query(...), force: bool = False, _auth: dict = Depends(require_rules_manage)):
+    """Scans one library file now and says whether it was scanned (False when a full scan holds the lock)."""
     # Plain `def`, so FastAPI runs it in the thread pool: the scan reads the file and writes
     # rows, and the workers call this for every file they tag -- an `async def` here parked
     # the whole event loop for the duration of each one.

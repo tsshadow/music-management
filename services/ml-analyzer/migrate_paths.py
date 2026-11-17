@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 
 def migrate_paths():
+    """Fill file_path and internal_track_id of library_track_audio_features from library_media_files, where empty."""
     load_dotenv()
     analyzer = TrackAnalyzer()
     if analyzer.engine is None:

@@ -33,6 +33,8 @@ rate_state_store = DatabaseRateStateStore()
 
 
 class SettingsUpdatePayload(BaseModel):
+    """The body of POST /settings: one downloader source and the timing values to change for it."""
+
     source: str
     updates: dict[str, Any] = Field(default_factory=dict)
 
@@ -78,6 +80,10 @@ def get_settings(_auth: dict = Depends(verify_api_key)):
 
 @router.post('/settings')
 def update_settings(payload: SettingsUpdatePayload, _auth: dict = Depends(require_config_manage)):
+    """Store new timing values for one source and return the values saved.
+
+    Answers 400 for an unknown source or a value out of range, 503 when the store cannot be written.
+    """
     from services.downloader.settings_store import save_settings
 
     try:
@@ -143,6 +149,7 @@ class CoverageQueries:
         return connection
 
     def configured(self, source: str) -> list[ConfiguredAccount]:
+        """The active accounts followed for source, by name, with the key the archive files them under."""
         connection = self._connection()
         try:
             with connection.cursor() as cursor:
@@ -239,6 +246,7 @@ class CoverageQueries:
             connection.close()
 
     def write_offs(self, source: str) -> dict[str, int]:
+        """The number of downloads of source written off as unavailable, per reason."""
         connection = self._connection()
         try:
             with connection.cursor() as cursor:

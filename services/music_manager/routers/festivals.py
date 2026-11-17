@@ -33,11 +33,15 @@ FESTIVAL_HELPER = 'festivalHelper'
 
 
 class EditionRequest(BaseModel):
+    """One edition of a festival: the year and its date as YYYY-MM-DD."""
+
     year: int
     date: str
 
 
 class FestivalRequest(BaseModel):
+    """The body of a festival create or update: name, active flag, aliases and editions."""
+
     name: str
     active: bool = True
     aliases: list[str] = []
@@ -45,6 +49,8 @@ class FestivalRequest(BaseModel):
 
 
 class ProbeRequest(BaseModel):
+    """The body of POST /probe: the text to test against the festival rules."""
+
     text: str
 
 
@@ -134,6 +140,7 @@ def list_festivals(_auth: dict = READ):
 
 @router.post('', status_code=201)
 def create_festival(request: FestivalRequest, _auth: dict = WRITE):
+    """Add a festival with its aliases and editions; 400 without a name, 409 when the name is taken."""
     name = request.name.strip()
     key = _key(name)
     if not key:
@@ -160,6 +167,7 @@ def create_festival(request: FestivalRequest, _auth: dict = WRITE):
 
 @router.put('/{festival_id}')
 def update_festival(festival_id: int, request: FestivalRequest, _auth: dict = WRITE):
+    """Replace a festival's name, active flag, aliases and editions; 404 if unknown, 409 for a taken name."""
     name = request.name.strip()
     key = _key(name)
     if not key:

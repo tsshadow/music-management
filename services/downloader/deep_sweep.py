@@ -93,6 +93,7 @@ class DeepSweepReport:
         return self.downloaded >= self.wanted
 
     def summary(self) -> str:
+        """The report as one line of counts for the log: listed, held, written off, wanted, fetched."""
         return (
             f'{self.listed} listed, {self.held} held, '
             f'{self.written_off} written off, {self.wanted} wanted, '

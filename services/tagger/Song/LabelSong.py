@@ -51,6 +51,7 @@ class LabelSong(BaseSong):
         super().parse()
 
     def calculate_copyright(self):
+        """The COPYRIGHT value: "<publisher> (<year>)", the publisher alone without a date, else None."""
         publisher = self.publisher()
         date = self.date()
         if publisher:

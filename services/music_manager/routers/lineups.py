@@ -46,6 +46,8 @@ KNOWN_ARTISTS_LMS = 'SELECT DISTINCT artist_display_name FROM track WHERE artist
 
 
 class LineupRequest(BaseModel):
+    """A pasted bill to write as the lineup of one festival, year and stage."""
+
     festival: str
     year: int | None = None
     stage: str | None = None
@@ -53,6 +55,8 @@ class LineupRequest(BaseModel):
 
 
 class MatchRequest(BaseModel):
+    """A pasted bill to match against the library, without writing it."""
+
     text: str
 
 
@@ -176,6 +180,7 @@ def write_lineup(request: LineupRequest, _auth: dict = WRITE):
 
 @router.delete('/{lineup_id:path}')
 def delete_lineup(lineup_id: str, _auth: dict = WRITE):
+    """Delete one lineup file and the festival folders it leaves empty; 404 when it does not exist."""
     path = _resolve(lineup_id)
     if not path.is_file():
         raise HTTPException(status_code=404, detail='No such lineup')

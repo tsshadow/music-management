@@ -9,6 +9,7 @@ load_dotenv()
 
 
 def inspect_table(table_name, limit=5):
+    """Print the first limit rows of table_name as dicts."""
     required = require_env("DB_HOST", "DB_USER", "DB_PASS")
     host = required["DB_HOST"]
     port = os.getenv("DB_PORT", "3306")

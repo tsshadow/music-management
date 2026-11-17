@@ -44,6 +44,8 @@ _INSERT = 'INSERT INTO events (level, source, logger, title, message, context) V
 
 @dataclass
 class Event:
+    """One event as it goes to the events table and the sinks."""
+
     level: str
     title: str
     message: str
@@ -71,6 +73,7 @@ class EventQueue:
             return len(self._items)
 
     def put(self, event: Event) -> bool:
+        """Add event; False when the queue is full and has no INFO item to drop."""
         with self._condition:
             if len(self._items) >= self._maxsize and not self._drop_one_info():
                 return False
@@ -86,6 +89,7 @@ class EventQueue:
         return False
 
     def get(self, timeout: float | None = None) -> Event | None:
+        """The oldest event, or None when none arrives within timeout."""
         with self._condition:
             if not self._items and not self._condition.wait(timeout):
                 return None
@@ -95,6 +99,8 @@ class EventQueue:
 
 
 class EventService:
+    """Takes events from every service and writes them to the database and to the sinks."""
+
     def __init__(self, sinks: list | None = None, queue_maxsize: int = QUEUE_MAXSIZE) -> None:
         self._queue = EventQueue(maxsize=queue_maxsize)
         self._sinks = list(sinks) if sinks is not None else []
@@ -112,6 +118,7 @@ class EventService:
         self._retry_pause = threading.Event()
 
     def add_sink(self, sink) -> None:
+        """Add a sink that gets every event after it is queued for the database."""
         self._sinks.append(sink)
 
     def is_alive(self) -> bool:
@@ -133,6 +140,7 @@ class EventService:
         context: dict[str, Any] | None = None,
         push: bool = False,
     ) -> bool:
+        """Queue one event without blocking; False when the queue is full. Raises ValueError on an unknown level."""
         if level not in LEVELS:
             raise ValueError(f'unknown level {level!r}, expected one of {LEVELS}')
         event = Event(

@@ -182,6 +182,10 @@ def _process_single_track(conn, track, model_data):
 
 
 def approve_tracks():
+    """Command line review: show unreviewed ML labels one by one and record whether each may be used for training.
+
+    `--redo` reviews every track again, `--limit` sets how many to load (default 100).
+    """
     parser = argparse.ArgumentParser(description='Interatieve tool om tracks goed te keuren voor ML training.')
     parser.add_argument('--redo', action='store_true', help='Herhaal beoordeling voor alle tracks')
     parser.add_argument('--limit', type=int, default=100, help='Aantal tracks om te laden')

@@ -83,6 +83,7 @@ def require_white_genre(cursor, genre_id: int) -> dict:
 
 
 def find_genre_by_name(cursor, name: str) -> dict | None:
+    """The genre row whose normalized name matches `name`, or None."""
     cursor.execute(
         'SELECT id, name, state, occurrences, hardness FROM rules_genres WHERE normalized_name = %s',
         (normalize_genre(name),),
@@ -108,11 +109,13 @@ def parse_hardness(value: int | None) -> int | None:
 
 
 def find_artist(cursor, name: str) -> dict | None:
+    """The library artist with exactly this name, or None."""
     cursor.execute('SELECT id, name, sort_name, mbid FROM library_artists WHERE name = %s', (name,))
     return cursor.fetchone()
 
 
 def find_label(cursor, name: str) -> dict | None:
+    """The library label with exactly this name, or None."""
     cursor.execute('SELECT id, name, mbid, parent_label_id FROM library_labels WHERE name = %s', (name,))
     return cursor.fetchone()
 
@@ -138,6 +141,7 @@ def artist_track_count(cursor, name: str) -> int:
 
 
 def label_track_count(cursor, name: str) -> int:
+    """How many files a rule on this label would retag, counted the same way as artist_track_count."""
     cursor.execute(
         '''
         SELECT COUNT(DISTINCT mf.track_id) AS affected
@@ -153,6 +157,7 @@ def label_track_count(cursor, name: str) -> int:
 
 
 def artist_track_paths(cursor, name: str, limit: int) -> list[str]:
+    """Up to `limit` file paths of tracks credited to this artist."""
     cursor.execute(
         '''
         SELECT DISTINCT mf.file_path
@@ -168,6 +173,7 @@ def artist_track_paths(cursor, name: str, limit: int) -> list[str]:
 
 
 def label_track_paths(cursor, name: str, limit: int) -> list[str]:
+    """Up to `limit` file paths of tracks on this label."""
     cursor.execute(
         '''
         SELECT DISTINCT mf.file_path
@@ -183,6 +189,7 @@ def label_track_paths(cursor, name: str, limit: int) -> list[str]:
 
 
 def artist_genre_rules(cursor, name: str) -> list[dict]:
+    """The genres a rule gives this artist's tracks, by genre name, with who made each rule."""
     cursor.execute(
         '''
         SELECT r.genre_id, g.name, r.created_by
@@ -197,6 +204,7 @@ def artist_genre_rules(cursor, name: str) -> list[dict]:
 
 
 def label_genre_rules(cursor, name: str) -> list[dict]:
+    """The genres a rule gives this label's tracks, by genre name, with who made each rule."""
     cursor.execute(
         '''
         SELECT r.genre_id, g.name, r.created_by
@@ -211,6 +219,7 @@ def label_genre_rules(cursor, name: str) -> list[dict]:
 
 
 def add_artist_genre_rule(cursor, artist_name: str, genre_id: int, actor: str) -> None:
+    """Give the artist a genre rule; an existing rule for the pair gets `actor` as its author."""
     cursor.execute(
         '''
         INSERT INTO rules_artist_genres (artist_name, genre_id, created_by)
@@ -222,10 +231,12 @@ def add_artist_genre_rule(cursor, artist_name: str, genre_id: int, actor: str) -
 
 
 def remove_artist_genre_rule(cursor, artist_name: str, genre_id: int) -> None:
+    """Delete the genre rule for this artist and genre, if there is one."""
     cursor.execute('DELETE FROM rules_artist_genres WHERE artist_name = %s AND genre_id = %s', (artist_name, genre_id))
 
 
 def add_label_genre_rule(cursor, label_name: str, genre_id: int, actor: str) -> None:
+    """Give the label a genre rule; an existing rule for the pair gets `actor` as its author."""
     cursor.execute(
         '''
         INSERT INTO rules_label_genres (label_name, genre_id, created_by)
@@ -237,6 +248,7 @@ def add_label_genre_rule(cursor, label_name: str, genre_id: int, actor: str) -> 
 
 
 def remove_label_genre_rule(cursor, label_name: str, genre_id: int) -> None:
+    """Delete the genre rule for this label and genre, if there is one."""
     cursor.execute('DELETE FROM rules_label_genres WHERE label_name = %s AND genre_id = %s', (label_name, genre_id))
 
 

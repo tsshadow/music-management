@@ -59,6 +59,7 @@ class YoutubeSong(BaseSong):
         return [self._album_artist_from_path, self._channel_for_album]
 
     def calculate_copyright(self):
+        """The COPYRIGHT value: "<album artist> (<year>)", else the publisher without a date, else None."""
         album_artist = self.album_artist()
         date = self.date()
         year = str(date)[0:4]
@@ -69,6 +70,7 @@ class YoutubeSong(BaseSong):
         return None
 
     def load_folders(self, file_path):
+        """The non-blank lines of file_path as a set, or an empty set when the file does not exist."""
         try:
             with open(file_path, encoding='utf-8') as file:
                 return {line.strip() for line in file if line.strip()}

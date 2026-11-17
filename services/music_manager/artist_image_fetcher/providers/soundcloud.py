@@ -4,6 +4,8 @@ from .base import ArtistImageProvider
 
 
 class SoundCloudArtistImageProvider(ArtistImageProvider):
+    """Artist image provider for SoundCloud. It looks up the artist's account but returns no images yet."""
+
     def __init__(self, db_conn=None):
         self.db_conn = db_conn
         self.logger = logging.getLogger(__name__)

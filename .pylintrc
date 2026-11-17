@@ -9,10 +9,11 @@ extension-pkg-allow-list=docker
 
 [MESSAGES CONTROL]
 # Disable some of the more pedantic or project-conflicting checks
+# A public function or class needs a docstring (AGENTS.md rule 5) everywhere
+# but in test files, where muma_test_layout turns the two checks off.
+# scripts/lint.sh fails on any finding of them, whatever the score.
 disable=
     missing-module-docstring,
-    missing-class-docstring,
-    missing-function-docstring,
     too-few-public-methods,
     logging-fstring-interpolation,
     broad-exception-caught,

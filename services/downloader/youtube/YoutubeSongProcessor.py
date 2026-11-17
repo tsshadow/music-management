@@ -50,6 +50,10 @@ class YoutubeSongProcessor(PostProcessor):
         self.download_type = download_type
 
     def run(self, info):
+        """Fix a generic title, archive the download and tag it; yt-dlp gets `([], info)` back.
+
+        A video download is archived and pushed as a notification, but not tagged.
+        """
         path = info.get('filepath') or info.get('_filename')
         url = info.get('webpage_url')
         if not path or not url:

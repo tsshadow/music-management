@@ -365,6 +365,7 @@ class Mover:
         return True
 
     def get_label(self, key) -> str | None:
+        """The label filed for catalogue id key in rules_catid_label, or None when there is none or the query fails."""
         query = 'SELECT `label` FROM `rules_catid_label` WHERE `catid` = %s'
         try:
             with self.db_connector.connection() as connection, connection.cursor() as cursor:

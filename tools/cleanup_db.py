@@ -7,6 +7,7 @@ load_dotenv()
 
 
 def cleanup():
+    """Drop the old tables that are no longer used, with the foreign key checks off."""
     engine = create_engine(database_url())
 
     with engine.connect() as conn:

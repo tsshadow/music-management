@@ -104,6 +104,7 @@ def strip_legacy_atom(path: str) -> bool:
 
 
 def main(argv=None) -> int:
+    """Queue festival files for a retag and optionally strip the legacy atom; a dry run without --apply."""
     parser = argparse.ArgumentParser(description='Queue files for re-tagging and clear the legacy festival atom.')
     parser.add_argument('--apply', action='store_true', help='actually write; without it nothing changes')
     parser.add_argument(

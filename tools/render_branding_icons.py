@@ -263,6 +263,7 @@ OUTPUTS = {
 
 
 def main(argv: list[str]) -> int:
+    """Write every file in OUTPUTS, or with --check list the stale ones; returns 1 when any is stale, else 0."""
     check = "--check" in argv
     stale = []
     for path, render in OUTPUTS.items():

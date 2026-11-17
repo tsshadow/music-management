@@ -19,6 +19,10 @@
 
 #pragma once
 
+#include <functional>
+#include <string>
+#include <string_view>
+
 #include <Wt/WDate.h>
 
 #include "core/LiteralString.hpp"
@@ -209,6 +213,21 @@ namespace lms::db
     TrackSortMethod stringToSortMethod(const std::string& input);
     std::string sortMethodToString(TrackSortMethod input);
     std::string sortMethodToSQL(TrackSortMethod input);
+
+    // The day a track files under in "recently released" (TrackSortMethod::OriginalDateDescAndRelease),
+    // as an SQL expression over the track columns, each column name preceded by \p columnPrefix
+    // ("t." in a query, "" in the index). The first that applies, cut to its first ten characters:
+    //   1. original_date when it has a day;
+    //   2. date when it has a day and starts with original_date (or there is no original_date):
+    //      the same release at a finer precision. A reissue's DATE never replaces an older
+    //      ORIGINALDATE;
+    //   3. the day the server first saw the file (file_added) when it starts with the known year
+    //      or month: a release dated "2026" that arrived on 2026-11-16 files under that day;
+    //   4. COALESCE(original_date, date) unchanged: a year the arrival does not fall in, or NULL
+    //      for an undated track, which sorts last.
+    // The index and the ORDER BY must spell the same expression, or SQLite does not use the index
+    // (docs/designs/release-sort-date/).
+    std::string releaseSortDateSQL(std::string_view columnPrefix);
 
     using Rating = int;
 

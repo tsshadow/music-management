@@ -162,7 +162,7 @@ stages:
 # tests/ci/test_gitlab_ci_policy.py.
 .dedicated_schedule_guard:
   rules:
-    - if: '$RENOVATE == "true" || $REFRESH_DOWNLOADER == "true" || $DISK_JANITOR == "true"'
+    - if: '$RENOVATE == "true" || $REFRESH_DOWNLOADER == "true" || $DISK_JANITOR == "true" || $MUTATION == "true"'
       when: never
 
 # Referenced by every job that is not part of the release sequence.
@@ -230,7 +230,9 @@ stages:
 # the strength of a `docker` line in their script and failed in 5 seconds on
 # the workstation with `No module named pytest` (pipeline 2618).
 # muma:e2e looks identical and is not: core-e2e.sh falls back to running the
-# feature inside its own image when pytest-bdd is missing.
+# feature inside its own image when pytest-bdd is missing. It could carry the
+# tag, and stays untagged anyway since issue #263: it starts from the images
+# muma:test-images leaves on the LXC's Docker daemon.
 # The workstation also has an unrelated Qt binary at /usr/bin/vite, which has
 # already eaten a quarter of an hour of a frontend build once.
 #
@@ -391,6 +393,12 @@ server:format:
 # than the wall -- see the parallelism block in scripts/test/muma-server-tidy.sh
 # -- but the runner also has every other job of the pipeline on it, so the
 # margin is worth having on a job that gates nothing downstream.
+#
+# On a merge request it analyses only the translation units the change touches
+# (scripts/ci/clang_tidy_scope.py): a changed .cpp, and every .cpp that
+# includes a changed header. A change to the build files, .clang-tidy, the
+# baseline or the tidy scripts still gets the full run, and so do develop and
+# the release branches (issue #262).
 server:lint:
   stage: quality
   timeout: 45m
@@ -408,6 +416,7 @@ server:lint:
         - docker/Dockerfile-cpp-tidy
         - scripts/test/muma-server-tidy.sh
         - scripts/ci/clang_tidy_baseline.py
+        - scripts/ci/clang_tidy_scope.py
         - .gitlab-ci.yml
   script:
     - ./scripts/test/muma-server-tidy.sh
@@ -513,9 +522,11 @@ security:dependency-audit:
 # per rule, so this is green today and goes red only on something new -- which
 # is the only way a scanner stays worth reading.
 #
-# It does fetch its rules from semgrep's registry, so a registry outage fails
-# the job. That is the same class of dependency as the container registry every
-# other job already pulls from, and .infra_retry covers a blip.
+# The rule pack comes from semgrep's registry, cached on the runner for a day,
+# and the image is pinned to a version (scripts/ci/sast.sh). A registry outage
+# falls back to the cached pack. No unit job waits for this one (their `needs:`
+# name only their own component), so a slow scan no longer delays the tests:
+# on merge requests it ended the quality stage in 15 of 30 pipelines (#262).
 security:sast:
   stage: quality
   timeout: 15m
@@ -677,12 +688,59 @@ runner:disk-janitor:
   script:
     - ./scripts/ci/disk-janitor.sh
 
+# Weekly mutation testing of services/common and services/music_manager/bpm
+# (issue #261). mutmut changes the code one small edit at a time and runs the
+# tests that cover it; a change no test notices is a gap that line coverage
+# does not show. The pilot found 97 such gaps in three modules that had close
+# to 100% line coverage.
+#
+# Report only, and never a merge gate: sorting a real gap from an equivalent
+# mutant (a change that cannot alter behavior) needs a person. The report is
+# the artifact: the score per module and the list of survivors. A ratchet on
+# the total comes after two or three runs show the number is stable.
+#
+# Only from a schedule (or a pipeline started by hand) with MUTATION=true. On
+# the `fast` runners, with at most MUTATION_MAX_CHILDREN mutants at a time so
+# the runner keeps cores for other jobs.
+backend:mutation:
+  stage: audit
+  needs: []
+  timeout: 3h
+  interruptible: true
+  tags: !reference [.fast_runner, tags]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE =~ /^(schedule|web|api)$/ && $MUTATION == "true"'
+  variables:
+    MUTATION_MAX_CHILDREN: "6"
+  script:
+    - ./scripts/test/mutation.sh
+  artifacts:
+    when: always
+    expire_in: 12 weeks
+    paths:
+      - mutation-report/
+
 # --- Unit tests -------------------------------------------------------------
+#
+# Each unit job waits for the format and lint jobs of its own component only,
+# not for the whole quality stage. Without `needs:` they started when the
+# slowest quality job was done, and on merge requests that was security:sast
+# or server:lint in most pipelines: 206 s median before a single test ran
+# (issue #262). A lint failure in one component no longer holds back the tests
+# of another; the pipeline is still red until every job is green.
+#
+# server:unit does not wait for server:lint. That is clang-tidy, 5 to 17
+# minutes, and nothing in the build uses its result.
 
 backend:unit:
   stage: unit
   timeout: 20m
   retry: !reference [.infra_retry, retry]
+  needs:
+    - job: backend:format
+      optional: true
+    - job: backend:lint
+      optional: true
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
@@ -762,6 +820,9 @@ server:unit:
   # needs only a Docker daemon. It is also the longest job in the pipeline, which
   # makes it the one worth handing to a spare 16-core host when there is one.
   tags: !reference [.fast_runner, tags]
+  needs:
+    - job: server:format
+      optional: true
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
@@ -833,11 +894,25 @@ frontend:unit:
   timeout: 15m
   retry: !reference [.infra_retry, retry]
   cache: !reference [.npm_cache, cache]
+  needs:
+    - job: frontend:format
+      optional: true
+    - job: frontend:lint
+      optional: true
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
     - !reference [.release_rule, rules]
     - changes: *frontend_paths
+  # Vitest starts one worker per CPU it sees, minus one. The LXC sees all 20
+  # cores of the Proxmox node, so that is 19 jsdom workers with a peak of about
+  # 6.8 GB, in a container capped at 12 GB that runs four jobs at once. When the
+  # container reaches its cap, the kernel slows every process in it, and the
+  # tests that wait one second for a lazy view time out (issue #267). Six
+  # workers peak at about 2.5 GB. With 2 CPUs and 2.5 GB plus swap, 19 workers
+  # failed 60 tests and 6 workers passed all of them.
+  variables:
+    VITEST_MAX_WORKERS: "6"
   script:
     - ./scripts/test/frontend-unit.sh unit
   coverage: '/All files\s*\|\s*[\d\.]+\s*\|\s*[\d\.]+\s*\|\s*[\d\.]+\s*\|\s*([\d\.]+)/'
@@ -976,9 +1051,16 @@ mobile:lint:
     - ./scripts/test/muma-mobile-lint.sh
   after_script: !reference [.mobile_container, after_script]
 
+# Waits for mobile:format only, not for mobile:lint. The resource group still
+# runs one mobile job at a time, but unit no longer sits behind the end of the
+# whole quality stage, and it can take the slot while lint waits for it
+# (issue #262).
 mobile:unit:
   stage: unit
   resource_group: muma-mobile
+  needs:
+    - job: mobile:format
+      optional: true
   # 20m, not the 45m this used to have. The old wall was set when three Android
   # jobs could run at once and starve each other; the resource group above ended
   # that. 45m only ever bought a hung Gradle daemon three quarters of an hour
@@ -1078,6 +1160,54 @@ backend:integration:
   script:
     - ./scripts/test/db-integration.sh
 
+# --- Test-stack images, once per pipeline -------------------------------------
+# muma:e2e, muma:contracts and frontend:e2e each start docker/compose.test.yml.
+# Each used to build its music-manager and LMS images itself, so a pipeline
+# that changed the server compiled LMS once per job: muma:e2e took a median of
+# 313 s with the compile against 61 s without it, muma:contracts 417 s against
+# 144 s (issue #263). This job builds both images once and tags them
+# `muma-test-p<pipeline id>/<service>:ci`; scripts/lib/test-images.sh makes the
+# three jobs start from those tags.
+#
+# The tags live on one Docker daemon, not in a registry: this GitLab has no
+# container registry (/jwt/auth answers 404), and the Docker Hub credentials
+# belong to the release jobs. So the build job and the three consumers are all
+# untagged, and only the always-on LXC runner takes untagged jobs (the second
+# runner has run_untagged off). Do not give any of them the `fast` tag: a
+# consumer on the other runner finds no images and compiles LMS again. It still
+# passes, because the scripts fall back to building, but the gain is gone.
+# tests/ci/test_gitlab_ci_policy.py pins this.
+#
+# Same rules as muma:e2e, which runs in every pipeline, so the job exists
+# wherever one of its consumers does.
+muma:test-images:
+  stage: unit
+  timeout: 45m
+  retry: !reference [.infra_retry, retry]
+  needs: []
+  rules:
+    - !reference [.dedicated_schedule_guard, rules]
+    - !reference [.not_on_master, rules]
+    - when: on_success
+  script:
+    - ./scripts/ci/test-images.sh build
+
+# Removes the pipeline's test-image tags once every stack job is done. A
+# cancelled pipeline skips .post; the disk janitor removes those tags by age
+# (the `muma-test-` prefix). Untagged for the same reason as muma:test-images:
+# the tags are on the LXC's daemon.
+muma:test-images-cleanup:
+  stage: .post
+  timeout: 5m
+  interruptible: false
+  allow_failure: true
+  rules:
+    - !reference [.dedicated_schedule_guard, rules]
+    - !reference [.not_on_master, rules]
+    - when: always
+  script:
+    - ./scripts/ci/test-images.sh remove
+
 # --- Integration / contract tests -------------------------------------------
 # These build and start docker/compose.test.yml from a clean state, so they
 # always run on the default branch, and on any merge request that touches
@@ -1092,6 +1222,8 @@ muma:contracts:
       optional: true
     - job: server:unit
       optional: true
+    # The stack's images, built once for the pipeline (see muma:test-images).
+    - muma:test-images
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
@@ -1179,8 +1311,9 @@ muma:images:
 # it runs on every pipeline and it gates, like every other test here. The
 # compose project name carries CI_JOB_ID and both ports are picked free at
 # runtime, so two pipelines running it at once do not collide the way
-# backend:integration used to, and core-e2e.sh removes its images on the way out
-# rather than leaving a pair per run on the runner's disk.
+# backend:integration used to. The images come from muma:test-images; a run
+# that has to build its own removes them on the way out rather than leaving a
+# pair per run on the runner's disk.
 #
 # The chain is written as Gherkin: tests/bdd/features/scan_to_listen.feature,
 # with pytest-bdd steps under it. It ran for a while as a manual pilot beside a
@@ -1196,8 +1329,11 @@ muma:e2e:
   stage: e2e
   timeout: 30m
   retry: !reference [.infra_retry, retry]
-  tags: !reference [.fast_runner, tags]
-  needs: []
+  # Untagged since issue #263: it starts from muma:test-images' images, which
+  # exist only on the Docker daemon of the always-on LXC. With the `fast` tag
+  # the second runner took 17 of 25 runs and compiled LMS on its own.
+  needs:
+    - muma:test-images
   script:
     - ./scripts/test/core-e2e.sh
   rules:
@@ -1266,6 +1402,8 @@ frontend:e2e:
   needs:
     - job: frontend:unit
       optional: true
+    # The stack's images, built once for the pipeline (see muma:test-images).
+    - muma:test-images
   rules:
     - !reference [.dedicated_schedule_guard, rules]
     - !reference [.not_on_master, rules]
@@ -1426,6 +1564,11 @@ mobile:build-release:
   needs:
     - release:version-check
     - job: mobile:unit
+      optional: true
+    # mobile:unit no longer waits for mobile:lint (it needs mobile:format
+    # only), so lint has to be named here, or a release APK could ship while
+    # detekt or Android Lint is red.
+    - job: mobile:lint
       optional: true
     # Same reasoning, one stage earlier: the smoke test executes the exact
     # artifact class this job publishes, so a release APK that crashes on

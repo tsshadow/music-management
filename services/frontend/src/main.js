@@ -13,6 +13,7 @@ import { logError, identifyBundle } from "./lib/diagnosticsLog.js";
 import { initialState, installChunkReload, preloadLikelyNext } from "./lib/bootChunks.js";
 import { preloadState } from "./lib/lazyViews.js";
 import { localeReady, t } from "./lib/i18n/index.js";
+import { installDemoMode } from "./lib/demoMode.js";
 
 const target = document.querySelector("#app");
 
@@ -30,6 +31,9 @@ window.addEventListener("unhandledrejection", (event) => {
 // A tab left open over a deploy asks for chunks the server no longer has; reload once to
 // pick up the new index.html instead of showing a retry pill that can never succeed.
 installChunkReload(window);
+
+// Before anything fetches: in demo mode every answer is rewritten (docs/designs/demo-mode/).
+installDemoMode();
 
 // Fire-and-forget: nothing here gates the first render, and a report is
 // still useful without an answer -- see `identifyBundle`.

@@ -7,6 +7,87 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.101.0] - 2026-11-17
+
+### Added
+- **A weekly mutation run shows which changes to `services/common` and the BPM analyzer no test notices.** The new CI job `backend:mutation` runs mutmut from a schedule with `MUTATION=true` and publishes the score per module and the list of survivors in `mutation-report/`. It is report only and never a merge gate. In the pilot, three modules with close to 100% line coverage had 97 such gaps. `config_storeTest.py` now imports the store by its module name, because mutmut could not link the tests it loaded from a file path to `config_store.py`, and all 2,868 of its mutants counted as missed.
+
+- **Demo mode shows the web player with made-up names and generated covers.** An admin switches it on
+  in Settings > General, for that device only. Artist, album, track, label, festival, podcast,
+  playlist, folder and user names are made up the same way on every page; genres stay real. The
+  frontend rewrites the names in the answers of `/rest/` and `/api/` and turns them back into the
+  real names in every request, so links, favorites and ratings keep working. The current track and
+  the queue are not saved while it is on.
+
+### Changed
+- **The music mirror runs on a Synology as well as on a ZFS NAS.** The mirror NAS is the Synology
+  (DSM 7, Btrfs), which has no `zfs`, so `install.sh` refused it. `MIRROR_SNAPSHOT=synology` makes
+  `tools/music_mirror.py` take the snapshot after a good run through DSM's own shared-folder
+  snapshot API, with the job's `mirror-<stamp>` name in the snapshot's description, and remove old
+  ones by the same 14/8/12 retention. A snapshot without that name is never removed. Each snapshot
+  can be immutable for 7 days (DSM 7.2), so not even root on the NAS can remove it early.
+  `install.sh synology` checks DSM, Btrfs and the API, takes and removes one probe snapshot, and
+  prints the DSM steps. Every rsync pass now skips `#snapshot`, `#recycle` and `@eaDir`. The job
+  runs on Python 3.8, which DSM 7 ships (#245).
+
+- **The unit test jobs start when their own component's format and lint jobs are done, not when the whole quality stage is.** On merge requests `backend:unit`, `server:unit` and `frontend:unit` waited 206 s (median) for the slowest quality job, mostly `security:sast` or clang-tidy. A lint failure in one component no longer stops the tests of another; the pipeline is still red until every job is green. `mobile:unit` waits for `mobile:format` only, and `mobile:build-release` now names `mobile:lint` itself.
+- **`security:sast` scans with a pinned semgrep version and a rule pack cached on the runner for a day.** A registry outage falls back to the cached pack instead of failing the job.
+- **On a merge request, `server:lint` runs clang-tidy over the changed C++ files only**, plus the files that include a changed header. A full run took 5 to 17 minutes. develop, the release branches and a change to the build files or the baseline keep the full run.
+
+- **`backend:unit` runs in four pytest-xdist workers, and the slowest tests no longer wait for nothing.** The suite took 202 s in one process on CI. The rate-limit tests skip the throwaway bcrypt check they never looked at (45 s), the deploy tests no longer wait a full second per fallback dump (42 s to 18 s), and the outage contract tests share one outage between the listen and the last rating. `scripts/deploy.sh` looks at the fallback dump ten times a second while it waits, so a dump that ends early is seen at once; the stall limit is still counted in whole seconds.
+
+- **Every public function and class outside the tests now has a docstring, and `scripts/lint.sh` keeps it that way.** The check used to run only on the modules on the strict type-check list, so 365 functions and classes in production code had no description. They have one now, and pylint fails the run on a new one without, whatever the score (issue #42). Test files stay exempt: the plugin `muma_test_layout` turns the two checks off there, because a test's name says what it checks.
+
+### Fixed
+- **LMS counted every login on `lms.<domain>` against Nginx Proxy Manager's address.** The setting that makes LMS look behind a proxy lived only in the `lms.conf` inside the image. The lms stack now sets it from the environment (`LMS_BEHIND_REVERSE_PROXY`, default `true`) and trusts loopback, the Docker networks and `NGINX_TRUSTED_PROXY`, the same proxies nginx trusts. LMS reads `X-Forwarded-For` from the right, so an address a client adds itself is never taken, and an entry such as `0.0.0.0/0` stops LMS at start. A list setting in `lms.conf` can now come from the environment as a comma separated `LMS_<NAME>` (#13).
+
+- **A Beatport download got the day it arrived as its release date, or no day at all.** Beatport
+  writes the store's release date in `RELEASE_TIME` and only the year in DATE, and the date ladder
+  read only DATE. ZAAGSTEP by Dr Donk came out on 2026-11-06; the ladder had nothing better than
+  its arrival on 2026-11-16. The ladder's `tag` rung now reads `RELEASE_TIME` too, and
+  `release_date_backfill` queues label releases that have it (bug report 162). In the 2026-11-16
+  import batch, 49 of 144 releases carry the tag; in the label tree about 1,300 tracks without a
+  full date do.
+
+- **The BPM analyzer failed every refold pass since 0.99.0, so 310,605 old measurements never got the new octave rules.** The query that reads a track's evidence looked up the artist name with a subquery on the primary artist id. MariaDB caches such a subquery in a table with a unique key, and the 10,845 tracks without a primary artist made it fail with `Duplicate entry 'NULL' for key 'key0'`, about every 5 minutes. The artist name now comes from a join (bug report 163).
+
+- **A rejected artist name stayed in files the downloader tagged after a database outage.** The
+  downloader read the rejection list once, at start-up. When MariaDB was down at that moment, as on
+  2026-10-29, it tagged every new file with an empty list until its next restart: 30 files in
+  `Youtube/Studio Brussel/` kept the rejected name. The list is now read again once a minute, and a
+  failed read keeps the last good copy (issue #237).
+- **Two names that corrected each other swapped places on every retag.** `Sinner -> The Sinner`
+  and `The Sinner -> Sinner` now both resolve to `Sinner`, so a file settles. A decision that would
+  close such a loop is refused with a 409.
+- **A decision on one emoji variant of a name could overwrite the decision on another.** The
+  database calls `MadZON 🥵` and `MadZON 🦘` equal. The curation page now refuses a twin of a
+  stored name with a 409, and the tagger keeps the two apart.
+
+- **The Synology mirror warned about space every night.** The first full copy fills the Synology volume to about 92%, and the pool warning started at 80%. `install.sh synology` now writes `MIRROR_POOL_WARN_PERCENT=95`; the ZFS role keeps 80 (#245).
+
+- **A deleted account's stored Wrapped tabs stayed behind.** The user deletion moved the account's
+  ratings and listens to `deleted-<id>`, but left its rows in `wrapped_snapshots`, so a new account
+  with the same name could read the old account's year. The same transaction now deletes the
+  account's User tabs; the Library tabs stay, because a rename does not change a total (#259).
+
+- **The release script now updates the app's in-app changelog too.** `scripts/release/assemble_changelog.py` wrote the new section into `services/muma-mobile/CHANGELOG.md` but left the copy in `app/src/main/assets/` behind, so `release:version-check` failed until it was copied by hand. The copy now gets the same text.
+
+- **Wrapped put most imported listens at 03:00 at night.** Bug 039 had moved 22,574 imported
+  listens onto a few seconds of the ListenBrainz import night (2026-07-05) and the LMS history
+  import (2026-07-23). `tools/redistribute_imported_listen_times.py` puts back the real time where
+  the ListenBrainz listen is still stored (19,365 listens), deletes the copies the later import
+  already holds, and gives the others a time of day drawn from the user's own listening on that
+  weekday. Dry run by default; `--apply` writes a backup first and `--rollback` undoes it.
+
+- **A release with only a year sorted below every dated release of that year in "recently
+  released".** The server ordered on `COALESCE(original_date, date)` as text, and `2026` sorts
+  below `2026-01-01`. On production 4,108 releases had only the year 2026, 3,284 of them in the
+  import queue, and all sorted after 7,007 releases with a full 2026 date. A track now files under
+  its ORIGINALDATE day, else a DATE day in the same year, else the day the file arrived when that
+  falls in the known year. A reissue keeps its original year and an undated track still sorts
+  last. The releases dated 2026-05-17 or later go from 3,637 to 7,196. No rescan or retag is
+  needed (docs/designs/release-sort-date/).
+
 ## [0.100.0] - 2026-11-14
 
 ### Added

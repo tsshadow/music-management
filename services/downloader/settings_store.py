@@ -33,9 +33,11 @@ class InMemorySettingsStore:
         self._rows: dict[str, dict[str, Any]] = {}
 
     def load(self, source: str) -> dict[str, Any]:
+        """A copy of the stored settings of source; an empty dict when none are stored."""
         return dict(self._rows.get(source, {}))
 
     def save(self, source: str, values: Mapping[str, Any]) -> None:
+        """Store values for source, on top of what is already stored."""
         self._rows.setdefault(source, {}).update(values)
 
 
@@ -51,6 +53,7 @@ class DatabaseSettingsStore:
         return connection
 
     def load(self, source: str) -> dict[str, Any]:
+        """The stored settings of source from downloads_settings, as a key-to-value dict."""
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
@@ -60,6 +63,7 @@ class DatabaseSettingsStore:
             connection.close()
 
     def save(self, source: str, values: Mapping[str, Any]) -> None:
+        """Write values for source to downloads_settings, one row per key, replacing an existing value."""
         connection = self._connect()
         try:
             with connection.cursor() as cursor:

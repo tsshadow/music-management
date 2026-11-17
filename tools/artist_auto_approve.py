@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS applied (
 
 
 def open_state(path: str) -> sqlite3.Connection:
+    """Open the sqlite state file at path, and create its tables when they do not exist."""
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
@@ -140,6 +141,7 @@ LEGACY_RULES_SQL = 'SELECT name FROM rules_ignored_artists'
 
 
 def snapshot(conn: sqlite3.Connection) -> int:
+    """Replace the candidates with every undecided artist and its track titles; return how many."""
     from services.common.Helpers.DatabaseConnector import DatabaseConnector
 
     db = DatabaseConnector().connect()
@@ -229,6 +231,7 @@ class Fetcher:
 
 
 def run(conn: sqlite3.Connection, args) -> None:
+    """Look up the candidates that need a verdict at the external sources and store a verdict for each."""
     fetcher = Fetcher(conn, offline=args.offline)
     where = 'WHERE c.track_count BETWEEN ? AND ?'
     params: list = [args.min_tracks, args.max_tracks]
@@ -283,6 +286,7 @@ def run(conn: sqlite3.Connection, args) -> None:
 
 
 def report(conn: sqlite3.Connection, out) -> None:
+    """Write every verdict with its sources, matched titles and evidence to out as CSV."""
     writer = csv.writer(out)
     writer.writerow(['name', 'track_count', 'verdict', 'rule', 'sources', 'matched_titles', 'evidence'])
     rows = conn.execute(
@@ -308,6 +312,7 @@ def report(conn: sqlite3.Connection, out) -> None:
 
 
 def summary(conn: sqlite3.Connection) -> dict:
+    """The counts of candidates, of verdicts per kind and of approvals applied and not confirmed."""
     out = {'candidates': conn.execute('SELECT COUNT(*) FROM candidates').fetchone()[0]}
     for row in conn.execute('SELECT verdict, COUNT(*) AS n FROM verdicts GROUP BY verdict'):
         out[row['verdict']] = row['n']
@@ -343,6 +348,7 @@ def decided_on_server(base_url: str, headers: dict) -> dict[str, dict]:
 
 
 def apply(conn: sqlite3.Connection, args) -> int:
+    """Post the approve verdicts not yet decided on the server, in batches, journalled for undo."""
     import requests
 
     base_url = args.base_url.rstrip('/')
@@ -433,6 +439,7 @@ def undo(conn: sqlite3.Connection, args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """The command line parser: --state and the subcommands snapshot, run, report, apply, undo and summary."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n', maxsplit=1)[0])
     parser.add_argument('--state', required=True, help='sqlite file holding the snapshot, cache and verdicts')
     sub = parser.add_subparsers(dest='command', required=True)
@@ -458,6 +465,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    """Run the subcommand argv names against the state file; return the exit code."""
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     args = build_parser().parse_args(argv)
     conn = open_state(args.state)

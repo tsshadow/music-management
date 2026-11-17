@@ -134,6 +134,7 @@ class ProcessedFilesHelper:
             connection.close()
 
     def drop_snapshot(self) -> None:
+        """Forget the snapshot from load_snapshot, so later checks read the database again."""
         self._snapshot = None
 
     def needs_processing(self, song_path: str, mtime: float) -> bool:

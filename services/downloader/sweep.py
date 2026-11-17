@@ -240,6 +240,7 @@ class SweepPolicy:
         time.sleep(pause)
 
     def mark_checked(self, account: str, last_upload_at=None, last_seen_track_id: str | None = None) -> None:
+        """Record that account was checked, with what the sweep learned about its uploads."""
         self.schedule.mark_checked(account, last_upload_at=last_upload_at, last_seen_track_id=last_seen_track_id)
 
     def deep_due(self, account: str) -> bool:
@@ -247,9 +248,11 @@ class SweepPolicy:
         return self.schedule.deep_due(account, self.timing.deep_sweep_days)
 
     def mark_deep_swept(self, account: str) -> None:
+        """Record that account had a deep sweep now."""
         self.schedule.mark_deep_swept(account)
 
     def record_snapshot(self, account: str, snapshot) -> None:
+        """Store how complete account is; a store that is down loses this one count."""
         self.schedule.record_snapshot(account, snapshot)
 
     def finish(self) -> None:

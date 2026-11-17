@@ -57,6 +57,7 @@ class ExtensionNotSupportedException(Exception):
 
 
 def log_broken_file(pad: str):
+    """Append pad as one line to the broken-files log, for a file mutagen could not read."""
     with open(LOG_FILE, 'a', encoding='utf-8') as f:
         f.write(pad + '\n')
 
@@ -315,6 +316,7 @@ class BaseSong:
         return changed
 
     def length(self):
+        """The track length in seconds as mutagen reads it, or None when the file does not give one."""
         try:
             if hasattr(self.music_file, 'info') and hasattr(self.music_file.info, 'length'):
                 return self.music_file.info.length
@@ -352,15 +354,19 @@ class BaseSong:
                 self.tag_collection.set_item(DATE, full)
 
     def album(self):
+        """The ALBUM tag, several values joined by ';'."""
         return self.tag_collection.get_item_as_string(ALBUM)
 
     def album_artist(self):
+        """The ALBUM_ARTIST tag, several values joined by ';'."""
         return self.tag_collection.get_item_as_string(ALBUM_ARTIST)
 
     def artist(self):
+        """The ARTIST tag, several artists joined by ';'."""
         return self.tag_collection.get_item_as_string(ARTIST)
 
     def library_artists(self):
+        """The ARTIST tag as a list, one entry per artist."""
         return self.tag_collection.get_item_as_array(ARTIST)
 
     def original_artist(self):
@@ -368,15 +374,19 @@ class BaseSong:
         return self.tag_collection.get_item_as_string(ORIGINAL_ARTIST) or None
 
     def bpm(self):
+        """The BPM tag as a string."""
         return self.tag_collection.get_item_as_string(BPM)
 
     def catalog_number(self):
+        """The CATALOGNUMBER tag."""
         return self.tag_collection.get_item_as_string(CATALOG_NUMBER)
 
     def copyright(self):
+        """The COPYRIGHT tag."""
         return self.tag_collection.get_item_as_string(COPYRIGHT)
 
     def date(self):
+        """The DATE tag as written in the file."""
         return self.tag_collection.get_item_as_string(DATE)
 
     def original_date(self):
@@ -388,39 +398,51 @@ class BaseSong:
         return preferred_release_date(self.date(), self.original_date())
 
     def festival(self):
+        """The FESTIVAL tag."""
         return self.tag_collection.get_item_as_string(FESTIVAL)
 
     def genre(self):
+        """The GENRE tag, several genres joined by ';'."""
         return self.tag_collection.get_item_as_string(GENRE)
 
     def rules_genres(self):
+        """The GENRE tag as a list, one entry per genre."""
         return self.tag_collection.get_item_as_array(GENRE)
 
     def parsed(self):
+        """The PARSED tag."""
         return self.tag_collection.get_item_as_string(PARSED)
 
     def rating(self):
+        """The RATING tag as a string."""
         return self.tag_collection.get_item_as_string(RATING)
 
     def publisher(self):
+        """The PUBLISHER tag."""
         return self.tag_collection.get_item_as_string(PUBLISHER)
 
     def remixer(self):
+        """The REMIXER tag, several remixers joined by ';'."""
         return self.tag_collection.get_item_as_string(REMIXER)
 
     def remixers(self):
+        """The REMIXER tag as a list, one entry per remixer."""
         return self.tag_collection.get_item_as_array(REMIXER)
 
     def title(self):
+        """The TITLE tag."""
         return self.tag_collection.get_item_as_string(TITLE)
 
     def track_number(self):
+        """The TRACKNUMBER tag."""
         return self.tag_collection.get_item_as_string(TRACK_NUMBER)
 
     def filename(self):
+        """The file name, the last part of the path."""
         return self._filename
 
     def path(self):
+        """The full path the song was opened from."""
         return self._path
 
     def channel_stand_ins(self) -> list[str]:
@@ -433,9 +455,11 @@ class BaseSong:
         return []
 
     def extension(self):
+        """The file extension in lower case, with the dot, such as '.mp3'."""
         return self._extension
 
     def run_all_rules(self):
+        """Apply each rule in self.rules to this song, in order."""
         for rule in self.rules:
             rule.apply(self)
 

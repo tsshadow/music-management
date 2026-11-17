@@ -261,18 +261,24 @@ class ChannelFilter(BaseModel):
 
 
 class ChannelCreate(BaseModel):
+    """The body of POST /channels: a new MuMa Radio channel with its slug, name and track filter."""
+
     slug: str
     name: str
     filter: ChannelFilter = ChannelFilter()
 
 
 class ChannelUpdate(BaseModel):
+    """The body of PUT /channels/{slug}: the fields to change; a field left out keeps its value."""
+
     name: str | None = None
     filter: ChannelFilter | None = None
     enabled: bool | None = None
 
 
 class FilterPreview(BaseModel):
+    """A track filter to preview, without saving a channel."""
+
     filter: ChannelFilter = ChannelFilter()
 
 
@@ -287,6 +293,7 @@ def _require_db():
 
 @router.post('/channels', status_code=201)
 def create_channel(body: ChannelCreate, _auth: dict = Depends(require_permission('radio.manage'))):
+    """Create a MuMa Radio channel; 400 for a bad slug or an empty name, 409 when the slug is taken."""
     if not SLUG_PATTERN.match(body.slug):
         raise HTTPException(status_code=400, detail='Slug must be lowercase letters, digits and dashes')
     if not body.name.strip():
@@ -309,6 +316,7 @@ def create_channel(body: ChannelCreate, _auth: dict = Depends(require_permission
 
 @router.put('/channels/{slug}')
 def update_channel(slug: str, body: ChannelUpdate, _auth: dict = Depends(require_permission('radio.manage'))):
+    """Change the name, filter or enabled state of a channel, and return the channel as stored; 404 if unknown."""
     conn = _require_db()
     try:
         with conn.cursor() as cursor:
@@ -558,6 +566,7 @@ def server_time(_auth: dict = Depends(verify_api_key)):
 
 @router.get('/{slug}/state')
 def get_channel_state(slug: str, _auth: dict = Depends(verify_api_key)):
+    """The server time, the channel, and the entries playing now and next; 404 for an unknown or disabled channel."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500, detail='Database unavailable')

@@ -52,6 +52,7 @@ fi
 REQUIREMENTS=(
     requirements.txt
     requirements-dev.txt
+    requirements-mutation.txt
     services/music_manager/requirements.txt
     services/music_manager/artist_image_fetcher/requirements.txt
     # services/ml-analyzer/requirements.txt is left out on purpose: the service is

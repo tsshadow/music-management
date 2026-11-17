@@ -1596,6 +1596,29 @@ class ArtistRedirectsTest:
         assert report['cycles'] == [['Loop A', 'Loop B']]
         assert report['count'] == 2
 
+    def test_an_emoji_twin_of_a_stored_decision_is_refused(self, api, headers, db):
+        """Issue #237: general_ci calls `MadZON 🥵` and `MadZON 🦘` equal; neither may overwrite the other."""
+        self._correct(api, headers, 'MadZON 🥵', 'MadZON')
+        response = api.post(
+            '/api/rules/artists/decide', headers=headers, json={'names': ['MadZON 🦘'], 'state': 'black'}
+        )
+        assert response.status_code == 409, response.text
+        assert api.delete('/api/rules/artists/MadZON 🦘', headers=headers).status_code == 409
+        tagger, decisions = self._redirects(db)
+        assert tagger == {'MadZON 🥵': 'MadZON'}
+        assert decisions['MadZON 🥵'] == ('black', 'MadZON')
+
+    def test_a_correction_loop_cannot_be_stored(self, api, headers, db):
+        """Issue #237: `Sinner -> The Sinner` and `The Sinner -> Sinner` flipped files on every retag."""
+        with db.cursor() as cursor:
+            # As typed on the old Tagger tab: a redirect without a decision.
+            cursor.execute("INSERT INTO rules_ignored_artists (name, corrected_name) VALUES ('Sinner', 'The Sinner')")
+        self._correct(api, headers, 'The Sinner', 'Sinner')
+        tagger, decisions = self._redirects(db)
+        assert tagger == {'The Sinner': 'Sinner'}
+        assert decisions['Sinner'] == ('white', None)
+        assert api.get('/api/rules/artists/redirects/issues', headers=headers).json()['cycles'] == []
+
 
 class ArtistImagesTest:
     def test_the_stats_count_artists_with_and_without_an_image(self, api, headers, db):
@@ -2981,6 +3004,33 @@ class BpmBrowseSqlTest:
                 (f'uid-tag-{title}', bpm, bpm, confidence, mtime, size, FOLD_VERSION),
             )
         return track_id
+
+    def test_the_refold_reads_tracks_with_and_without_a_primary_artist(self, db):
+        """refold.FOLD_INPUTS_SQL and EVIDENCE_SQL against a real schema, with a track that has no
+        primary artist: the artist name comes from a join, not a subquery keyed on a NULL id,
+        which failed every pass on production (bug report 163)."""
+        from services.music_manager.bpm import refold
+        from services.music_manager.bpm.priors import Priors
+
+        named = self._track(db, 'Refold Named', genre='Hardstyle')
+        nameless = self._track(db, 'Refold Nameless')
+        run_sql(db, "INSERT IGNORE INTO library_artists (name) VALUES ('Refold Artist')")
+        artist_id = run_sql(db, "SELECT id FROM library_artists WHERE name = 'Refold Artist'")[0]['id']
+        run_sql(db, 'UPDATE library_tracks SET primary_artist_id = %s WHERE id = %s', (artist_id, named))
+        for title in ('Refold Named', 'Refold Nameless'):
+            run_sql(
+                db,
+                "INSERT INTO library_track_bpm (track_uid, status, bpm, raw_bpm, raw_confidence, confidence,"
+                " method, analyzed_at) VALUES (%s, 'ok', 150.0, 150.0, 0.9, 0.9, 'acf-comb-v1', NOW())",
+                (f'uid-bpm-{title}',),
+            )
+
+        result = refold.refold(_connect, Priors(), track_ids=[named, nameless], dry_run=True)
+        assert result.rows == 2
+
+        evidence = refold.evidence_for(_connect, [named, nameless])
+        assert evidence[named]['artist_name'] == 'Refold Artist'
+        assert evidence[nameless]['artist_name'] is None
 
     def test_the_tag_writeback_queue_and_bookkeeping_run_against_a_real_schema(self, db):
         """Issue #139, bpm/tag_writeback.py: confident, current, in-scope measurements newest first;

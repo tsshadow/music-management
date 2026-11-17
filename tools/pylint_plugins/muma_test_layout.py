@@ -1,11 +1,15 @@
-"""Pylint plugin: turn off three import-layout checks in test modules only.
+"""Pylint plugin: turn off five checks in test modules only.
 
 A test module imports its subject after the mock_base stubs or a sys.path
 change are in place. It imports inside a test to keep a stub local, and it
 names a test argument after the pytest fixture it gets. Pylint reports those as
 wrong-import-position, import-outside-toplevel and redefined-outer-name. In a
 test they are how the module has to be built, so this plugin disables them for
-test files. Production code keeps all three.
+test files.
+
+A test's name says what it checks, so a test file also needs no docstring on
+each function and class: the plugin disables missing-function-docstring and
+missing-class-docstring there too (issue #42). Production code keeps all five.
 
 A file is a test file when a directory in its path is named ``tests``, or its
 name matches ``test_*.py``, ``*Test.py`` or ``conftest.py``. These are the
@@ -32,6 +36,13 @@ TEST_LAYOUT_MESSAGES = (
     'redefined-outer-name',
 )
 
+TEST_DOCSTRING_MESSAGES = (
+    'missing-function-docstring',
+    'missing-class-docstring',
+)
+
+TEST_FILE_MESSAGES = TEST_LAYOUT_MESSAGES + TEST_DOCSTRING_MESSAGES
+
 
 def is_test_file(path: str | None) -> bool:
     """Return True when ``path`` is a test module, by the rule in the module docstring."""
@@ -47,7 +58,7 @@ def is_test_file(path: str | None) -> bool:
 
 
 class TestLayoutChecker(BaseRawFileChecker):
-    """Disable TEST_LAYOUT_MESSAGES for the whole module when it is a test file.
+    """Disable TEST_FILE_MESSAGES for the whole module when it is a test file.
 
     A raw checker runs after pylint reads the module's own pragmas and before
     the AST walk that emits the three messages. The checker marks the messages
@@ -68,12 +79,12 @@ class TestLayoutChecker(BaseRawFileChecker):
     }
 
     def process_module(self, node: nodes.Module) -> None:
-        """Disable the layout messages for ``node`` if it is a test file."""
+        """Disable the test-file messages for ``node`` if it is a test file."""
         if not is_test_file(node.file):
             return
         file_state = self.linter.file_state
         last_line = node.tolineno or 1
-        for symbol in TEST_LAYOUT_MESSAGES:
+        for symbol in TEST_FILE_MESSAGES:
             for definition in self.linter.msgs_store.get_message_definitions(symbol):
                 for line in range(1, last_line + 1):
                     file_state.set_msg_status(definition, line, False, scope='line')

@@ -70,6 +70,7 @@ SCHEDULE_OWNED_JOBS = {
     "deps:renovate": "$RENOVATE",
     "muma:refresh-downloader": "$REFRESH_DOWNLOADER",
     "runner:disk-janitor": "$DISK_JANITOR",
+    "backend:mutation": "$MUTATION",
 }
 
 GUARD = [".dedicated_schedule_guard", "rules"]
@@ -194,8 +195,9 @@ CORE_VERBS = {"format", "lint", "unit"}
 EXTRA_VERBS = {
     # typecheck-all is the whole tree at the loose floor; typecheck is the strict list.
     # ml-analyzer-unit is the deprecated ml-analyzer's manual test job, kept out of
-    # backend:unit (services/ml-analyzer/DEPRECATED.md).
-    "backend": {"typecheck", "typecheck-all", "integration", "ml-analyzer-unit"},
+    # backend:unit (services/ml-analyzer/DEPRECATED.md). mutation is the weekly
+    # report-only mutation run (issue #261).
+    "backend": {"typecheck", "typecheck-all", "integration", "ml-analyzer-unit", "mutation"},
     # `bundle` produces services/frontend/dist as an artifact for the Android build, which
     # runs in an image without Node. It is a frontend job because it is the frontend's own
     # toolchain that builds it; it is not a check, which is why it needs a verb of its own.
@@ -259,6 +261,21 @@ def test_the_disk_janitor_stays_untagged():
     assert "tags" not in ci["runner:disk-janitor"]
 
 
+def test_the_mutation_job_is_never_a_merge_gate():
+    """Sorting a real gap from an equivalent mutant needs a person (issue #261),
+    so the job runs only from a schedule or by hand, on the `fast` runners, and
+    keeps its report even when the run breaks."""
+    ci = load_ci()
+    job = ci["backend:mutation"]
+    conditions = " ".join(rule.get("if", "") for rule in job["rules"] if isinstance(rule, dict))
+    assert "merge_request_event" not in conditions
+    assert "$MUTATION" in conditions
+    assert job["tags"] == [".fast_runner", "tags"]
+    assert job["needs"] == []
+    assert job["artifacts"]["when"] == "always"
+    assert job["script"] == ["./scripts/test/mutation.sh"]
+
+
 def test_credentialed_jobs_never_carry_the_fast_tag():
     """Both runners answer to `fast`, and one of them is a desktop. A job that
     holds the production SSH key, pushes a tag or signs and uploads the APK
@@ -280,11 +297,37 @@ def test_host_pytest_jobs_are_not_handed_to_the_second_runner():
     """muma:contracts starts its stack in Docker but runs the tests from the
     host, and only the LXC has pytest installed. Tagging it (and, back then,
     backend:integration) on the strength of the `docker` line in its script
-    failed in five seconds with `No module named pytest` (pipeline 2618).
-    muma:e2e may carry the tag because core-e2e.sh falls back to its own image
-    when pytest-bdd is missing."""
+    failed in five seconds with `No module named pytest` (pipeline 2618)."""
     ci = load_ci()
     assert "tags" not in ci["muma:contracts"], "muma:contracts runs pytest on the host, keep it LXC-only"
+
+
+TEST_IMAGE_CONSUMERS = ("muma:e2e", "muma:contracts", "frontend:e2e")
+
+
+def test_test_stack_images_share_one_docker_daemon():
+    """muma:test-images tags the stack's images on the daemon of the runner that
+    builds them; there is no registry to carry them to another one (issue #263).
+    Only the always-on LXC takes untagged jobs, so the builder, its consumers and
+    the cleanup must all stay untagged. A `fast` consumer would land on the
+    second runner most of the time (17 of 25 muma:e2e runs) and compile LMS again."""
+    ci = load_ci()
+    for name in ("muma:test-images", "muma:test-images-cleanup", *TEST_IMAGE_CONSUMERS):
+        assert "tags" not in ci[name], f"{name} must stay untagged, on the daemon that holds the test images"
+
+
+def test_test_stack_jobs_wait_for_the_pipeline_images():
+    """A consumer that started before the build would build its own images and
+    compile LMS next to muma:test-images, which is the cost the job removes."""
+    ci = load_ci()
+    for name in TEST_IMAGE_CONSUMERS:
+        assert "muma:test-images" in ci[name]["needs"], f"{name} should need muma:test-images"
+    # The builder must exist wherever a consumer does: muma:e2e's rules, which match every pipeline.
+    assert ci["muma:test-images"]["rules"] == ci["muma:e2e"]["rules"]
+    cleanup = ci["muma:test-images-cleanup"]
+    assert cleanup["stage"] == ".post"
+    assert cleanup["rules"][-1] == {"when": "always"}
+    assert cleanup["script"] == ["./scripts/ci/test-images.sh remove"]
 
 
 def test_containerised_backend_suites_run_on_either_runner():
@@ -576,6 +619,8 @@ def test_release_apk_waits_for_the_android_unit_tests():
     ci = load_ci()
     targets = [n["job"] if isinstance(n, dict) else n for n in ci["mobile:build-release"]["needs"]]
     assert "mobile:unit" in targets
+    # mobile:unit needs mobile:format only, so the linters are not implied.
+    assert "mobile:lint" in targets
     assert "release:version-check" in targets
     # And the emulator smoke test: a release APK that crashes on startup must
     # never reach the hoster (docs/bug-reports/029 shipped exactly that way).
@@ -731,7 +776,8 @@ def test_every_dockerfile_is_built_or_tested_by_some_job():
     dockerfiles = [
         str(p.relative_to(REPO_ROOT))
         for p in REPO_ROOT.rglob("Dockerfile*")
-        if ".git" not in p.parts and "node_modules" not in p.parts
+        # mutants/ is the copy of the tree a local mutation run leaves behind.
+        if not {".git", "node_modules", "mutants"} & set(p.relative_to(REPO_ROOT).parts)
     ]
     assert dockerfiles, "no Dockerfiles found - the glob above is wrong"
     missing = [f for f in dockerfiles if not any(_matches_file(g, f) for g in globs)]
@@ -743,6 +789,16 @@ def test_merge_request_image_build_never_pushes():
     an unreviewed image to the tag production pulls."""
     ci = load_ci()
     assert ci["muma:images"]["variables"]["PUSH_IMAGES"] == "false"
+
+
+def test_frontend_unit_caps_its_vitest_workers():
+    """Without a cap Vitest starts one worker per CPU it sees: 19 on the LXC,
+    which sees the whole node. They peak at about 6.8 GB in a 12 GB container
+    that runs four jobs, and the tests time out when it reaches its cap
+    (issue #267)."""
+    ci = load_ci()
+    workers = int(ci["frontend:unit"]["variables"]["VITEST_MAX_WORKERS"])
+    assert 1 <= workers <= 8
 
 
 def test_the_release_image_build_still_pushes():
@@ -815,6 +871,24 @@ def test_integration_jobs_do_not_wait_for_the_android_build():
         assert needs is not None, f"{name} still waits for the entire unit stage"
         targets = [n["job"] if isinstance(n, dict) else n for n in needs]
         assert not any(t.startswith("mobile:") for t in targets)
+
+
+def test_unit_jobs_wait_for_their_own_component_only():
+    """Without `needs:` a unit job waited for the slowest quality job of any
+    component, mostly security:sast or clang-tidy: 206 s median on merge
+    requests before a test ran (issue #262)."""
+    ci = load_ci()
+    expected = {
+        "backend:unit": {"backend:format", "backend:lint"},
+        "server:unit": {"server:format"},
+        "frontend:unit": {"frontend:format", "frontend:lint"},
+        "mobile:unit": {"mobile:format"},
+    }
+    for name, wanted in expected.items():
+        needs = ci[name].get("needs")
+        assert needs is not None, f"{name} waits for the whole quality stage again"
+        targets = {n["job"] if isinstance(n, dict) else n for n in needs}
+        assert targets == wanted, f"{name} needs {sorted(targets)}, expected {sorted(wanted)}"
 
 
 # --- Artifacts ---------------------------------------------------------------

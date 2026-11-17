@@ -80,6 +80,11 @@ def verify_api_key(x_api_key: str | None = Header(None)):
 
 
 class UserCreate(BaseModel):
+    """The body to create an account; without an api_key, one is made up.
+
+    The password is required only for the first-time setup.
+    """
+
     username: str
     display_name: str | None = None
     is_admin: bool | None = False
@@ -89,6 +94,8 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
+    """A change to an account: each field left out keeps its stored value."""
+
     username: str | None = None
     display_name: str | None = None
     is_admin: bool | None = None
@@ -97,30 +104,44 @@ class UserUpdate(BaseModel):
 
 
 class MergeUsersRequest(BaseModel):
+    """The body of a merge: the account whose data moves to the account in the path."""
+
     secondary_user_id: int
 
 
 class RoleAssign(BaseModel):
+    """The body of a role change: the name of the role to give."""
+
     role: str
 
 
 class EnabledUpdate(BaseModel):
+    """Whether an account may log in. No route reads this model."""
+
     enabled: bool
 
 
 class GoogleLoginRequest(BaseModel):
+    """A Google sign-in: the ID token Google issued. No route reads this model."""
+
     id_token: str
 
 
 class AccessRequestCreate(BaseModel):
+    """A request for an account: the Google ID token of the person asking. No route reads this model."""
+
     id_token: str
 
 
 class RefreshRequest(BaseModel):
+    """The body of POST /auth/refresh: the refresh token to exchange."""
+
     refresh_token: str
 
 
 class LBAccountUpdate(BaseModel):
+    """The ListenBrainz user name and token to store for an account."""
+
     lb_username: str
     lb_token: str
 
@@ -181,6 +202,8 @@ class AppSettingsPatch(BaseModel):
 
 
 class LoginRequest(BaseModel):
+    """A login with a user name and a password."""
+
     username: str
     password: str
 
@@ -455,6 +478,7 @@ def refresh_access_token(req: RefreshRequest, request: Request):
 
 @auth_router.get('/auth/setup-status')
 def get_setup_status():
+    """Returns whether the first-time setup is still required, which is when no account exists."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500, detail='Database connection failed')
@@ -536,6 +560,7 @@ def setup_admin(user: UserCreate, request: Request):
 
 @router.get('/{user_id}/dynamic-playlists')
 def get_dynamic_playlists(user_id: int, auth: dict = Depends(verify_api_key)):
+    """Returns the account's dynamic playlists, as stored."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -551,6 +576,7 @@ def get_dynamic_playlists(user_id: int, auth: dict = Depends(verify_api_key)):
 
 @router.get('/{user_id}/dynamic-playlists/{playlist_id}')
 def get_dynamic_playlist(user_id: int, playlist_id: int, auth: dict = Depends(verify_api_key)):
+    """Returns one dynamic playlist of the account; 404 when it is not theirs or does not exist."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -569,6 +595,7 @@ def get_dynamic_playlist(user_id: int, playlist_id: int, auth: dict = Depends(ve
 
 @router.post('/{user_id}/dynamic-playlists')
 def create_dynamic_playlist(user_id: int, playlist: DynamicPlaylistCreate, auth: dict = Depends(verify_api_key)):
+    """Stores a new dynamic playlist for the account and returns its id."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -590,6 +617,7 @@ def create_dynamic_playlist(user_id: int, playlist: DynamicPlaylistCreate, auth:
 def update_dynamic_playlist(
     user_id: int, playlist_id: int, playlist: DynamicPlaylistUpdate, auth: dict = Depends(verify_api_key)
 ):
+    """Changes the name, the definition or both of a dynamic playlist. Other fields in the body are ignored."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -620,6 +648,7 @@ def update_dynamic_playlist(
 
 @router.delete('/{user_id}/dynamic-playlists/{playlist_id}')
 def delete_dynamic_playlist(user_id: int, playlist_id: int, auth: dict = Depends(verify_api_key)):
+    """Deletes one dynamic playlist of the account; a missing one is not an error."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -636,6 +665,11 @@ def delete_dynamic_playlist(user_id: int, playlist_id: int, auth: dict = Depends
 
 @router.get('/{user_id}/dynamic-playlists/{playlist_id}/tracks')
 def get_playlist_tracks(user_id: int, playlist_id: int, auth: dict = Depends(verify_api_key)):
+    """Returns the tracks a dynamic playlist selects now, with their rating by this account.
+
+    The genre, rating, song type and sort settings in the playlist's definition become the query; a rating range of 0 to
+    100 means no rating filter.
+    """
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -702,6 +736,7 @@ def get_playlist_tracks(user_id: int, playlist_id: int, auth: dict = Depends(ver
 
 @router.post('/{user_id}/dynamic-playlists/seed-defaults')
 def seed_defaults(user_id: int, auth: dict = Depends(verify_api_key)):
+    """Adds the four default dynamic playlists the account lacks, by name; existing ones stay as they are."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -802,6 +837,7 @@ def get_users(auth: dict = Depends(verify_api_key)):
 @router.post('')
 @router.post('/')
 def create_user(user: UserCreate, auth: dict = Depends(verify_api_key)):
+    """Creates an account with the default role and returns its id; 409 when the name is taken."""
     if auth.get('type') == 'user' and (not has_permission(auth, 'users.create')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -843,6 +879,7 @@ def create_user(user: UserCreate, auth: dict = Depends(verify_api_key)):
 @auth_router.get('/roles')
 @router.get('/roles')
 def list_roles(auth: dict = Depends(require_permission('roles.read'))):
+    """Returns every role with its id, name and description."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500, detail='DB failed')
@@ -883,6 +920,7 @@ def assign_role(user_id: int, req: RoleAssign, auth: dict = Depends(require_perm
 
 @router.post('/{user_id}/enable')
 def enable_user(user_id: int, auth: dict = Depends(require_permission('users.disable'))):
+    """Lets a disabled account log in again, and tells LMS to sync its users."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500, detail='DB failed')
@@ -958,6 +996,7 @@ def revoke_sessions(user_id: int, auth: dict = Depends(verify_api_key)):
 
 @router.get('/{user_id}/identities')
 def list_identities(user_id: int, auth: dict = Depends(verify_api_key)):
+    """Returns the login identities (Google and others) linked to the account."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.read')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -976,6 +1015,7 @@ def list_identities(user_id: int, auth: dict = Depends(verify_api_key)):
 
 @router.get('/{user_id}/listenbrainz')
 def get_lb_account(user_id: int, auth: dict = Depends(verify_api_key)):
+    """Returns the account's ListenBrainz user name and token, empty strings when none is stored."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -995,6 +1035,7 @@ def get_lb_account(user_id: int, auth: dict = Depends(verify_api_key)):
 @router.post('/{user_id}/listenbrainz')
 @router.put('/{user_id}/listenbrainz')
 def update_lb_account(user_id: int, lb_data: LBAccountUpdate, auth: dict = Depends(verify_api_key)):
+    """Stores or replaces the account's ListenBrainz user name and token."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -1099,6 +1140,9 @@ def delete_user_row(cursor, user_id: int, actor_id=None, protect_last_admin: boo
     tombstone = tombstone_name(user_id)
     for statement in _TOMBSTONE_RENAMES:
         cursor.execute(statement, (tombstone, target['username']))
+    # The stored Wrapped tabs of the account go: a new account with this name must not see
+    # them. Library tabs stay, a rename does not change a total (issue #259).
+    cursor.execute("DELETE FROM wrapped_snapshots WHERE scope = 'user' AND username = %s", (target['username'],))
 
     cursor.execute('DELETE FROM users WHERE id = %s', (user_id,))
     rbac.record_audit_event(
@@ -1322,6 +1366,10 @@ def update_password(user_id: int, req: PasswordUpdate, auth: dict = Depends(veri
 
 @router.get('/{user_id}/settings/{app_id}')
 def get_user_app_settings(user_id: int, app_id: str, auth: dict = Depends(verify_api_key)):
+    """Returns the account's settings blob for one app, as a JSON string, with its update time.
+
+    The settings are None when nothing is stored.
+    """
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -1343,6 +1391,7 @@ def get_user_app_settings(user_id: int, app_id: str, auth: dict = Depends(verify
 
 @router.post('/{user_id}/settings/{app_id}')
 def update_user_app_settings(user_id: int, app_id: str, req: AppSettingsUpdate, auth: dict = Depends(verify_api_key)):
+    """Replaces the account's whole settings blob for one app; 404 when the account does not exist."""
     if auth.get('type') == 'user' and auth['user']['id'] != user_id and (not has_permission(auth, 'users.update')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()
@@ -1490,6 +1539,7 @@ def sync_lms_db(background_tasks: BackgroundTasks, _auth: dict = Depends(rbac.re
 
 
 def notify_server_sync_users():
+    """Ask every LMS in MUMA_SERVER_HOSTS to fetch the accounts again. A failure is printed, never raised."""
     if not MUMA_SERVER_HOSTS:
         return
 
@@ -1578,6 +1628,11 @@ DEFERRED_RETRY_JITTER_SECONDS = 60
 
 
 def sync_single_server_db(muma_conn, db_path, source):
+    """Copy music-manager's view to one LMS database: playlists, artist images, song versions and track forms.
+
+    Returns the number of users synced, which is always 0: LMS fetches its users itself. A failure is printed and ends
+    the pass; it is never raised.
+    """
     print(f'Syncing Music Management Server DB: {db_path} ({source})')
     synced_users = 0
     sqlite_conn = None

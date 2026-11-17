@@ -34,6 +34,8 @@ def require_system_key(x_api_key: str | None = Header(None)):
 
 
 class Rating(BaseModel):
+    """One user's star rating of an entity (a track by default), keyed by the entity's id."""
+
     entity_type: str = 'track'
     entity_id: str
     username: str

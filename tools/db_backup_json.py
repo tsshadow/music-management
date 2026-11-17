@@ -10,6 +10,7 @@ load_dotenv()
 
 
 def backup_db():
+    """Dump every table, with its CREATE TABLE statement and rows, to backup_before_domain_rename.json."""
     required = require_env("DB_HOST", "DB_USER", "DB_PASS")
     host = required["DB_HOST"]
     port = os.getenv("DB_PORT", "3306")

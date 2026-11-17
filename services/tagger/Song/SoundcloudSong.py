@@ -42,6 +42,7 @@ class SoundcloudSong(BaseSong):
         return [self._album_artist_from_path, self._uploader]
 
     def calculate_copyright(self):
+        """The COPYRIGHT value: "<album artist> (<year>)", the publisher when the date is unknown, else None."""
         album_artist = self.album_artist()
         date = self.date()
         year = str(date)[0:4]
@@ -52,6 +53,7 @@ class SoundcloudSong(BaseSong):
         return None
 
     def load_folders(self, file_path):
+        """The non-empty lines of a text file as a set; an empty set when the file is missing."""
         try:
             with open(file_path, encoding='utf-8') as file:
                 return {line.strip() for line in file if line.strip()}

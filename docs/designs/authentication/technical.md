@@ -209,8 +209,9 @@ already shows `detail` as it is.
   `buildLoginRequest`, which adds `X-Forwarded-For: <resolved client address>` (nothing for an
   unspecified one). `MumaResource`'s generic proxy sends the same header from
   `forwardedClientAddress(request.clientAddress())`, replacing anything the client sent.
-  `request.clientAddress()` is the TCP peer unless `behind-reverse-proxy` and `trusted-proxies` are
-  set in `lms.conf`.
+  `request.clientAddress()` is the TCP peer unless that peer is on `trusted-proxies` with
+  `behind-reverse-proxy` on, which the lms stack sets from the environment
+  ([lms-reverse-proxy](../lms-reverse-proxy/technical.md), issue #13).
 - **MuMa** (`rate_limit.py`): `client_key` believes `X-Forwarded-For` only from a peer on
   `AUTH_TRUSTED_PROXIES` (default loopback + `connected`, the container's own Docker networks, since
   issue #218; before that the private ranges nginx trusts) or a request with the

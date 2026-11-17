@@ -233,6 +233,7 @@ def process_tracks(
 
 
 def main():
+    """Fetch the genre of every archived SoundCloud download from SoundCloud, tag the files, and log the totals."""
     logging.info("Starting SoundCloud genre fetcher...")
 
     tracks = get_tracks_to_process()

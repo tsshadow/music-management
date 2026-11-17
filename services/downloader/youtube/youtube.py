@@ -89,6 +89,8 @@ def cookie_profile_problem(profile: str | None) -> str | None:
 
 
 class YoutubeDownloader:
+    """Downloads the YouTube channels in downloads_youtube_accounts, and single links, with yt-dlp."""
+
     def __init__(
         self,
         break_on_existing: bool = True,
@@ -229,6 +231,7 @@ class YoutubeDownloader:
 
     @property
     def timing(self):
+        """The timing settings of the sweep policy in use."""
         return self.policy.timing
 
     def _cookie_options(self) -> dict:

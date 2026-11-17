@@ -1,0 +1,4 @@
+# The weekly mutation job only (scripts/test/mutation.sh, issue #261), installed
+# on top of requirements.txt. Kept out of requirements.txt so that the images and
+# backend:unit do not install it.
+mutmut==3.8.1

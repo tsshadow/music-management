@@ -19,6 +19,7 @@ FALLBACK_SLEEP_SECONDS = 900
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """The command-line options of the downloader service, read from argv or else from sys.argv."""
     parser = argparse.ArgumentParser(
         description='Run specific steps of the music downloader service (YouTube, SoundCloud, Telegram)'
     )
@@ -87,11 +88,17 @@ def sweep_sleep_seconds(
 
 
 class DownloaderService:
+    """Runs one download source (youtube, soundcloud or telegram) with the settings of this process."""
+
     def __init__(self) -> None:
         self.settings = Settings()
         self.dry_run = getattr(self.settings, 'dryrun', False)
 
     def download(self, source: str, account: str | None, break_on_existing: bool, deep: bool = False) -> None:
+        """Run the downloader of source once, for account or for every account it has.
+
+        Raises ValueError for an unknown source. Telegram ignores break_on_existing and deep.
+        """
         if source == 'youtube':
             from services.downloader.youtube.youtube import YoutubeDownloader
 
@@ -127,6 +134,7 @@ class DownloaderService:
 
 
 def main() -> None:
+    """Run the steps from the command line once, or in a loop with --repeat until a shutdown is requested."""
     setup_logging('downloader')
     # Armed before anything downloads. Python ends the process outright on an
     # unhandled SIGTERM, so without this a deploy takes the worker mid-pass and

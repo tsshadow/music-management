@@ -194,7 +194,8 @@ namespace lms::mumaOutbox
         {
             db::Session& session{ _db.getTLSSession() };
             auto transaction{ session.createWriteTransaction() };
-            db::mumaRatingOutbox::replace(session, key, payload, Wt::WDateTime::currentDateTime());
+            const long long id{ db::mumaRatingOutbox::replace(session, key, payload, Wt::WDateTime::currentDateTime()) };
+            LMS_LOG(SCROBBLING, DEBUG, "[MuMa outbox] Queued the " << describe(key) << " as row " << id);
             for (const RatingKey& dropped : db::mumaRatingOutbox::dropOverflow(session, _settings.ratingMaxCount))
                 LMS_LOG(SCROBBLING, WARNING, "[MuMa outbox] Rating outbox full (" << _settings.ratingMaxCount << " ratings): dropped the " << describe(dropped) << ", music-manager will not get it; " << ratingRepairHint);
         }
@@ -232,7 +233,10 @@ namespace lms::mumaOutbox
         assert(_strand.running_in_this_thread());
 
         if (_inFlight || _retryPending)
+        {
+            LMS_LOG(SCROBBLING, DEBUG, "[MuMa outbox] Woken while " << (_inFlight ? "a send is in flight" : "a retry is pending") << ", reading the outbox later");
             return;
+        }
 
         std::optional<Pending> pending;
         try
@@ -246,6 +250,13 @@ namespace lms::mumaOutbox
             retryLater(std::nullopt);
             return;
         }
+
+        // Issue #258: a row that waits for a later wake shows here as "nothing to send" after
+        // its own "queued" line, or as no line at all.
+        if (pending)
+            LMS_LOG(SCROBBLING, DEBUG, "[MuMa outbox] Next to send: " << (pending->table == Table::Listen ? "listen" : "rating") << " row " << pending->id << " (" << pending->label << ")");
+        else
+            LMS_LOG(SCROBBLING, DEBUG, "[MuMa outbox] Nothing to send");
 
         if (pending)
             send(*pending);

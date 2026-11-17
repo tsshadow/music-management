@@ -9,6 +9,7 @@ import {
 } from "./equalizerPresets.js";
 import { gatedFetch } from "./mumaGate.js";
 import { md5 } from "./md5.js";
+import { demoCover } from "./demoCover.js";
 
 /**
  * Every store handed to {@link persist}, with the value it was declared with, so a logout can put
@@ -29,6 +30,8 @@ const persistedStores = [];
  * @param {Object} [options] - Optional configuration.
  * @param {function(any): any} [options.onLoad] - Transformation function applied to the loaded value.
  * @param {boolean} [options.device] - Kept across a logout; see {@link resetSessionState}.
+ * @param {boolean} [options.keepReal] - Not written while demo mode is on, so storage keeps the
+ *   real names and the made-up ones never outlive the demo (docs/designs/demo-mode/).
  * @param {number} [options.throttleMs] - Write at most once per this many milliseconds, for a store
  *   that changes several times a second (`playerState`'s progress). The first change after a quiet
  *   spell is written at once, later ones are coalesced into one trailing write of the latest value,
@@ -60,7 +63,10 @@ function persist(key, store, options = {}) {
   }
 
   // A throttled write can fire after the page, or a test environment, has torn localStorage down.
-  const write = (value) => globalThis.localStorage?.setItem(key, JSON.stringify(value));
+  const write = (value) => {
+    if (options.keepReal && get(demoMode)) return;
+    globalThis.localStorage?.setItem(key, JSON.stringify(value));
+  };
   if (!options.throttleMs) {
     store.subscribe(write);
     return;
@@ -113,6 +119,13 @@ export function throttledWriter(write, intervalMs, { now = () => Date.now() } = 
 
   return { push, flush, cancel };
 }
+
+/**
+ * Demo mode: made-up names and generated covers everywhere in the web player, for screenshots
+ * (`demoMode.js`, docs/designs/demo-mode/). Kept on this device only, also across a logout.
+ */
+export const demoMode = writable(false);
+persist("lms_demo_mode", demoMode, { device: true });
 
 /**
  * Writes every throttled store's pending value to localStorage now. Called when the page may be
@@ -255,6 +268,11 @@ persist("muma_api_url", mumaApiUrl, { device: true });
  * @returns {string}
  */
 export function restUrl(pathAndQuery) {
+  if (get(demoMode) && pathAndQuery.startsWith("/rest/getCoverArt")) {
+    return demoCover(
+      new URLSearchParams(pathAndQuery.split("?")[1] ?? "").get("id") ?? pathAndQuery,
+    );
+  }
   const base = get(credentials).url || window.location.origin;
   return `${base.replace(/\/+$/, "")}${pathAndQuery}`;
 }
@@ -324,10 +342,10 @@ export function hasPermission(permissionName) {
 }
 
 export const currentTrack = writable(null);
-persist("lms_current_track", currentTrack);
+persist("lms_current_track", currentTrack, { keepReal: true });
 
 export const playlist = writable([]);
-persist("lms_playlist", playlist);
+persist("lms_playlist", playlist, { keepReal: true });
 
 /**
  * Where the current queue came from -- `{view, name} | null`, set by
@@ -424,7 +442,7 @@ export const audio = writable(null);
 export const currentPlaylist = writable(null);
 export const isPlaying = writable(false);
 export const activeView = writable("home");
-persist("lms_active_view", activeView);
+persist("lms_active_view", activeView, { keepReal: true });
 
 export const viewMode = writable("songs"); // 'songs' or 'sets'
 persist("lms_view_mode", viewMode);

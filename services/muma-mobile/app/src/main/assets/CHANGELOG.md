@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.23.0] - 2026-11-17
+
+### Added
+- **Demo mode shows the player with made-up names and generated covers.** An admin switches it on
+  in Settings > General, for that device only. Artist, album, track, label, festival, podcast,
+  playlist, folder and user names are made up the same way on every page; genres stay real. Links,
+  favorites and ratings keep working. The current track and the queue are not saved while it is on.
+
 ## [7.22.0] - 2026-11-14
 
 ### Added

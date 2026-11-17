@@ -28,12 +28,15 @@ REQUEST_TIMEOUT_SECONDS = 10
 
 
 class NtfySink:
+    """Pushes alerts and requested milestones to ntfy, with a five-minute brake on repeats."""
+
     def __init__(self, config=None, clock=time.monotonic) -> None:
         self._config = config if config is not None else ConfigStore()
         self._clock = clock
         self._last_sent: dict[tuple[str, str, str], float] = {}
 
     def handle(self, event: Event) -> None:
+        """Push event to its ntfy topic, unless it needs no push, ntfy is not set up or it is a repeat."""
         topic = self._topic_for(event)
         if not topic:
             return

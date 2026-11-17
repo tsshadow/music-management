@@ -27,7 +27,7 @@
 - Test: `pytest` (root `pytest.ini`: `pythonpath = services .`, patterns `*Test.py` / `test_*.py`)
   - Tests: `services/music_manager/tests/` (one module per router and worker), run by
     `scripts/test/music-management-unit.sh`
-- Lint: `.pylintrc` (root), disables e.g. `missing-docstring`, `import-error`; `scripts/lint.sh` re-enables the function and class docstring checks for the strictly type-checked modules and fails on any finding there. `tools/pylint_plugins/muma_test_layout.py` (loaded by `.pylintrc`) turns off `wrong-import-position`, `import-outside-toplevel` and `redefined-outer-name` in test files only
+- Lint: `.pylintrc` (root), disables e.g. `missing-module-docstring`, `import-error`; the function and class docstring checks are on, and `scripts/lint.sh` fails on any finding of them. `tools/pylint_plugins/muma_test_layout.py` (loaded by `.pylintrc`) turns off `wrong-import-position`, `import-outside-toplevel`, `redefined-outer-name` and the two docstring checks in test files only
 - Env vars: `DB_HOST/PORT/USER/PASS/DB`, `API_KEY`, `AUTH_SERVICE_URL`, `MUMA_SERVER_HOSTS`, `MUMA_SERVER_SUBSONIC_API_KEY`, `NOTIFY_URL`, `STORAGE_PATH`, `PYTHONPATH`
 - Schema: declared in `services/common/schema_tables.py`; each deploy runs `services/common/schema_reconcile.py`, which adds what is missing
 - External dependencies: MariaDB, music-management-server (Subsonic API), ntfy.sh, Spotify/Last.fm (artist images)
@@ -61,7 +61,9 @@
   `downloaderTiming`, `genreCuration`); browser tests in `tests/browser/` via Playwright, in a `desktop`
   and a `phone` project, including a screenshot per route against committed references
   (`docs/frontend-screenshots.md`). Run in CI by `scripts/test/frontend-unit.sh` (lint +
-  `svelte-check` + coverage) and `scripts/test/frontend-browser.sh`.
+  `svelte-check` + coverage) and `scripts/test/frontend-browser.sh`. The `frontend:unit` job runs
+  Vitest with 6 workers (`VITEST_MAX_WORKERS`): by default Vitest starts one per CPU it sees, 19 on
+  the CI container, and those need about 6.8 GB of its 12 GB (issue #267).
   Component rendering is covered for a handful of screens (`generalSettings`, `librariesTab`,
   `scannerTab`, `artistImagesTab`, `usersTabSubsonicToken`, `aboutSettings`); the rest of the unit
   tests target the plain-JS modules the components delegate to
@@ -109,7 +111,11 @@
   translation units, which would make clang-tidy report against files that do not exist),
   then compares the result to `security/accepted-clang-tidy-findings.txt`.
   `--write-baseline` accepts the current state. ~10 minutes at `-j16` over 307 translation
-  units, so it is `changes:`-gated on the server sources
+  units, so it is `changes:`-gated on the server sources. On a merge request it analyses only
+  the changed `.cpp` files and the `.cpp` files that include a changed header
+  (`scripts/ci/clang_tidy_scope.py`); a change to the build files, `.clang-tidy`, the baseline
+  or the tidy scripts gets the full run, and so do develop and the release branches.
+  `TIDY_FULL=1` forces the full run
 - Test: `./scripts/test/muma-server-unit.sh` builds and runs the CTest/GTest suite inside
   `Dockerfile-build-alpine` and extracts coverage
 
@@ -183,10 +189,29 @@
 - **Adding a read endpoint means adding it to `READ_ENDPOINTS` in
   `tests/integration/test_router_sql.py`** -- that list is what keeps the gap closed.
 
+## Test-stack images (`muma:test-images`)
+- `muma:e2e`, `muma:contracts` and `frontend:e2e` start `docker/compose.test.yml`. In CI they
+  start from images that `muma:test-images` builds once per pipeline
+  (`./scripts/ci/test-images.sh build`), so LMS compiles once and not once per job (issue #263).
+- The images are tagged `muma-test-p<pipeline id>/music-manager:ci` and
+  `muma-test-p<pipeline id>/music-management-server:ci` on the runner's Docker daemon, with the
+  override `docker/compose.test.prebuilt.yml`. The `.post` job `muma:test-images-cleanup` removes
+  the tags. The disk janitor removes the tags of a cancelled pipeline (prefix `muma-test-`).
+- The tags are on one daemon. This GitLab has no container registry, so the build job and the
+  three consumers are untagged, and only the always-on LXC runner takes untagged jobs. Do not
+  give one of them the `fast` tag.
+- `scripts/lib/test-images.sh` decides per job. If the daemon has both tags, the stack starts with
+  `--no-build`. If not (a local run, a job retried after the cleanup), the job builds its own
+  images as before and removes them at teardown with `--rmi local`. The job log tells you which:
+  "Starting from this pipeline's test images" or "No test images of pipeline N".
+- `muma:smoke` (`core-smoke.sh`) still builds its own images: it proves that the stack builds and
+  starts from a clean state.
+
 ## Existing root-level test infrastructure
 - `pytest.ini`: `pythonpath = services .`, test patterns `*Test.py` and `test_*.py`, `norecursedirs = modules/scrobbler`
 - `conftest.py` (repo root): excludes `tools/test_fetcher_trace.py`, a hand-run diagnostic script that matches pytest's discovery pattern but contains no tests
-- `scripts/test/music-management-unit.sh` collects everything under `services/` and `tools/`, plus `tests/ci/` and `tests/unit/`. It used to carry a hand-maintained allow-list of directories and files, which silently left about half the existing test files out of both the run and the reported coverage; discovery is now governed by `pytest.ini` and the root `conftest.py` alone, so a new test file needs no script change
+- `scripts/test/music-management-unit.sh` collects everything under `services/` and `tools/`, plus `tests/ci/` and `tests/unit/`. It used to carry a hand-maintained allow-list of directories and files, which silently left about half the existing test files out of both the run and the reported coverage; discovery is now governed by `pytest.ini` and the root `conftest.py` alone, so a new test file needs no script change. A full run uses four pytest-xdist workers (`PYTEST_WORKERS=0` for one process): 130 s in one process, 50 to 64 s with four on the workstation, same results and the same coverage
+- `scripts/test/mutation.sh` (CI job `backend:mutation`, weekly from a schedule with `MUTATION=true`) mutates `services/common` and `services/music_manager/bpm` with mutmut and runs the tests under `services/` that cover each change. Configuration in `[tool.mutmut]` in `pyproject.toml`; the report (score per module, survivors, `summary.json`) is the job artifact `mutation-report/`. Report only, not a merge gate (issue #261). First local run (2026-11-16, workstation, 8 parallel mutants): 14,644 mutants in 38 minutes, 60.4 % killed, 664 in code without a covering test.
 - Coverage is measured on source only: `[tool.coverage.run]` in `pyproject.toml` sets `source = services, tools` and omits `*Test.py`, `*/tests/*`, `*/test_*.py`, `*/conftest.py` and `mock_base.py`. Before that the ~220 test files under `services/` counted as covered code and `tools/` was not measured: 95.03% then, 84.89% on source only. `COVERAGE_MIN` is 84
 - `.pylintrc`: shared pylint config for all Python modules
 - `services/tests/`: root-wide/shared Python tests + `mock_base.py` (opt-in stubs for `mutagen`, `yt-dlp`, `pymysql`,

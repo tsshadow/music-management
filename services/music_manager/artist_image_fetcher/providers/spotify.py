@@ -15,6 +15,8 @@ from .base import (
 
 
 class SpotifyArtistImageProvider(ArtistImageProvider):
+    """Finds artist images through the Spotify search, with a client-credentials token."""
+
     TOKEN_URL = 'https://accounts.spotify.com/api/token'
     SEARCH_URL = 'https://api.spotify.com/v1/search'
     # Used when the token response omits expires_in; Spotify documents 3600 s.

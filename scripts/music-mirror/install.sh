@@ -5,24 +5,28 @@
 # applies them only after the person types "yes". Running it again changes nothing that is
 # already in place.
 #
-#   mirror NAS:   scripts/music-mirror/install.sh mirror  --source muma-mirror@<library NAS> \
-#                     --dataset <pool>/<dataset> [--expected-dirs EPs,Soundcloud,Youtube,artists]
-#   library NAS:  scripts/music-mirror/install.sh library --library <library dataset mount> \
-#                     --status-dir <HOST_BACKUP_PATH>/music-mirror --from <mirror NAS address> \
-#                     --read-key <muma-mirror-read.pub> --status-key <muma-mirror-status.pub>
+#   mirror NAS, ZFS:      scripts/music-mirror/install.sh mirror --source muma-mirror@<library NAS> \
+#                             --dataset <pool>/<dataset> [--expected-dirs EPs,Soundcloud,Youtube]
+#   mirror NAS, Synology: scripts/music-mirror/install.sh synology --source muma-mirror@<library NAS> \
+#                             --share music-mirror [--volume /volume1] [--immutable-days 7] \
+#                             [--expected-dirs EPs,Soundcloud,Youtube]
+#   library NAS:          scripts/music-mirror/install.sh library --library <library dataset mount> \
+#                             --status-dir <HOST_BACKUP_PATH>/music-mirror --from <mirror NAS address> \
+#                             --read-key <muma-mirror-read.pub> --status-key <muma-mirror-status.pub>
 #
-# Order: mirror first (it makes the two keys), copy the two .pub files it prints to the
-# library NAS, then library. The first copy is a separate, watched step:
-#   sudo -u muma-mirror /opt/muma-mirror/bin/music_mirror.py --initial
+# Order: the mirror side first (it makes the two keys), copy the two .pub files it prints to
+# the library NAS, then library. The first copy is a separate, watched step; the mirror side
+# prints the command.
 set -euo pipefail
 
 ACCOUNT=muma-mirror
 BASE=/opt/muma-mirror
+SYNO_BASE=/volume1/@muma-mirror
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 usage() {
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -148,6 +152,155 @@ pin_host_key() {
     chown "$ACCOUNT:$ACCOUNT" "$known"
 }
 
+# --- the mirror NAS, Synology DSM 7 on Btrfs ---
+#
+# DSM differs from a plain Linux NAS in four ways that shape this role:
+#   * DSM's own snapshot API (synowebapi) needs root, so the job runs as root, from DSM's
+#     Task Scheduler. DSM rewrites /etc/crontab, so a cron file does not survive.
+#   * The root file system is small and a DSM update may reset it, so everything lives on
+#     the data volume, in $SYNO_BASE (default /volume1/@muma-mirror).
+#   * Shared folders, SSH, packages and the scheduler are set in the DSM web UI. This role
+#     checks that they are there and prints the UI steps; it does not make them.
+#   * The library NAS's host key is pinned in a file under $SYNO_BASE, not in root's home.
+
+SYNOWEBAPI=/usr/syno/bin/synowebapi
+
+# dsm_version -> "7 2" from /etc.defaults/VERSION, or nothing when this is not DSM.
+dsm_version() {
+    [ -r /etc.defaults/VERSION ] || return 0
+    local major minor
+    major=$(sed -n 's/^majorversion="\{0,1\}\([0-9]*\)"\{0,1\}$/\1/p' /etc.defaults/VERSION)
+    minor=$(sed -n 's/^minorversion="\{0,1\}\([0-9]*\)"\{0,1\}$/\1/p' /etc.defaults/VERSION)
+    echo "${major:-0} ${minor:-0}"
+}
+
+# snapshot_api <method> <version> [key=value...]: one call to DSM's shared-folder snapshot API.
+snapshot_api() {
+    local method=$1 version=$2
+    shift 2
+    "$SYNOWEBAPI" --exec api=SYNO.Core.Share.Snapshot "method=$method" "version=$version" "$@" 2>&1
+}
+
+# probe_snapshot: take one snapshot of the share with DSM's API and remove it again. It proves
+# that the job's snapshot step works here before the first night depends on it.
+probe_snapshot() {
+    local out handle
+    out=$(snapshot_api create 1 "name=$SHARE" 'snapinfo={"desc":"muma-mirror install probe","lock":false}')
+    echo "$out"
+    case "$out" in
+        *'"success":true'* | *'"success" : true'*) ;;
+        *) die "DSM refused the probe snapshot of $SHARE (see above). Is Snapshot Replication installed?" ;;
+    esac
+    handle=$(printf '%s' "$out" | sed -n 's/.*"data" *: *"\([^"]*\)".*/\1/p')
+    [ -n "$handle" ] || die "DSM made a snapshot but did not name it; remove 'muma-mirror install probe' in Snapshot Replication by hand"
+    snapshot_api delete 1 "name=$SHARE" "snapshots=[\"$handle\"]"
+    echo "probe snapshot $handle taken and removed"
+}
+
+pin_host_key_file() {
+    local host=$1 known=$2
+    ssh-keyscan -t ed25519 "$host" 2>/dev/null >"$known.new"
+    [ -s "$known.new" ] || die "no host key from $host: is its SSH service on?"
+    ssh-keygen -lf "$known.new"
+    mv "$known.new" "$known"
+    chmod 0600 "$known"
+}
+
+plan_synology() {
+    [ -n "${SOURCE:-}" ] || die "--source is required"
+    [ -n "${SHARE:-}" ] || die "--share is required (the DSM shared folder for the copy, e.g. music-mirror)"
+    case "$SHARE" in *[!A-Za-z0-9._-]*) die "--share must be a plain shared folder name" ;; esac
+    case "${IMMUTABLE_DAYS:-7}" in *[!0-9]*) die "--immutable-days must be a whole number (0 is off)" ;; esac
+    local version major minor
+    version=$(dsm_version)
+    [ -n "$version" ] || die "this is not DSM (no /etc.defaults/VERSION); use the mirror role on a ZFS NAS"
+    major=${version% *}
+    minor=${version#* }
+    [ "$major" -ge 7 ] || die "DSM $major.$minor is too old; DSM 7 or later is needed"
+    need rsync "the job copies with it"
+    need python3 "the job is a Python script (DSM 7 ships Python 3.8)"
+    need ssh-keygen "the job's two keys are made with it"
+    need ssh-keyscan "the library NAS's host key is pinned with it"
+    [ -x "$SYNOWEBAPI" ] || die "no $SYNOWEBAPI: the snapshot step needs DSM's own API"
+    VOLUME=${VOLUME:-/volume1}
+    DEST="$VOLUME/$SHARE"
+    [ -d "$DEST" ] || die "no shared folder at $DEST. Make it in DSM first (scripts/music-mirror/README.md, Synology)"
+    local fstype
+    fstype=$(stat -f -c %T "$DEST" 2>/dev/null || true)
+    [ "$fstype" = btrfs ] || die "$DEST is on ${fstype:-an unknown file system}, not Btrfs: DSM snapshots need Btrfs"
+    snapshot_api list 2 "name=$SHARE" | grep -q '"success" *: *true' \
+        || die "DSM cannot list the snapshots of $SHARE. Install Snapshot Replication (Package Center) first"
+    if [ "${IMMUTABLE_DAYS:-7}" != 0 ] && [ "$major" -eq 7 ] && [ "$minor" -lt 2 ]; then
+        die "immutable snapshots need DSM 7.2; this is $major.$minor. Update DSM or pass --immutable-days 0"
+    fi
+    BASE=$SYNO_BASE
+
+    step "make $BASE with bin, keys and state (root only)" \
+        install -d -m 0700 -o root -g root "$BASE" "$BASE/bin" "$BASE/keys" "$BASE/state"
+    step "install the job" \
+        install -m 0700 -o root -g root "$REPO_ROOT/tools/music_mirror.py" "$BASE/bin/music_mirror.py"
+    for key in read status; do
+        if [ ! -f "$BASE/keys/muma-mirror-$key" ]; then
+            step "make the $key key (ed25519, no passphrase: the scheduler runs it)" \
+                ssh-keygen -q -t ed25519 -N '' -C "muma-mirror-$key" -f "$BASE/keys/muma-mirror-$key"
+        fi
+    done
+    step "pin the library NAS's host key in $BASE/known_hosts (check the fingerprint it prints)" \
+        pin_host_key_file "${SOURCE#*@}" "$BASE/known_hosts"
+    step "prove DSM's snapshot API works: take one probe snapshot of $SHARE and remove it" \
+        probe_snapshot
+
+    local env
+    env="# Read by $BASE/bin/music_mirror.py. Design: docs/designs/music-mirror/technical.md.
+MIRROR_SOURCE=$SOURCE
+MIRROR_READ_KEY=$BASE/keys/muma-mirror-read
+MIRROR_STATUS_KEY=$BASE/keys/muma-mirror-status
+MIRROR_KNOWN_HOSTS=$BASE/known_hosts
+MIRROR_DEST=$DEST
+MIRROR_SNAPSHOT=synology
+MIRROR_SHARE=$SHARE
+MIRROR_SNAPSHOT_IMMUTABLE_DAYS=${IMMUTABLE_DAYS:-7}
+MIRROR_STATE_DIR=$BASE/state
+MIRROR_EXPECTED_DIRS=${EXPECTED_DIRS:-}
+MIRROR_MAX_CHANGED_PERCENT=5
+MIRROR_MAX_CHANGED_GB=200
+MIRROR_POOL_WARN_PERCENT=95
+MIRROR_SAMPLE_SIZE=200
+MIRROR_FULL_CHECKSUM_MONTHLY=1
+MIRROR_RSYNC=$(command -v rsync)
+MIRROR_SSH=$(command -v ssh)
+MIRROR_SYNOWEBAPI=$SYNOWEBAPI
+# A push on failure goes straight to ntfy: the NAS has no database. Fill these by hand.
+MIRROR_NTFY_URL=
+MIRROR_NTFY_TOPIC=
+MIRROR_NTFY_TOKEN="
+    if [ -f "$BASE/env" ]; then
+        echo "  (keeping the existing $BASE/env; compare it with the plan below by hand)"
+    else
+        write_file "$BASE/env" 0600 root:root "$env"
+    fi
+}
+
+after_synology() {
+    cat <<EOF
+
+Next:
+ 1. In DSM: Control Panel > Task Scheduler > Create > Scheduled Task > User-defined script.
+      General:  Task "muma-mirror", User root, Enabled.
+      Schedule: Run on the following days: Daily. First run time 01:30. Once a day.
+      Task Settings, Run command:
+        /usr/bin/python3 $BASE/bin/music_mirror.py --env $BASE/env >>$BASE/state/run.log 2>&1
+    Leave "Send run details by email" off: the job pushes its own failures to ntfy.
+ 2. On the library NAS, with the two public keys from this NAS:
+      $BASE/keys/muma-mirror-read.pub
+      $BASE/keys/muma-mirror-status.pub
+    run: scripts/music-mirror/install.sh library ... --read-key <read.pub> --status-key <status.pub>
+ 3. Fill MIRROR_NTFY_* in $BASE/env.
+ 4. Start the first copy, watched, as root over SSH, in tmux or screen (it takes about a day):
+      /usr/bin/python3 $BASE/bin/music_mirror.py --env $BASE/env --initial
+EOF
+}
+
 after_mirror() {
     cat <<EOF
 
@@ -211,6 +364,10 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --source) SOURCE=$2 ;;
         --dataset) DATASET=$2 ;;
+        --share) SHARE=$2 ;;
+        --volume) VOLUME=$2 ;;
+        --base) SYNO_BASE=$2 ;;
+        --immutable-days) IMMUTABLE_DAYS=$2 ;;
         --expected-dirs) EXPECTED_DIRS=$2 ;;
         --library) LIBRARY=$2 ;;
         --status-dir) STATUS_DIR=$2 ;;
@@ -224,7 +381,7 @@ while [ $# -gt 0 ]; do
 done
 
 case "$ROLE" in
-    mirror | library) ;;
+    mirror | library | synology) ;;
     *) usage ;;
 esac
 [ "$(id -u)" -eq 0 ] || die "run as root"

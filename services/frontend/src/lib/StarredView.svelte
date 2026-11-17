@@ -2,10 +2,11 @@
   import { openEntity, pressEntity } from './entitySeeds.js';
   import { t } from './i18n/index.js';
   import { onMount } from 'svelte';
-  import { authParams, currentTrack, playerState, mumaApiUrl, restUrl } from './store.js';
+  import { authParams, currentTrack, playerState, restUrl } from './store.js';
   import TrackList from './TrackList.svelte';
   import { listOf, subsonicJson } from './subsonic.js';
   import { startQueue } from './queue.js';
+  import { getArtistImageUrl } from './utils.js';
   import SectionState from './loading/SectionState.svelte';
   import SkeletonRows from './loading/SkeletonRows.svelte';
 
@@ -142,7 +143,7 @@
                 >
                   <div class="relative mb-4 aspect-square shadow-lg">
                     <img 
-                      src="{$mumaApiUrl}/api/artists/{artist.name}/image?{$authParams}" 
+                      src={getArtistImageUrl({ name: artist.name }, $authParams)} 
                       alt={artist.name}
                       class="w-full h-full object-cover rounded-full"
                       onerror={(e) => e.target.src = '/images/unknown-artist.svg'}

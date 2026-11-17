@@ -128,3 +128,29 @@ path, are in the 2026-09-24 section of
 
 Listens that never went through LMS (`source = 'listenbrainz'`, pre-LMS history) are not touched;
 those can only be recovered from ListenBrainz itself.
+
+## Repair of imported listens (2026-11)
+The LMS reconcile above leaves imported listens alone. They took the worst of the damage: on
+production (2026-11-17) 22,574 imported listens sat at 02:00-03:59 Amsterdam time, against 590
+genuine ones. Most of them are the ListenBrainz import of the night of 2026-07-05: 17,971
+unmatched and 3,632 matched listens on 337 seconds between 00:49 and 01:13 UTC. The LMS history
+import of 2026-07-23 left 3,148 more on 17:20-17:27 UTC.
+
+`tools/redistribute_imported_listen_times.py` repairs what can be repaired and makes the rest
+believable:
+
+- An unmatched ListenBrainz listen keeps the listen ListenBrainz sent in its `data` column. Its
+  `$.listened_at` is the real time, and the tool puts it back (19,365 rows on 2026-11-17).
+- A restored listen that another row already holds (the later `listenbrainz` import stored the
+  same play at the right time) is a duplicate and is deleted. 3,752 such pairs share the exact
+  UNIQUE key; the tool also counts a listen of the same user within 5 seconds.
+- Any other imported listen on a stamped second (three or more listens of one user in one second)
+  has no real time anywhere in this database. It gets a time of day drawn from the user's genuine
+  listens on that weekday. A matched ListenBrainz listen takes the day of an unmatched listen
+  restored from the same stamped second; an LMS history listen keeps its own (wrong) day.
+
+The tool reads both tables and writes nothing without `--apply --backup FILE`. The backup is a
+JSON-lines file with every old time and every deleted row in full, and `--rollback FILE` puts
+them back. Apply and rollback both delete the stored Wrapped tabs of the users they touched and
+the Library tab. Run it in the music-manager container; the operator script in the operations
+repository does the dry run, the confirmation, the backup and the apply.

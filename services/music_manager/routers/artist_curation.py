@@ -86,6 +86,8 @@ ANALYZER_CONFIG_KEY = 'artist_curation_analyzer'
 
 
 class DecisionRequest(BaseModel):
+    """The body of POST /decide: the names, the state to give them and an optional name to rewrite them to."""
+
     names: list[str]
     state: str
     canonical_name: str | None = None
@@ -401,6 +403,71 @@ def _release_redirects_to(cursor, target: str, new_target: str | None) -> list[s
     return dependents
 
 
+def _collation_twins(cursor, names: list[str]) -> list[str]:
+    """Stored names the database calls equal to one of `names`, though they are not.
+
+    `rules_artists` and `rules_ignored_artists` are keyed on utf8mb4_general_ci, which
+    gives every emoji the same weight: `MadZON 🥵` and `MadZON 🦘` are one key there.
+    A decision on one would overwrite or delete the decision on the other (issue #237),
+    and the tables cannot hold both, so such a name is refused rather than merged.
+    A stored name that differs only in casing is the same name and is not a twin.
+
+    One query for all names: the database finds every stored name it calls equal to one
+    of them, and whatever Python does not call equal to one of them is a twin.
+    """
+    placeholders = ', '.join(['%s'] * len(names))
+    cursor.execute(
+        f'SELECT r.name AS name FROM rules_artists r WHERE r.name IN ({placeholders}) '
+        f'UNION ALL SELECT i.name AS name FROM rules_ignored_artists i WHERE i.name IN ({placeholders})',
+        (*names, *names),
+    )
+    asked = {name.lower() for name in names}
+    twins: dict[str, str] = {}
+    for row in cursor.fetchall():
+        stored = str(row['name']).strip()
+        if stored.lower() not in asked:
+            twins.setdefault(stored.lower(), stored)
+    return sorted(twins.values(), key=str.lower)
+
+
+def _refuse_twins(cursor, names: list[str]) -> None:
+    """Raise 409 when a name collides with a different stored name; see `_collation_twins`."""
+    twins = _collation_twins(cursor, names)
+    if twins:
+        stored = ', '.join(f"'{name}'" for name in twins)
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f'The database cannot tell {stored} apart from a name in this decision. '
+                'Decide on the stored spelling instead.'
+            ),
+        )
+
+
+def _refuse_loops(cursor, names: list[str]) -> None:
+    """Raise 409 when the redirects, as written so far in this transaction, loop through `names`.
+
+    `decide` refuses a rejected target and approves a new one, which already keeps a
+    loop from forming; this is the last check, inside the transaction, so a loop that
+    gets past them is rolled back instead of stored. A loop made `Sinner` and
+    `The Sinner` swap places on every retag (issue #237).
+    """
+    cursor.execute('SELECT name, corrected_name FROM rules_ignored_artists WHERE corrected_name IS NOT NULL')
+    corrections = {
+        str(row['name']).strip(): str(row['corrected_name']).strip()
+        for row in cursor.fetchall()
+        if row.get('name') and row.get('corrected_name') and str(row['corrected_name']).strip()
+    }
+    _resolved, _paths, cycles = resolve_redirect_chains(corrections)
+    deciding = {name.lower() for name in names}
+    for cycle in cycles:
+        if deciding & {member.lower() for member in cycle}:
+            raise HTTPException(
+                status_code=409,
+                detail=f"This decision would make the corrections loop: {' -> '.join(cycle + cycle[:1])}",
+            )
+
+
 def record_approvals(cursor, names: list[str], decided_by: str) -> None:
     """Approve `names` inside the caller's transaction, exactly as `decide` does for `state=white`.
 
@@ -457,8 +524,10 @@ def decide(request: DecisionRequest, auth: dict = WRITE):
     target = None
     conn = _connect()
     try:
+        # Checked before the transaction opens: a refused request never starts one.
+        with conn.cursor() as cursor:
+            _refuse_twins(cursor, names + ([canonical] if canonical else []))
         if canonical:
-            # Checked before the transaction opens: a refused request never starts one.
             with conn.cursor() as cursor:
                 cursor.execute('SELECT state FROM rules_artists WHERE name = %s', (canonical,))
                 target = cursor.fetchone()
@@ -483,6 +552,9 @@ def decide(request: DecisionRequest, auth: dict = WRITE):
             for name in names:
                 _upsert_decision(cursor, name, request.state, canonical, decided_by)
                 _mirror_to_tagger(cursor, name, request.state, canonical)
+            if canonical:
+                # Only a correction adds a redirect; an approval or a plain rejection cannot close a loop.
+                _refuse_loops(cursor, names + [canonical])
     finally:
         conn.close()
 
@@ -521,6 +593,8 @@ def undo(name: str, _auth: dict = WRITE):
         raise HTTPException(status_code=400, detail='No name given')
     conn = _connect()
     try:
+        with conn.cursor() as cursor:
+            _refuse_twins(cursor, [name])
         with transaction(conn), conn.cursor() as cursor:
             cursor.execute('DELETE FROM rules_artists WHERE name = %s', (name,))
             if not cursor.rowcount:

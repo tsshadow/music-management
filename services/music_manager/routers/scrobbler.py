@@ -246,6 +246,8 @@ def run_listenbrainz_import(import_id: int, username: str, lb_username: str, tok
 
 
 class ImportRequest(BaseModel):
+    """The body of a ListenBrainz import: the MuMa account, its ListenBrainz name and an optional user token."""
+
     username: str
     lb_username: str | None = None
     token: str | None = None

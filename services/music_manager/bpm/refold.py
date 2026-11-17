@@ -34,14 +34,15 @@ from services.music_manager.bpm.priors import HARD_GENRES, Priors, training_valu
 logger = logging.getLogger('music-manager.bpm')
 
 #: Every `ok` measurement with the evidence its octave is chosen on. Correlated subqueries rather
-#: than joins so a track's genres and labels do not multiply each other. `{where}` is fixed SQL
-#: only (a run of `%s` for track ids).
+#: than joins so a track's genres and labels do not multiply each other; each one is keyed on
+#: `t.id`, never NULL. The artist name is a join: a subquery keyed on the nullable
+#: `primary_artist_id` failed every pass on production with "Duplicate entry 'NULL' for key
+#: 'key0'" (bug report 163). `{where}` is fixed SQL only (a run of `%s` for track ids).
 FOLD_INPUTS_SQL = f"""
     SELECT b.track_uid, t.id AS track_id, b.raw_bpm, b.raw_confidence, b.confidence,
            b.strength, b.half_score, b.double_score,
            b.bpm, b.octave_corrected, b.fold_evidence, b.fold_margin, b.fold_version, b.external_bpm,
-           t.primary_artist_id, t.title,
-           (SELECT a.name FROM library_artists a WHERE a.id = t.primary_artist_id) AS artist_name,
+           t.primary_artist_id, t.title, a.name AS artist_name,
            (SELECT mf.file_path FROM library_media_files mf WHERE mf.track_id = t.id
             ORDER BY mf.id LIMIT 1) AS file_path,
            (SELECT GROUP_CONCAT(g.name SEPARATOR '{GENRE_SEPARATOR}') FROM library_track_genres tg
@@ -50,6 +51,7 @@ FOLD_INPUTS_SQL = f"""
             WHERE tl.track_id = t.id) AS labels
     FROM library_track_bpm b
     JOIN library_tracks t ON t.track_uid = b.track_uid
+    LEFT JOIN library_artists a ON a.id = t.primary_artist_id
     WHERE b.status = 'ok' AND b.raw_bpm IS NOT NULL{{where}}
 """
 
@@ -58,14 +60,14 @@ FOLD_INPUTS_SQL = f"""
 #: left out of that prior (issue #241).
 EVIDENCE_SQL = f"""
     SELECT t.id AS track_id, t.primary_artist_id, t.title,
-           b.raw_bpm, b.raw_confidence, b.confidence,
-           (SELECT a.name FROM library_artists a WHERE a.id = t.primary_artist_id) AS artist_name,
+           b.raw_bpm, b.raw_confidence, b.confidence, a.name AS artist_name,
            (SELECT GROUP_CONCAT(g.name SEPARATOR '{GENRE_SEPARATOR}') FROM library_track_genres tg
             JOIN rules_genres g ON g.id = tg.genre_id WHERE tg.track_id = t.id) AS genres,
            (SELECT GROUP_CONCAT(tl.label_id) FROM library_track_labels tl
             WHERE tl.track_id = t.id) AS labels
     FROM library_tracks t
     LEFT JOIN library_track_bpm b ON b.track_uid = t.track_uid AND b.status = 'ok'
+    LEFT JOIN library_artists a ON a.id = t.primary_artist_id
     WHERE t.id IN ({{placeholders}})
 """
 

@@ -17,6 +17,10 @@ NON_MUSIC_COUNT_SQL = (
 
 @router.get('/')
 def get_stats(auth: dict = Depends(verify_api_key)):
+    """Library and listening totals for the dashboard: tracks, artists, albums, top lists and scrobble match rate.
+
+    A user key needs the users.read permission, else 403.
+    """
     if auth.get('type') == 'user' and (not has_permission(auth, 'users.read')):
         raise HTTPException(status_code=403, detail='Forbidden')
     conn = get_db_connection()

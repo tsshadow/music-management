@@ -22,6 +22,7 @@
 #include <cstdlib>
 
 #include "core/Exception.hpp"
+#include "core/String.hpp"
 
 namespace lms::core
 {
@@ -78,6 +79,21 @@ namespace lms::core
 
     void Config::visitStrings(std::string_view setting, std::function<void(std::string_view)> _func, std::initializer_list<std::string_view> defs)
     {
+        // A list setting is overridable like the others: LMS_<NAME> holds its values separated by
+        // commas, each trimmed, empty ones skipped. An empty variable counts as unset, so a compose
+        // file can pass ${VAR:-} without wiping the list in lms.conf.
+        // Read at start, before any thread that could change the environment exists.
+        if (const char* envVal = std::getenv(getEnvName(setting).c_str()); envVal && *envVal) // NOLINT(concurrency-mt-unsafe)
+        {
+            for (std::string_view value : stringUtils::splitString(envVal, ','))
+            {
+                value = stringUtils::stringTrim(value, " \t\r\n");
+                if (!value.empty())
+                    _func(value);
+            }
+            return;
+        }
+
         try
         {
             const libconfig::Setting& values{ _config.lookup(std::string{ setting }) };

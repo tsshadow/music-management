@@ -79,6 +79,10 @@ The system is split into specialized services, each handling a specific part of 
     - Artist rules match titles only against *trusted* names (`TrustedArtistHelper`): approved in
       artist curation, or already in the library before the queue was wired up. A name the scanner
       records later is pending until decided, so a guessed artist cannot confirm itself.
+    - Rejections and corrections come from `rules_ignored_artists` through `FilterTableHelper`,
+      which re-reads the table once a minute and keeps its last good copy when a read fails, so a
+      downloader started while MariaDB was down catches up (issue #237). A correction loop
+      settles on its alphabetically first name.
     - Release and series markers in download titles (`｜ Q-dance presents SPEQTRUM`, `(Gearbox
       Presents Lockdown 3.0)`, a trailing `｜ <channel>`) are stripped before the artist split and
       the release becomes ALBUM over an empty or channel-default album
@@ -89,9 +93,13 @@ The system is split into specialized services, each handling a specific part of 
       number test accepts, else it is cleared; an `.nfo` that names another number leaves it for
       a person (`HealStaleCatalogueNumberRule`, issue #172). Any other value stays.
     - Release date of a label release by a precision ladder -- Deezer date (cached), `.nfo`
-      release/street date, the file's own full date, `.nfo` rip date, arrival date -- written to
+      release/street date, the file's own full date (DATE, else Beatport's `RELEASE_TIME`), `.nfo` rip date, arrival date -- written to
       ORIGINALDATE with its rung in `DATE_SOURCE`; a worse rung never replaces a better one
       (`InferReleaseDateFromNfoRule`). Backlog: the operator script `backfill-release-dates.sh`.
+      "Recently released" (LMS `OriginalDateDescAndRelease`, every client) files a track under
+      that day, else a DATE day in the same year, else its arrival day (`track.file_added`) when
+      it falls in the known year; a reissue keeps its year, an undated track sorts last
+      (`releaseSortDateSQL`, [docs/designs/release-sort-date/](docs/designs/release-sort-date/technical.md)).
     - Cleanup of invalid characters (e.g., zero-width spaces).
     - Channel links: a SoundCloud/YouTube download whose channel a curator linked to a label or artist
       (Beheer → Downloaders → Koppelingen, by proposal or by hand) gets that label as its publisher and
@@ -480,14 +488,16 @@ To maintain high code quality, the system employs an automated test suite:
 - **Quality gates** — enforced in CI (`quality` stage). The versioned pre-commit hook
   (`./scripts/install-hooks.sh`) is a thin wrapper around the same scripts so the two cannot
   drift, but it runs only `format.sh --check`, `lint.sh` and the Python unit suite — not the
-  type check:
-    - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint, threshold 9.87. On a full
-      run it also fails any module on the strict type-check list that has an undocumented public
-      function or class (rule 5 below); `.pylintrc` still disables those checks for the rest.
-      In test files only (a `tests/` directory, `test_*.py`, `*Test.py`, `conftest.py`) the
-      plugin `tools/pylint_plugins/muma_test_layout.py` turns off `wrong-import-position`,
-      `import-outside-toplevel` and `redefined-outer-name`: a test imports after its mock_base
-      stubs and names arguments after pytest fixtures. Production code keeps all three.
+  type check. Each unit job waits for the format and lint jobs of its own component only
+  (`needs:`), not for the whole stage, so a red lint job in one component does not stop the
+  tests of another (`server:unit` does not wait for clang-tidy; issue #262):
+    - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint, threshold 9.87. It also
+      fails on one undocumented public function or class outside a test file, whatever the score
+      (rule 5 below, issue #42). In test files only (a `tests/` directory, `test_*.py`,
+      `*Test.py`, `conftest.py`) the plugin `tools/pylint_plugins/muma_test_layout.py` turns off
+      `wrong-import-position`, `import-outside-toplevel` and `redefined-outer-name` (a test
+      imports after its mock_base stubs and names arguments after pytest fixtures) and the two
+      docstring checks (a test's name says what it checks). Production code keeps all five.
     - `./scripts/ci/public-check.sh` — `public:check`: gitleaks over the working tree plus the
       patterns in `scripts/ci/public-patterns.txt` (owner names, personal hosts,
       private LAN addresses; the Android package and the contact address pass). A hit fails the pipeline;
@@ -503,6 +513,14 @@ To maintain high code quality, the system employs an automated test suite:
       default branch, not as a merge-request gate (it audits the runner's environment, which
       this repository does not manage). Accepted findings, with a reason, live in
       `security/accepted-vulnerabilities.txt`.
+    - `./scripts/test/mutation.sh` — mutmut over `services/common` and
+      `services/music_manager/bpm` against the tests under `services/` (`[tool.mutmut]` in
+      `pyproject.toml`, mutmut pinned in `requirements-mutation.txt`). The `backend:mutation`
+      job runs it weekly from a schedule with `MUTATION=true` and publishes `mutation-report/`:
+      the score per module and the survivors. Report only, never a merge gate (issue #261).
+      Two things keep a module visible to it: a test imports the code by its module name, never
+      from a file path, and a test that only fails inside mutmut (the Hypothesis
+      `*PropertyTest` classes) is deselected there.
 - **Ratchets** — `FAIL_UNDER` in `scripts/lint.sh` (9.87), `COVERAGE_MIN` in
   `scripts/test/music-management-unit.sh` (84%) and the `thresholds` in
   `services/frontend/vite.config.js` are floors. Raise them as the numbers climb; never lower
@@ -517,7 +535,10 @@ To maintain high code quality, the system employs an automated test suite:
       run pytest inside `docker/Dockerfile.python-ci` (python:3.14-slim, the images' Python) with
       `requirements.txt` installed — not on the runner's own `python3`;
       `PYTHON_TOOLING_FORCE_CONTAINER=1` does the same locally. A test dependency therefore has
-      to be in `requirements.txt`.
+      to be in `requirements.txt`. A full run uses four pytest-xdist workers (`PYTEST_WORKERS`,
+      0 is one process; a run on named paths stays in one process). A test must therefore not
+      depend on which tests ran before it in the same process: share nothing through
+      `os.environ`, a fixed path or a module-level variable without putting it back.
     - `./scripts/test/db-integration.sh` — every endpoint's SQL against a throwaway MariaDB
       (13.0, like production; `MARIADB_VERSION=10.6` for the old server), plus the schema. The
       unit suite mocks the cursor, so this is the only thing that proves MariaDB accepts the
@@ -534,6 +555,7 @@ To maintain high code quality, the system employs an automated test suite:
       - The feature files are the description; the step code is not. If they disagree the feature file is right and the code is the bug.
       - Most of the setup is other people's state. LMS has no users of its own, so an account is created in `music-manager` and synced across, a library declared and scanned. The deploy's schema reconcile runs and must find nothing to add or report; the seed rows a new database gets include `rules_genres`. And the tagger runs before either index is built — it is the only thing that registers a genre for curation, and it rewrites the file, so indexing before it leaves LMS serving new bytes under an old size.
 - **Test stack**: `docker/compose.test.yml` — temporary MariaDB, `music-manager` and `music-management-server`, all built from the current checkout, disposable volumes, healthchecks. Never mounts real music/library paths or production data. LMS's disposable `lms-data` volume is also mounted into `music-manager` at `/app/data/stable`, where production mounts the real one, so everything that opens `lms.db` directly (the hourly sync, the listen backfill, `GET /api/auth/subsonic-token`) runs against the file LMS serves from; `music-manager` therefore starts only once LMS is healthy.
+  In CI the stack jobs (`muma:e2e`, `muma:contracts`, `frontend:e2e`) start from the images `muma:test-images` builds once per pipeline, tagged `muma-test-p<pipeline id>/*:ci` on the LXC runner's Docker daemon; all four jobs stay untagged so they share that daemon. A job that finds no such tag builds its own (`scripts/lib/test-images.sh`, issue #263, docs/testing-inventory.md).
 - **Fixture track**: `tests/fixtures/music/ci-test-track-001.mp3` (generated tone, no commercial audio) with expected metadata documented in `tests/fixtures/expected/ci-test-track-001.json`.
 - **A new endpoint that reads the database** belongs in `tests/integration/test_router_sql.py`
   as well as in a unit test. **A schema change is one edit**: the table in
@@ -608,7 +630,8 @@ rule 11).
    [docs/designs/README.md](docs/designs/README.md) for the process and
    [docs/designs/authentication/](docs/designs/authentication/) for a worked example.
 5. **Every function/class/component has a description**: a docstring or comment stating its purpose — no
-   undocumented public function, class, or Svelte component.
+   undocumented public function, class, or Svelte component. Test functions and classes are exempt:
+   the test's name is its description. `scripts/lint.sh` enforces this for Python.
 6. **Frontend is Svelte**: `services/frontend` and the LMS-bundled UI stay Svelte + Tailwind, following
    [docs/styleguide.md](docs/styleguide.md); no other frontend framework is introduced.
 7. **Cross-app API changes are atomic**: a change to an API contract shared between apps (e.g.

@@ -19,6 +19,8 @@ load_dotenv()
 
 
 class TrackAnalyzer:
+    """Extracts audio features and tags from tracks and stores them for the genre classifier."""
+
     @staticmethod
     def _partial_date(value):
         """A tag's date as a partial date string, or None.

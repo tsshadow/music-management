@@ -7,6 +7,7 @@ load_dotenv()
 
 
 def check():
+    """Print how many media files and audio features link to a track, and how many tracks have no media file."""
     engine = create_engine(database_url())
 
     with engine.connect() as conn:

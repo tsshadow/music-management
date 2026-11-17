@@ -219,6 +219,8 @@ def usable_titles(titles: list[str]) -> dict[str, str]:
 
 @dataclass
 class ExternalArtist:
+    """One artist at an external source with an exact-name match: its id, kind and recording titles."""
+
     source: str
     external_id: str
     name: str
@@ -229,6 +231,8 @@ class ExternalArtist:
 
 @dataclass
 class Verdict:
+    """The outcome for one artist name: approve, unresolved, skipped or incomplete, the rule and the evidence."""
+
     verdict: str
     rule: str | None
     evidence: dict

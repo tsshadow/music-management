@@ -125,6 +125,7 @@ def is_recording(source_id: int) -> bool:
 
 
 def news_dir() -> str:
+    """The folder that holds the bulletin recordings (NEWS_DATA_DIR), created when it is missing."""
     directory = os.getenv('NEWS_DATA_DIR', '/app/data/news')
     os.makedirs(directory, exist_ok=True)
     return directory
@@ -486,6 +487,7 @@ def list_sources(_auth: dict = Depends(verify_api_key)):
 def list_bulletins(
     source: str = DEFAULT_SOURCE, limit: int = Query(12, ge=1, le=100), _auth: dict = Depends(verify_api_key)
 ):
+    """The newest recorded bulletins of one source, newest first, at most limit."""
     conn = _require_db()
     try:
         with conn.cursor() as cursor:
@@ -503,6 +505,7 @@ def list_bulletins(
 
 @router.get('/bulletins/latest')
 def latest_bulletin(source: str = DEFAULT_SOURCE, _auth: dict = Depends(verify_api_key)):
+    """The newest recorded bulletin of one source; 404 when it has none yet."""
     conn = _require_db()
     try:
         with conn.cursor() as cursor:
@@ -569,6 +572,10 @@ def _file_chunks(path: str, start: int, end: int):
 
 @router.get('/bulletins/{bulletin_id}/stream')
 def stream_bulletin(bulletin_id: int, request: Request, _auth: dict = Depends(verify_api_key)):
+    """Stream the audio of one bulletin as MP3, honoring a Range header for seeking.
+
+    404 when the bulletin or its file is gone, 416 for a range outside the file.
+    """
     conn = _require_db()
     try:
         with conn.cursor() as cursor:
@@ -602,6 +609,7 @@ def stream_bulletin(bulletin_id: int, request: Request, _auth: dict = Depends(ve
 
 @router.post('/sources', status_code=201)
 def create_source(body: SourceCreate, _auth: dict = Depends(require_permission('news.manage'))):
+    """Add a news source to record from and return its slug; 400 for a slug that is not valid."""
     if not SLUG_PATTERN.match(body.slug):
         raise HTTPException(status_code=400, detail='Invalid slug')
     conn = _require_db()
@@ -629,6 +637,10 @@ def create_source(body: SourceCreate, _auth: dict = Depends(require_permission('
 
 @router.put('/sources/{slug}')
 def update_source(slug: str, body: SourceUpdate, _auth: dict = Depends(require_permission('news.manage'))):
+    """Change the given fields of one news source and return them.
+
+    400 when the body changes nothing, 404 for an unknown slug.
+    """
     fields = body.model_dump(exclude_none=True)
     if not fields:
         raise HTTPException(status_code=400, detail='Nothing to update')

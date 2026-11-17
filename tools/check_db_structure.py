@@ -9,6 +9,7 @@ load_dotenv()
 
 
 def check_db():
+    """Print every table of the database with its columns, and three sample rows of the rule and account tables."""
     required = require_env("DB_HOST", "DB_USER", "DB_PASS")
     host = required["DB_HOST"]
     port = int(os.getenv("DB_PORT", "3306"))

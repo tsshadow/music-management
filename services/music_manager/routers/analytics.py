@@ -111,6 +111,8 @@ def genre_distribution(
     f: LibraryFilter = Depends(parse_filter),
     _auth: dict = Depends(verify_api_key),
 ):
+    """Tracks per genre in the selection, most first, blacklisted genres left out."""
+
     def sql(where):
         return (
             f"""
@@ -160,6 +162,8 @@ def bpm_histogram(
 
 @router.get('/year-histogram')
 def year_histogram(f: LibraryFilter = Depends(parse_filter), _auth: dict = Depends(verify_api_key)):
+    """Tracks per release year in the selection, oldest first."""
+
     def sql(where):
         return (
             f"""
@@ -181,6 +185,8 @@ def top_artists(
     f: LibraryFilter = Depends(parse_filter),
     _auth: dict = Depends(verify_api_key),
 ):
+    """The primary artists with the most tracks in the selection."""
+
     def sql(where):
         return (
             f"""
@@ -203,6 +209,8 @@ def top_labels(
     f: LibraryFilter = Depends(parse_filter),
     _auth: dict = Depends(verify_api_key),
 ):
+    """The labels with the most tracks in the selection."""
+
     def sql(where):
         return (
             f"""

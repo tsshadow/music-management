@@ -22,6 +22,7 @@ class DropCategoryGenrePP(PostProcessor):
     """
 
     def run(self, info):
+        """Remove the leaking fields from `info` before the download; yt-dlp gets `([], info)` back."""
         for field in LEAKING_FIELDS:
             info.pop(field, None)
         return ([], info)

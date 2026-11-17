@@ -341,6 +341,7 @@ class DownloaderTiming:
         return field_map(self.source)[key].default
 
     def get(self, key: str) -> int:
+        """The value for key, multiplied by the multiplier when key is one of SCALED_KEYS."""
         value = self.raw(key)
         if key in SCALED_KEYS:
             return value * max(1, self.multiplier)
@@ -348,106 +349,132 @@ class DownloaderTiming:
 
     @property
     def sweep_interval(self) -> int:
+        """Seconds between two rounds over the accounts, stretched by the multiplier."""
         return self.get('sweep_interval')
 
     @property
     def account_cooldown(self) -> int:
+        """Check interval for an account that uploaded this week, stretched by the multiplier."""
         return self.get('account_cooldown')
 
     @property
     def recent_cooldown(self) -> int:
+        """Check interval for an account whose newest upload is 1 week to 1 month old, stretched by the multiplier."""
         return self.get('recent_cooldown')
 
     @property
     def monthly_cooldown(self) -> int:
+        """Check interval for an account whose newest upload is 1 to 3 months old, stretched by the multiplier."""
         return self.get('monthly_cooldown')
 
     @property
     def occasional_cooldown(self) -> int:
+        """Check interval for an account whose newest upload is 3 to 12 months old, stretched by the multiplier."""
         return self.get('occasional_cooldown')
 
     @property
     def dormant_cooldown(self) -> int:
+        """Check interval for an account with no upload for more than a year, stretched by the multiplier."""
         return self.get('dormant_cooldown')
 
     @property
     def retry_attempts(self) -> int:
+        """Number of attempts per account before the worker moves on."""
         return self.get('retry_attempts')
 
     @property
     def max_workers(self) -> int:
+        """Number of accounts fetched at the same time."""
         return self.get('max_workers')
 
     @property
     def burst_size(self) -> int:
+        """Number of accounts in one batch."""
         return self.get('burst_size')
 
     @property
     def min_pause(self) -> int:
+        """Shortest pause in seconds between two batches, stretched by the multiplier."""
         return self.get('min_pause')
 
     @property
     def max_pause(self) -> int:
+        """Longest pause in seconds between two batches, never below min_pause, stretched by the multiplier."""
         return max(self.get('max_pause'), self.min_pause)
 
     @property
     def backoff_429_base(self) -> int:
+        """Base wait in seconds after a 429, before the multiplier."""
         return self.get('backoff_429_base')
 
     @property
     def backoff_403_base(self) -> int:
+        """Wait in seconds after the first 403."""
         return self.get('backoff_403_base')
 
     @property
     def backoff_403_factor(self) -> int:
+        """Factor the 403 wait is multiplied by at each next 403."""
         return self.get('backoff_403_factor')
 
     @property
     def backoff_403_cap(self) -> int:
+        """Upper limit in seconds for the 403 wait."""
         return self.get('backoff_403_cap')
 
     @property
     def backoff_403_decay(self) -> int:
+        """Quiet seconds after which the 403 counter drops one step; 0 turns the drop off."""
         return self.get('backoff_403_decay')
 
     @property
     def block_threshold(self) -> int:
+        """Number of accounts in a row that yield nothing before the source is parked."""
         return self.get('block_threshold')
 
     @property
     def unavailable_retry_days(self) -> int:
+        """Days before a track that gave a 403 is tried again; 0 always tries again."""
         return self.get('unavailable_retry_days')
 
     @property
     def deep_sweep_days(self) -> int:
+        """Days between two deep sweeps of one account; 0 turns the deep sweep off."""
         return self.get('deep_sweep_days')
 
     @property
     def deep_sweep_max_downloads(self) -> int:
+        """Most missing tracks one deep sweep fetches per account."""
         return self.get('deep_sweep_max_downloads')
 
     @property
     def bot_check_threshold(self) -> int:
+        """Number of videos in a row with the YouTube bot check before YouTube is paused."""
         return self.get('bot_check_threshold')
 
     @property
     def bot_check_pause(self) -> int:
+        """Seconds YouTube stays paused after the bot check."""
         return self.get('bot_check_pause')
 
     @property
     def max_multiplier(self) -> int:
+        """The largest multiplier the self-regulation may reach."""
         return self.get('max_multiplier')
 
     @property
     def recovery_runs(self) -> int:
+        """Number of clean rounds before the multiplier halves."""
         return self.get('recovery_runs')
 
     @property
     def max_concurrent(self) -> int:
+        """Number of simultaneous Telegram downloads per channel."""
         return self.get('max_concurrent')
 
     @property
     def flood_sleep_threshold(self) -> int:
+        """Longest flood wait in seconds Telethon sits out itself before it raises."""
         return self.get('flood_sleep_threshold')
 
     def to_ydl_opts(self) -> dict[str, int]:
@@ -462,6 +489,7 @@ class DownloaderTiming:
         }
 
     def with_multiplier(self, multiplier: int) -> DownloaderTiming:
+        """A copy of this timing with the same values and another multiplier."""
         return DownloaderTiming(source=self.source, values=self.values, multiplier=multiplier)
 
 

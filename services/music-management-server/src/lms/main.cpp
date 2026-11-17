@@ -37,6 +37,7 @@
 #include "core/Service.hpp"
 #include "core/String.hpp"
 #include "core/SystemPaths.hpp"
+#include "core/TrustedProxy.hpp"
 
 #include "api/muma/MumaResource.hpp"
 #include "audio/IAudioOutput.hpp"
@@ -200,11 +201,23 @@ namespace lms
             // Reverse proxy
             if (config.getBool("behind-reverse-proxy", false))
             {
+                // Wt believes the original-ip-header only from a peer on this list and reads it from
+                // the right, skipping listed hops. An entry that is not an address or a range, or
+                // that trusts every peer (a /0), stops LMS here rather than being guessed at
+                // (docs/designs/lms-reverse-proxy/).
                 pt.put("server.application-settings.trusted-proxy-config.original-ip-header", config.getString("original-ip-header", "X-Forwarded-For"));
-                config.visitStrings("trusted-proxies", [&](std::string_view trustedProxy) {
-                    pt.add("server.application-settings.trusted-proxy-config.trusted-proxies.proxy", std::string{ trustedProxy });
+                std::string trustedList;
+                config.visitStrings("trusted-proxies", [&](std::string_view value) {
+                    for (const std::string& trustedProxy : core::trustedProxy::splitEntries(value))
+                    {
+                        if (!core::trustedProxy::isValidEntry(trustedProxy))
+                            throw core::LmsException{ "Invalid config value for 'trusted-proxies': '" + trustedProxy + "' is not an address or a range, or trusts every peer" };
+                        pt.add("server.application-settings.trusted-proxy-config.trusted-proxies.proxy", trustedProxy);
+                        trustedList += (trustedList.empty() ? "" : ", ") + trustedProxy;
+                    }
                 },
                                     { "127.0.0.1", "::1" });
+                std::cout << "Behind a reverse proxy; trusted proxies: " << (trustedList.empty() ? "none" : trustedList) << '\n';
             }
 
             {

@@ -22,7 +22,8 @@
 # registers the teardown on EXIT. The caller does not clean up.
 
 E2E_STACK_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-E2E_STACK_COMPOSE_FILE="$E2E_STACK_ROOT/docker/compose.test.yml"
+# shellcheck source=scripts/lib/test-images.sh
+source "$E2E_STACK_ROOT/scripts/lib/test-images.sh"
 E2E_STACK_FIXTURE="$E2E_STACK_ROOT/tests/fixtures/music/ci-test-track-001.mp3"
 # Where the fixture sits inside the LMS container (/music) and, through the shared
 # volume, under music-manager's /mnt/music. See the copy step below for why it is
@@ -91,12 +92,14 @@ e2e_stack_up() {
 
     echo "--- Using dynamic ports: Manager=$MUMA_TEST_PORT_MANAGER, LMS=$MUMA_TEST_PORT_LMS ---"
 
-    E2E_STACK_COMPOSE="docker compose -f $E2E_STACK_COMPOSE_FILE -p $COMPOSE_PROJECT_NAME"
+    # This pipeline's images from muma:test-images when this daemon has them (issue #263).
+    test_images_select
+    E2E_STACK_COMPOSE="docker compose $TEST_IMAGES_COMPOSE_FILES -p $COMPOSE_PROJECT_NAME"
     trap e2e_stack_down EXIT
 
     echo "--- Building and starting the stack from a clean state ---"
     $E2E_STACK_COMPOSE down -v --remove-orphans 2>/dev/null || true
-    $E2E_STACK_COMPOSE up -d --build
+    $E2E_STACK_COMPOSE up -d $TEST_IMAGES_UP_FLAG
 
     echo "--- Waiting for services to become healthy ---"
     local deadline=$((SECONDS + 300))

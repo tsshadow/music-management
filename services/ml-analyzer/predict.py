@@ -9,6 +9,8 @@ from sqlalchemy import text
 
 
 class GenrePredictor:
+    """Predicts the genre of an audio file with the trained classifier, and can store the prediction."""
+
     def __init__(self, model_path='models/genre_classifier.joblib', encoder_path='models/label_encoders.joblib'):
         self.analyzer = TrackAnalyzer()
         self.model_path = model_path
@@ -23,6 +25,10 @@ class GenrePredictor:
             print(f'Waarschuwing: Model niet gevonden op {model_path}. Train eerst een model met trainer.py')
 
     def predict(self, file_path, save=True):
+        """The predicted genre of the file and the confidence, 0 to 1; None without a model or features.
+
+        With `save` the prediction is also written to library_track_ml_predictions.
+        """
         if self.model is None:
             return None
         print(f'Analyseren van {file_path}...')
@@ -61,6 +67,7 @@ class GenrePredictor:
         return (genre_pred, confidence)
 
     def save_prediction(self, file_path, genre, confidence):
+        """Store the genre and confidence for the file in library_track_ml_predictions; a failure is printed."""
         track_hash, internal_id = self.analyzer.get_track_info(file_path)
         track_id = str(internal_id) if internal_id else track_hash
         if self.analyzer.engine is None:

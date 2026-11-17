@@ -54,6 +54,7 @@ def has_close_artist(word: str, names, cutoff: float) -> bool:
 
 
 def extract_artists_from_string(part: str) -> list[str]:
+    """The artist names in part, split on the artist separators, stripped, no blanks."""
     return [a.strip() for a in re.split(ARTIST_REGEX_NON_CAPTURING, part) if a.strip()]
 
 
@@ -389,6 +390,8 @@ class InferArtistFromEventPrefixRule(TagRule):
 
 
 class InferArtistFromTitleDotRule(TagRule):
+    """Splits "GBE123. Artist - Title" (a catalogue number first) into the artist and the title."""
+
     def __init__(self, rules_ignored_artists, artist_db):
         self.rules_ignored_artists = {a.lower() for a in rules_ignored_artists}
         self.artist_db = artist_db
@@ -412,6 +415,8 @@ class InferArtistFromTitleDotRule(TagRule):
 
 
 class InferArtistFromTitleAtRule(TagRule):
+    """Splits "Artist @ Event" into the artist and the rest as the title."""
+
     def __init__(self, rules_ignored_artists, artist_db):
         self.rules_ignored_artists = {a.lower() for a in rules_ignored_artists}
         self.artist_db = artist_db
@@ -431,6 +436,8 @@ class InferArtistFromTitleAtRule(TagRule):
 
 
 class InferArtistFromTitleByRule(TagRule):
+    """Splits "Title by Artist" when one of the names is a known artist."""
+
     def __init__(self, artist_names, artist_db):
         self.artist_names = artist_names
         self.artist_db = artist_db
@@ -451,6 +458,8 @@ class InferArtistFromTitleByRule(TagRule):
 
 
 class InferArtistFromTitleSingleDashRule(TagRule):
+    """Splits "A - B" on the side that matches a known artist, exact first, then fuzzy; never an event."""
+
     def __init__(self, artist_names, artist_db, festival_helper=None):
         self.artist_names = artist_names
         self.artist_db = artist_db
@@ -508,6 +517,8 @@ class InferArtistFromTitleSingleDashRule(TagRule):
 
 
 class InferArtistFromTitleMultiDashRule(TagRule):
+    """Picks the artist from a title of three or more " - " segments: the segment closest to a known artist."""
+
     def __init__(self, artist_names, artist_db, genre_names, festival_helper=None):
         self.artist_names = artist_names
         self.artist_db = artist_db
@@ -582,6 +593,8 @@ class InferArtistFromTitleMultiDashRule(TagRule):
 
 
 class InferArtistFromFirstSegmentFallbackRule(TagRule):
+    """Last guess: the first " - " segment is the artist, unless it is an event or a rejected name."""
+
     def __init__(self, artist_db, festival_helper=None, ignored_names=None):
         self.artist_db = artist_db
         self.festival_helper = festival_helper
@@ -611,6 +624,8 @@ class InferArtistFromFirstSegmentFallbackRule(TagRule):
 
 
 class InferArtistFromTitleFallbackRule(TagRule):
+    """Drops a first " - " segment from the title when it equals the folder (uploader) name."""
+
     def __init__(self, rules_ignored_artists):
         self.rules_ignored_artists = {a.lower() for a in rules_ignored_artists}
 
@@ -632,6 +647,8 @@ class InferArtistFromTitleFallbackRule(TagRule):
 
 
 class InferArtistFromPresentsOrColonRule(TagRule):
+    """Takes the artist from a title that opens with "X presents" or "X:" when X is close to a known artist."""
+
     def __init__(self, artist_db):
         self.artist_db = artist_db
         self.artist_names = frozenset(artist_index(artist_db))

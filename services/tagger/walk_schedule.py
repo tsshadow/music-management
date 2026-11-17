@@ -16,6 +16,8 @@ logger = logging.getLogger('music-manager.tagger')
 
 
 class WalkSchedule:
+    """Decides when the daily folder walk is due, from a timestamp file that survives restarts."""
+
     #: Where the timestamp lives. MUMA_SERVER_DB_ROOT is the container's persistent data
     #: directory (/app/data on the deployment); `data/` is where ConfigStore keeps its
     #: file when that is unset, so the two travel together.

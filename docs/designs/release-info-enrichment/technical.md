@@ -70,8 +70,8 @@ New tags (`services/tagger/constants.py`, registered in `tag_registration.CUSTOM
 | `BARCODE` | `TXXX:BARCODE` (EasyID3's own `barcode`) | `BARCODE` | `TXXX:BARCODE` | freeform `BARCODE` |
 
 The release date itself goes where the tagger already puts a resolved release date: ORIGINALDATE
-(`TDOR` on MP3). LMS reads it into `track.original_date`, sorts "recent" on
-`COALESCE(t.original_date, t.date)`, and the release-date sync copies
+(`TDOR` on MP3). LMS reads it into `track.original_date` and sorts "recent" on it first
+([release-sort-date](../release-sort-date/technical.md)), and the release-date sync copies
 `COALESCE(NULLIF(original_date, ''), date)` into `library_tracks.release_date`. DATE stays the
 file's own value, as the tagger has always kept it. No second sync is built: the existing chain
 (tag -> LMS scan -> release-date sync) carries the new date everywhere.
@@ -127,7 +127,8 @@ Ranks (lower wins): `deezer` 10, `nfo-street`/`nfo-release` 20, `tag` 25, `nfo-r
    -> `full_date` whose year is `expected_year`.
 2. `nfo-*`: `NfoDate.resolve` (unchanged, now also reading `Store date`/`Retail date` as release
    dates) -> its kind.
-3. `tag`: DATE at day precision, year guarded.
+3. `tag`: DATE at day precision, else the raw `RELEASE_TIME` Vorbis comment a Beatport download
+   carries (`release_time_tag`, read off `song.music_file`, never written back), year guarded.
 4. `arrival`: `song.arrival_date` when its year is `expected_year`.
 
 Write rule: current ORIGINALDATE at day precision without a known DATE_SOURCE -> `infer_source`:
@@ -143,10 +144,11 @@ the file has none.
 `python -m services.tagger.release_date_backfill [--lookup N] [--apply]`, in music-manager.
 Candidates: `library_media_files` under `eps_folder_path` whose track's `release_date` is '' or
 NULL, the import queue left out (`ImportQueue.contains`). Grouped per directory and judged like
-the rule (`deezer`, `deezer-pending`, `deezer-gone`, `nfo-*`, `none`). `--lookup` fills the cache
+the rule (`deezer`, `deezer-pending`, `deezer-gone`, `nfo-*`, `tag`, `none`). A `none` or
+`deezer-gone` release whose first file has a `RELEASE_TIME` in the folder's year is `tag`. `--lookup` fills the cache
 within a `Budget(N)` and writes only `release_store_lookups`; `--apply` upserts
 `tagger_processed_files(needs_rescan=TRUE, rescan_reason='release_date_ladder')` for the
-`deezer`/`nfo-*` tracks. The tagger's rounds write the tags.
+`deezer`/`nfo-*`/`tag` tracks. The tagger's rounds write the tags.
 
 A track with a full `release_date` is a candidate as well when its file's DATE_SOURCE ranks
 below the best rung its directory offers now (`SOURCE_RANKS`). Only directories with a Deezer

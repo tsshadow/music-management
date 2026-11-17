@@ -68,6 +68,11 @@ EFFECTIVE_YEAR_SQL = (
 
 @dataclass
 class LibraryFilter:
+    """The filters a library or analytics request can set: text, artists, genres, labels, form, BPM and year.
+
+    An empty list or None means no filter on that field. build_filter turns it into a WHERE clause.
+    """
+
     q: str = ''
     artist: list[str] = field(default_factory=list)
     genre: list[str] = field(default_factory=list)

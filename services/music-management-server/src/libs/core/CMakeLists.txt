@@ -36,6 +36,7 @@ add_library(lmscore STATIC
 	impl/Random.cpp
 	impl/RecursiveSharedMutex.cpp
 	impl/String.cpp
+	impl/TrustedProxy.cpp
 	impl/TraceLogger.cpp
 	impl/UUID.cpp
 	impl/XxHash3.cpp

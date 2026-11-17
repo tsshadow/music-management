@@ -72,9 +72,11 @@ class InMemoryWriteOffStore:
         self.rows: dict[tuple[str, str, str], WriteOff] = {}
 
     def load(self, source: str, account: str, track_id: str) -> WriteOff | None:
+        """The write-off of one track, or None."""
         return self.rows.get((source, account, track_id))
 
     def load_many(self, source: str, account: str, track_ids: Iterable[str]) -> dict[str, WriteOff]:
+        """The write-offs of these tracks in one account, keyed by track id."""
         wanted = set(track_ids)
         return {
             track_id: row
@@ -85,6 +87,7 @@ class InMemoryWriteOffStore:
     def remember(
         self, source: str, account: str, track_id: str, reason: str, when: datetime, duration: int | None, attempts: int
     ) -> None:
+        """Record or replace the write-off of one track; a missing duration keeps the stored one."""
         previous = self.rows.get((source, account, track_id))
         kept_duration = duration if duration is not None else (previous.duration if previous else None)
         self.rows[(source, account, track_id)] = WriteOff(reason, when, kept_duration, attempts)
@@ -116,6 +119,7 @@ class DatabaseWriteOffStore:
         )
 
     def load(self, source: str, account: str, track_id: str) -> WriteOff | None:
+        """The write-off of one track, or None."""
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
@@ -131,6 +135,7 @@ class DatabaseWriteOffStore:
             connection.close()
 
     def load_many(self, source: str, account: str, track_ids: Iterable[str]) -> dict[str, WriteOff]:
+        """The write-offs of these tracks in one account, keyed by track id, read in blocks of 500 ids."""
         ids = [str(track_id) for track_id in track_ids]
         if not ids:
             return {}
@@ -156,6 +161,7 @@ class DatabaseWriteOffStore:
     def remember(
         self, source: str, account: str, track_id: str, reason: str, when: datetime, duration: int | None, attempts: int
     ) -> None:
+        """Insert or update the write-off of one track; a missing duration keeps the stored one."""
         connection = self._connect()
         try:
             with connection.cursor() as cursor:
@@ -210,6 +216,7 @@ class WriteOffs:
         return self._now()
 
     def should_skip(self, account: str, track_id: str | None, bounds: tuple[int, int] | None = None) -> bool:
+        """Whether to skip this track because its write-off still stands; False when the store cannot be read."""
         if not track_id:
             return False
         try:
@@ -231,6 +238,7 @@ class WriteOffs:
         return self._store.load_many(self.source, account, [str(track_id) for track_id in track_ids])
 
     def remember(self, account: str, track_id: str | None, reason: str, duration: int | None = None) -> None:
+        """Write the track off for reason; a store error is logged, never raised."""
         if not track_id:
             return
         try:

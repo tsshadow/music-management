@@ -213,6 +213,7 @@ class MumaRewrite:
 
     @property
     def rows(self) -> int:
+        """The number of rows to rewrite, over every variant."""
         return sum(self.variants.values())
 
 
@@ -319,6 +320,7 @@ def _muma_connection():  # pragma: no cover - production only
 
 
 def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI over tested functions
+    """Run one command: plan prints the changes, backup-lms copies lms.db, apply-muma and apply-lms write them."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n', 1)[0])
     parser.add_argument('command', choices=('plan', 'backup-lms', 'apply-muma', 'apply-lms'))
     parser.add_argument('--lms-db')

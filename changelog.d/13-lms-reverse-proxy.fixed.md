@@ -1,3 +1,0 @@
-- **LMS counted every login on `lms.<domain>` against Nginx Proxy Manager's address.** The setting that makes LMS look behind a proxy lived only in the `lms.conf` inside the image. The lms stack now sets it from the environment (`LMS_BEHIND_REVERSE_PROXY`, default `true`) and trusts loopback, the Docker networks and `NGINX_TRUSTED_PROXY`, the same proxies nginx trusts. LMS reads `X-Forwarded-For` from the right, so an address a client adds itself is never taken, and an entry such as `0.0.0.0/0` stops LMS at start. A list setting in `lms.conf` can now come from the environment as a comma separated `LMS_<NAME>` (#13).
-<!-- release notes -->
-- One device with a wrong password no longer locks out every other device that logs in through the same proxy.

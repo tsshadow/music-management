@@ -270,6 +270,27 @@ class WriteTest(unittest.TestCase):
             ('INSERT IGNORE INTO scrobble_unmatched_listens (`id`, `username`) VALUES (%s, %s)', (2, 'listener')),
         )
 
+    def test_rollback_writes_nothing_when_the_backup_names_a_foreign_table_or_column(self):
+        bad_entries = [
+            {'table': 'users', 'id': 1, 'username': 'listener', 'action': 'estimate', 'old_at': 10, 'new_at': 20},
+            {
+                'table': tool.UNMATCHED,
+                'id': 2,
+                'username': 'listener',
+                'action': 'duplicate',
+                'old_at': 10,
+                'new_at': None,
+                'row': {'id`) VALUES (1); DROP TABLE users; --': 2},
+            },
+        ]
+        for entry in bad_entries:
+            with open(self.path, 'w', encoding='utf-8') as handle:
+                handle.write(json.dumps(entry) + '\n')
+            cursor = ScriptedCursor()
+            with self.assertRaises(ValueError):
+                tool.rollback(self.conn_with(cursor), self.path, no_transaction)
+            self.assertEqual(cursor.executed, [])
+
     def test_the_wrapped_tabs_of_touched_users_and_the_library_go(self):
         cursor = ScriptedCursor()
         tool.drop_snapshots(self.conn_with(cursor), ['listener', 'listener'], no_transaction)

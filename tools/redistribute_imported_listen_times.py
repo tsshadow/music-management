@@ -512,22 +512,45 @@ def apply(conn, changes: Sequence[Change], transaction) -> Counter:
     return totals
 
 
+def _backup_table(entry: dict) -> str:
+    """The table a backup entry names, if it is one of the two this tool writes; else ValueError."""
+    table = entry.get('table')
+    if table not in (LISTENS, UNMATCHED):
+        raise ValueError(f'backup entry names an unknown table: {table!r}')
+    return str(table)
+
+
+def _backup_columns(row: dict) -> list[str]:
+    """The column names of a deleted row from a backup, if each is a plain identifier; else ValueError."""
+    for column in row:
+        if not (isinstance(column, str) and column.isidentifier() and column.isascii()):
+            raise ValueError(f'backup row has an unexpected column name: {column!r}')
+    return list(row)
+
+
 def rollback(conn, path: str, transaction) -> tuple[Counter, set[str]]:
     """Put every listen in a backup file back: times first, then the deleted rows."""
     with open(path, encoding='utf-8') as handle:
         entries = [json.loads(line) for line in handle if line.strip()]
+    for entry in entries:  # the file comes from outside the process: check every name before any write
+        _backup_table(entry)
+        _backup_columns(entry.get('row') or {})
     totals: Counter = Counter()
     with transaction(conn), conn.cursor() as cursor:
         for entry in entries:
             if entry['new_at'] is not None:
-                cursor.execute(UPDATE_SQL.format(table=entry['table']), (entry['old_at'], entry['id'], entry['new_at']))
+                cursor.execute(
+                    UPDATE_SQL.format(table=_backup_table(entry)), (entry['old_at'], entry['id'], entry['new_at'])
+                )
                 totals['time'] += cursor.rowcount or 0
         for entry in entries:
             row = entry.get('row')
             if entry['new_at'] is None and row:
-                columns = ', '.join(f'`{c}`' for c in row)
+                columns = ', '.join(f'`{c}`' for c in _backup_columns(row))
                 marks = ', '.join(['%s'] * len(row))
-                cursor.execute(f'INSERT IGNORE INTO {entry["table"]} ({columns}) VALUES ({marks})', tuple(row.values()))
+                cursor.execute(
+                    f'INSERT IGNORE INTO {_backup_table(entry)} ({columns}) VALUES ({marks})', tuple(row.values())
+                )
                 totals['row'] += cursor.rowcount or 0
     return totals, {entry['username'] for entry in entries}
 

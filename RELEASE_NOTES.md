@@ -11,6 +11,43 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.101.0 (2026-11-17)
+
+- One device with a wrong password no longer locks out every other device that logs in through the same proxy.
+
+- **Beatport downloads get their real release date.** The tagger now reads the release date
+  Beatport writes into the file, instead of falling back to the day the release arrived.
+
+- The BPM analyzer can again apply its newest tempo rules to tracks it measured earlier.
+
+- **A rejected artist name stayed in new downloads after a database outage.** The downloader now
+  reloads the list of rejected names every minute.
+- **Two names that corrected each other no longer swap on every retag.**
+
+- The music mirror can run on a Synology NAS, with a DSM snapshot after each good run.
+
+- The music mirror on the Synology no longer warns about disk space every night.
+
+- Deleting an account also deletes its stored Wrapped pages.
+
+- A weekly test run looks for gaps in the tests of the shared backend code.
+
+- The CI pipeline starts the unit tests earlier and checks only the changed C++ files on a merge request.
+
+- The CI test jobs are faster.
+
+- The lint check now makes sure every function and class in the backend says what it is for.
+
+- **The release script now updates the app's in-app changelog too.** `scripts/release/assemble_changelog.py` wrote the new section into `services/muma-mobile/CHANGELOG.md` but left the copy in `app/src/main/assets/` behind, so `release:version-check` failed until it was copied by hand. The copy now gets the same text.
+
+- Admins can switch on a demo mode that hides the names and covers of the library, for screenshots.
+
+- Imported listens no longer pile up at 03:00 in Wrapped once the repair tool has run.
+
+- **"Recent uitgebracht" puts new releases at the top, also when they only carry a year.** Such a
+  release now sorts on the day it arrived in the library instead of below everything from that
+  year.
+
 ## Global Version 0.100.0 (2026-11-14)
 
 - **Nine old API routes that nothing called are deleted.** Scripts or sensors outside this repository

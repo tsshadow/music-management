@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## Global Version 7.23.0 (2026-11-17)
+
+- **Demomodus.** Een admin kan in Instellingen > Algemeen een demomodus aanzetten, alleen voor dat
+  apparaat. De app toont dan verzonnen namen en gegenereerde hoesjes, voor screenshots.
+
 ## Global Version 7.22.0 (2026-11-14)
 
 - **A tap on the car's rating button no longer resets a rated track to 1 star.** The button starts

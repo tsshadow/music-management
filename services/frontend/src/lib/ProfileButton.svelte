@@ -2,7 +2,8 @@
   import { t } from './i18n/index.js';
   import { onMount } from 'svelte';
   import { Settings2, CarFront, CircleHelp } from '@lucide/svelte';
-  import { credentials, isAdmin, userPermissions, mumaUser, activeSettingsTab, flushFrontendSettings, resetSessionState, signedOut } from './store.js';
+  import { credentials, isAdmin, userPermissions, mumaUser, activeSettingsTab, flushFrontendSettings, resetSessionState, signedOut, demoMode } from './store.js';
+  import { fakeName } from './demoMode.js';
   import { platform } from './platform/index.js';
   import { logAction } from './diagnosticsLog.js';
   import Modal from './Modal.svelte';
@@ -25,7 +26,7 @@
   let confirmingLogout = $state(false);
   /** Set once the confirmed logout is running, so a second tap cannot start it twice. */
   let loggingOut = $state(false);
-  const displayUsername = $derived($credentials.username || 'Gebruiker');
+  const displayUsername = $derived(($demoMode ? fakeName('user', $credentials.username) : $credentials.username) || 'Gebruiker');
 
   /**
    * Toggles the visibility of the profile dropdown menu.

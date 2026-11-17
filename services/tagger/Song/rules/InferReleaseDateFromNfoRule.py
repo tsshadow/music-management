@@ -34,7 +34,8 @@ class InferReleaseDateFromNfoRule(TagRule):
       1. `deezer`      -- the release date of the album the .nfo links, from `release_store_lookups`
                           (filled by the importer; this rule never goes over the network);
       2. `nfo-street` / `nfo-release` -- a street, release, store or retail date line in the .nfo;
-      3. `tag`         -- the file's own DATE at day precision;
+      3. `tag`         -- the file's own DATE at day precision, else the store's release date that
+                          Beatport downloads carry in RELEASE_TIME (`release_time_tag`);
       4. `nfo-rip`     -- the rip date (`Rip.date`, `Rls.date`, `Date`), usually within a week;
       5. `arrival`     -- the day the release first reached the import queue, set by the importer,
                           only when it falls in the release's own year;
@@ -128,7 +129,7 @@ class InferReleaseDateFromNfoRule(TagRule):
             kind, resolved = NfoDate.resolve(text, dirname, formats[0] if formats else None)
             if resolved is not None:
                 found.append((resolved.isoformat(), _NFO_SOURCES.get(kind, 'nfo-rip')))
-        from_tag = from_date_tag(song.tag_collection.get_item_as_string(DATE))
+        from_tag = from_date_tag(song.tag_collection.get_item_as_string(DATE)) or from_date_tag(release_time_tag(song))
         if from_tag and (expected_year is None or int(from_tag[:4]) == expected_year):
             found.append((from_tag, 'tag'))
         arrival = getattr(song, 'arrival_date', None)
@@ -146,6 +147,29 @@ def infer_source(current, found):
     """
     day = (current or '').strip()[:10]
     return next((source for value, source in found if value == day and source not in ('deezer', 'arrival')), None)
+
+
+#: The Vorbis comment a Beatport download keeps the store's release date in (`2026-11-06`), while
+#: its DATE holds the year only. TagCollection does not map it, so it is read off the file itself.
+RELEASE_TIME = 'RELEASE_TIME'
+
+
+def release_time_tag(song):
+    """The RELEASE_TIME text of a FLAC or Opus file, or '' when the file has none.
+
+    Read straight from the mutagen file: the tag is evidence for the ladder and never written back.
+    """
+    music_file = getattr(song, 'music_file', None)
+    getter = getattr(music_file, 'get', None)
+    if not callable(getter):
+        return ''
+    try:
+        value = getter(RELEASE_TIME)
+    except (KeyError, ValueError, TypeError):
+        return ''
+    if isinstance(value, list):
+        value = value[0] if value else ''
+    return value.strip() if isinstance(value, str) else ''
 
 
 def _is_day_precision(value):

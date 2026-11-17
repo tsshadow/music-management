@@ -93,7 +93,7 @@ The system is split into specialized services, each handling a specific part of 
       number test accepts, else it is cleared; an `.nfo` that names another number leaves it for
       a person (`HealStaleCatalogueNumberRule`, issue #172). Any other value stays.
     - Release date of a label release by a precision ladder -- Deezer date (cached), `.nfo`
-      release/street date, the file's own full date, `.nfo` rip date, arrival date -- written to
+      release/street date, the file's own full date (DATE, else Beatport's `RELEASE_TIME`), `.nfo` rip date, arrival date -- written to
       ORIGINALDATE with its rung in `DATE_SOURCE`; a worse rung never replaces a better one
       (`InferReleaseDateFromNfoRule`). Backlog: the operator script `backfill-release-dates.sh`.
     - Cleanup of invalid characters (e.g., zero-width spaces).

@@ -10,6 +10,8 @@ queue. They are judged per release directory, the way the rule judges them:
     deezer-pending  the .nfo links Deezer, but nobody has asked yet (or a gone album is due again)
     deezer-gone     Deezer no longer has the album and the .nfo has no date either
     nfo-street / nfo-release / nfo-rip   an .nfo date line agreeing with the folder's year
+    tag             none of the above, but the first file carries the store's release date in
+                    RELEASE_TIME (a Beatport download), in the folder's year (bug report 162)
     none            nothing better than the year
 
 A track with a full date is a candidate too when its DATE_SOURCE tag names a lower rung than the
@@ -75,6 +77,8 @@ DATED_SQL = (
 DATE_SOURCE_KEYS = ('TXXX:DATE_SOURCE', 'date_source', '----:com.apple.iTunes:date_source')
 ORIGINAL_DATE_KEYS = ('TDOR', 'originaldate', '----:com.apple.iTunes:originaldate')
 DATE_KEYS = ('TDRC', 'date', '\xa9day')
+#: The store's release date a Beatport download keeps in a Vorbis comment (`release_time_tag` in the rule).
+RELEASE_TIME_KEYS = ('release_time',)
 
 QUEUE_SQL = (
     'INSERT INTO tagger_processed_files (filepath, mtime, needs_rescan, rescan_reason) '
@@ -84,7 +88,7 @@ QUEUE_SQL = (
 )
 
 #: The verdicts whose tracks a retag lifts, besides every `upgrade-from-<source>`.
-LIFTABLE = ('deezer', 'nfo-street', 'nfo-release', 'nfo-rip')
+LIFTABLE = ('deezer', 'nfo-street', 'nfo-release', 'tag', 'nfo-rip')
 UPGRADE_PREFIX = 'upgrade-from-'
 UPGRADE_PENDING = 'upgrade-pending'
 
@@ -141,11 +145,12 @@ class Best:
 
 @dataclass(frozen=True)
 class DateTags:
-    """The three date tags of one file, as text ('' when absent)."""
+    """The date tags of one file, as text ('' when absent)."""
 
     source: str = ''
     original: str = ''
     date: str = ''
+    release_time: str = ''
 
     def rung(self, best: Best) -> str:
         """The rung this file's date counts as: its DATE_SOURCE, else what the rule infers, else ''."""
@@ -209,7 +214,7 @@ def judge(directory: str, store: StoreCache, read_nfo: Callable[[str], str | Non
 
 
 def read_date_tags(path: str) -> DateTags:
-    """The file's DATE_SOURCE, ORIGINALDATE and DATE; empty when it cannot be read."""
+    """The file's DATE_SOURCE, ORIGINALDATE, DATE and RELEASE_TIME; empty when it cannot be read."""
     try:
         audio = mutagen.File(path)
     except Exception as exc:  # noqa: BLE001 - an unreadable file is simply not a candidate
@@ -218,7 +223,12 @@ def read_date_tags(path: str) -> DateTags:
     tags = getattr(audio, 'tags', None)
     if tags is None:
         return DateTags()
-    return DateTags(_tag(tags, DATE_SOURCE_KEYS), _tag(tags, ORIGINAL_DATE_KEYS), _tag(tags, DATE_KEYS))
+    return DateTags(
+        _tag(tags, DATE_SOURCE_KEYS),
+        _tag(tags, ORIGINAL_DATE_KEYS),
+        _tag(tags, DATE_KEYS),
+        _tag(tags, RELEASE_TIME_KEYS),
+    )
 
 
 def _tag(tags, keys) -> str:
@@ -276,12 +286,33 @@ def plan_upgrades(
     return result
 
 
-def plan(grouped: dict[str, list[str]], store: StoreCache, read_nfo=None, formats=None) -> Plan:
+def plan(
+    grouped: dict[str, list[str]],
+    store: StoreCache,
+    read_nfo=None,
+    formats=None,
+    read_tags: Callable[[str], DateTags] = read_date_tags,
+) -> Plan:
     """Judge every release directory."""
     result = Plan()
     for directory in sorted(grouped):
-        result.add(judge(directory, store, read_nfo, formats), grouped[directory])
+        verdict = judge(directory, store, read_nfo, formats)
+        if verdict in ('none', 'deezer-gone') and release_time_in_year(directory, grouped[directory], read_tags):
+            verdict = 'tag'
+        result.add(verdict, grouped[directory])
     return result
+
+
+def release_time_in_year(directory: str, paths: list[str], read_tags: Callable[[str], DateTags]) -> bool:
+    """Whether the release's first file has a day-precision RELEASE_TIME in the folder's year.
+
+    One file per release is read: a store download writes the same release date on every track.
+    """
+    found = from_date_tag(read_tags(sorted(paths)[0]).release_time) if paths else None
+    if not found:
+        return False
+    year = NfoDate.dirname_year(os.path.basename(directory))
+    return year is None or int(found[:4]) == year
 
 
 def fill_cache(directories: Iterable[str], store: StoreCache, limit: int, read_nfo=None) -> dict[str, int]:
@@ -356,7 +387,7 @@ def run(
         pending = plan_upgrades(dated, store, read_nfo, cached_tags, formats).tracks.get(UPGRADE_PENDING, [])
         pending_dirs = sorted({os.path.dirname(path) for path in pending})
         filled = fill_cache(pending_dirs + sorted(grouped), store, lookup, read_nfo)
-    result = plan(grouped, store, read_nfo, formats)
+    result = plan(grouped, store, read_nfo, formats, cached_tags)
     upgrades = plan_upgrades(dated, store, read_nfo, cached_tags, formats)
     result.merge(upgrades)
     queued = 0

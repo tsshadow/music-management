@@ -127,7 +127,8 @@ Ranks (lower wins): `deezer` 10, `nfo-street`/`nfo-release` 20, `tag` 25, `nfo-r
    -> `full_date` whose year is `expected_year`.
 2. `nfo-*`: `NfoDate.resolve` (unchanged, now also reading `Store date`/`Retail date` as release
    dates) -> its kind.
-3. `tag`: DATE at day precision, year guarded.
+3. `tag`: DATE at day precision, else the raw `RELEASE_TIME` Vorbis comment a Beatport download
+   carries (`release_time_tag`, read off `song.music_file`, never written back), year guarded.
 4. `arrival`: `song.arrival_date` when its year is `expected_year`.
 
 Write rule: current ORIGINALDATE at day precision without a known DATE_SOURCE -> `infer_source`:
@@ -143,10 +144,11 @@ the file has none.
 `python -m services.tagger.release_date_backfill [--lookup N] [--apply]`, in music-manager.
 Candidates: `library_media_files` under `eps_folder_path` whose track's `release_date` is '' or
 NULL, the import queue left out (`ImportQueue.contains`). Grouped per directory and judged like
-the rule (`deezer`, `deezer-pending`, `deezer-gone`, `nfo-*`, `none`). `--lookup` fills the cache
+the rule (`deezer`, `deezer-pending`, `deezer-gone`, `nfo-*`, `tag`, `none`). A `none` or
+`deezer-gone` release whose first file has a `RELEASE_TIME` in the folder's year is `tag`. `--lookup` fills the cache
 within a `Budget(N)` and writes only `release_store_lookups`; `--apply` upserts
 `tagger_processed_files(needs_rescan=TRUE, rescan_reason='release_date_ladder')` for the
-`deezer`/`nfo-*` tracks. The tagger's rounds write the tags.
+`deezer`/`nfo-*`/`tag` tracks. The tagger's rounds write the tags.
 
 A track with a full `release_date` is a candidate as well when its file's DATE_SOURCE ranks
 below the best rung its directory offers now (`SOURCE_RANKS`). Only directories with a Deezer

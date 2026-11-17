@@ -77,7 +77,8 @@ week 50%, the year only 10%, nothing 0%. A week off is acceptable, the year alon
 
 1. **Store** -- the release date of the album the `.nfo` links on Deezer (exact).
 2. **`.nfo` release date** -- a `Street date`, `Release date`, `Store date` or `Retail date` line.
-3. **The file's own full date** -- a `DATE` tag at day precision (usually the store's, from a purchase).
+3. **The file's own full date** -- a `DATE` tag at day precision (usually the store's, from a purchase),
+   else the `RELEASE_TIME` tag a Beatport download keeps the store's release date in.
 4. **`.nfo` rip date** -- `Rip.date`, `Rls.date`, `Date`: when the group ripped it, usually within a
    day or a week (Minus Militia: rip 01.10, store 02.10).
 5. **Arrival** -- the day the release first arrived in the queue, only for a new release whose

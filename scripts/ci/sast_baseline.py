@@ -89,7 +89,12 @@ REASONS = {
         'bpm/refold.py formats a run of %s, one per track id the worker holds, '
         'into EVIDENCE_SQL and FOLD_INPUTS_SQL; the ids are bound. '
         'routers/bpm.py TRACK_INPUTS_SQL is index.INPUTS_SQL with a fixed WHERE '
-        'literal formatted in at import time; the track id is bound.'
+        'literal formatted in at import time; the track id is bound. '
+        'tools/redistribute_imported_listen_times.py (2026-11-17, issue #269) '
+        'formats only its two listen-table constants into SELECT/UPDATE/DELETE; '
+        'its rollback reads table and column names from a backup file, so each '
+        'table must be one of those two constants and each column a plain ASCII '
+        'identifier, checked before the first write. Every value is bound.'
     ),
     'avoid-sqlalchemy-text': 'Same as sqlalchemy-execute-raw-query.',
     'formatted-sql-query': (

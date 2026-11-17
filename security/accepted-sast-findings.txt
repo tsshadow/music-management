@@ -198,7 +198,7 @@ b6758acb30b1330e x9  # renovate-missing-minimum-release-age renovate.json
 # request and the rule no longer fires.
 511526ec8d8fb2c5 x1  # request-with-http services/music_manager/routers/users.py
 
-# --- sqlalchemy-execute-raw-query --- [r:4e2d338c]
+# --- sqlalchemy-execute-raw-query --- [r:d152a893]
 # Table and column names cannot be bound as parameters, and every site
 # interpolates an internal constant rather than request data. Revisit any
 # new site that interpolates something reaching it from outside.
@@ -235,9 +235,9 @@ b6758acb30b1330e x9  # renovate-missing-minimum-release-age renovate.json
 # routers/bpm.py TRACK_INPUTS_SQL is index.INPUTS_SQL with a fixed WHERE
 # literal formatted in at import time; the track id is bound.
 # tools/redistribute_imported_listen_times.py (2026-11-17, issue #269)
-# formats only its two listen-table constants into SELECT/UPDATE/DELETE;
-# its rollback reads table and column names from a backup file, so each
-# table must be one of those two constants and each column a plain ASCII
+# formats only its two listen-table constants into SELECT/UPDATE/DELETE; its
+# rollback reads table and column names from a backup file, so each table
+# must be one of those two constants and each column a plain ASCII
 # identifier, checked before the first write. Every value is bound.
 e3fd2407e6c36fdc x1  # sqlalchemy-execute-raw-query scripts/backfill_artwork.py
 3e91e9d22410d255 x1  # sqlalchemy-execute-raw-query scripts/cleanup_redundant_indices.py

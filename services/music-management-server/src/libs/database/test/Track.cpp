@@ -1503,18 +1503,19 @@ namespace lms::db::tests
         }
     }
 
-    // getSpotifyTracks sort=recent orders by COALESCE(original_date, date): with the expression
-    // index SQLite walks the index and stops after the page; without it every page was a full
-    // scan of track plus a sort (0.65 s per query on a copy of production's 343,000 tracks). The
-    // ORDER BY below is sortMethodToSQL(OriginalDateDescAndRelease) verbatim -- SQLite only uses
-    // an expression index for the identical expression.
+    // getSpotifyTracks sort=recent orders by releaseSortDateSQL: with the expression index SQLite
+    // walks the index and stops after the page; without it every page was a full scan of track
+    // plus a sort (0.65 s per query on a copy of production's 343,000 tracks). The ORDER BY below
+    // is sortMethodToSQL(OriginalDateDescAndRelease) itself -- SQLite only uses an expression
+    // index for the identical expression.
     TEST_F(DatabaseFixture, Track_originalDateSortWalksItsIndex)
     {
         auto transaction{ session.createReadTransaction() };
 
         Wt::Dbo::Transaction dboTransaction{ *session.getDboSession() };
         auto statement{ dboTransaction.connection()->prepareStatement("EXPLAIN QUERY PLAN SELECT DISTINCT t.id FROM track t LEFT JOIN medium m ON t.medium_id = m.id"
-                                                                      " ORDER BY COALESCE(t.original_date, t.date) DESC, t.release_id, m.position, t.track_number LIMIT 201") };
+                                                                      " ORDER BY "
+                                                                      + sortMethodToSQL(TrackSortMethod::OriginalDateDescAndRelease) + " LIMIT 201") };
         statement->execute();
 
         std::string plan;
@@ -1526,6 +1527,75 @@ namespace lms::db::tests
                 plan += detail + '\n';
         }
 
-        EXPECT_NE(plan.find("track_filing_date_release_idx"), std::string::npos) << plan;
+        EXPECT_NE(plan.find("track_release_sort_date_idx"), std::string::npos) << plan;
+    }
+
+    // "Recently released" files a track under its most precise known day: a day-precision
+    // ORIGINALDATE, else a day-precision DATE in the same year, else the day the file arrived when
+    // it falls in the known year. A year that the arrival does not fall in stays a bare year, and
+    // an undated track sorts last (docs/designs/release-sort-date/).
+    TEST_F(DatabaseFixture, Track_recentlyReleasedFilesUnderTheBestKnownDay)
+    {
+        ScopedTrack dayFromOriginalDate{ session }; // ORIGINALDATE 2026-03-01
+        ScopedTrack dayFromDate{ session };         // ORIGINALDATE 2026, DATE 2026-06-01
+        ScopedTrack yearArrivedInYear{ session };   // DATE 2026, arrived 2026-11-16
+        ScopedTrack monthArrivedInMonth{ session }; // DATE 2026-04, arrived 2026-04-20
+        ScopedTrack reissue{ session };             // ORIGINALDATE 1995, DATE 2026-10-01, arrived 2026-10-02
+        ScopedTrack yearArrivedLater{ session };    // DATE 2025, arrived 2026-02-01
+        ScopedTrack fullDate2025{ session };        // DATE 2025-12-01
+        ScopedTrack undated{ session };             // nothing, arrived 2026-11-17
+
+        {
+            auto transaction{ session.createWriteTransaction() };
+            dayFromOriginalDate.get().modify()->setOriginalDate(core::PartialDateTime{ 2026, 3, 1 });
+            dayFromOriginalDate.get().modify()->setDate(core::PartialDateTime{ 2026 });
+            dayFromOriginalDate.get().modify()->setAddedTime(Wt::WDateTime{ Wt::WDate{ 2026, 11, 17 } });
+
+            dayFromDate.get().modify()->setOriginalDate(core::PartialDateTime{ 2026 });
+            dayFromDate.get().modify()->setDate(core::PartialDateTime{ 2026, 6, 1 });
+            dayFromDate.get().modify()->setAddedTime(Wt::WDateTime{ Wt::WDate{ 2026, 11, 17 } });
+
+            yearArrivedInYear.get().modify()->setDate(core::PartialDateTime{ 2026 });
+            yearArrivedInYear.get().modify()->setAddedTime(Wt::WDateTime{ Wt::WDate{ 2026, 11, 16 }, Wt::WTime{ 20, 59 } });
+
+            monthArrivedInMonth.get().modify()->setDate(core::PartialDateTime{ 2026, 4 });
+            monthArrivedInMonth.get().modify()->setAddedTime(Wt::WDateTime{ Wt::WDate{ 2026, 4, 20 } });
+
+            reissue.get().modify()->setOriginalDate(core::PartialDateTime{ 1995 });
+            reissue.get().modify()->setDate(core::PartialDateTime{ 2026, 10, 1 });
+            reissue.get().modify()->setAddedTime(Wt::WDateTime{ Wt::WDate{ 2026, 10, 2 } });
+
+            yearArrivedLater.get().modify()->setDate(core::PartialDateTime{ 2025 });
+            yearArrivedLater.get().modify()->setAddedTime(Wt::WDateTime{ Wt::WDate{ 2026, 2, 1 } });
+
+            fullDate2025.get().modify()->setDate(core::PartialDateTime{ 2025, 12, 1 });
+            fullDate2025.get().modify()->setAddedTime(Wt::WDateTime{ Wt::WDate{ 2026, 11, 17 } });
+
+            undated.get().modify()->setAddedTime(Wt::WDateTime{ Wt::WDate{ 2026, 11, 17 } });
+        }
+
+        const std::vector<TrackId> expected{
+            yearArrivedInYear.getId(),   // 2026-11-16
+            dayFromDate.getId(),         // 2026-06-01
+            monthArrivedInMonth.getId(), // 2026-04-20
+            dayFromOriginalDate.getId(), // 2026-03-01
+            fullDate2025.getId(),        // 2025-12-01
+            yearArrivedLater.getId(),    // 2025
+            reissue.getId(),             // 1995
+            undated.getId(),             // NULL
+        };
+
+        auto transaction{ session.createReadTransaction() };
+
+        Track::FindParameters params;
+        params.setSortMethod(TrackSortMethod::OriginalDateDescAndRelease);
+
+        // Both query builders: Track::find and the one getSpotifyTracks and getSongsByFilter use.
+        const auto found{ Track::findIds(session, params) };
+        EXPECT_EQ(found.results, expected);
+
+        std::vector<TrackId> advanced;
+        Track::find_advanced(session, params, {}, [&](const Track::pointer& track) { advanced.push_back(track->getId()); });
+        EXPECT_EQ(advanced, expected);
     }
 } // namespace lms::db::tests

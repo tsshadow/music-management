@@ -28,8 +28,8 @@ class InferReleaseDateFromNfoRule(TagRule):
     Gives a label release the best release date the evidence allows, and says where it came from.
 
     Label rips arrive tagged with a year and nothing more, which is too coarse to sort by release
-    date: LMS orders "recently released" on `COALESCE(original_date, date)` as text, so `2026`
-    sorts below every dated 2026 track. The ladder, best first (docs/designs/release-info-enrichment/):
+    date: LMS files such a track under the day it arrived, which can be weeks after the release
+    (docs/designs/release-sort-date/). The ladder, best first (docs/designs/release-info-enrichment/):
 
       1. `deezer`      -- the release date of the album the .nfo links, from `release_store_lookups`
                           (filled by the importer; this rule never goes over the network);

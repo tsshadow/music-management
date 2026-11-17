@@ -134,6 +134,10 @@ def background_workers_enabled() -> bool:
 
 @app.on_event('startup')
 def startup_event():
+    """Set up logging, create missing tables, seed their rows and start the background loops.
+
+    The loops stay off when MUMA_DISABLE_BACKGROUND_WORKERS is set (see background_workers_enabled).
+    """
     setup_logging('music-manager')
     ensure_tables_exist()
     conn = get_db_connection()
@@ -411,6 +415,7 @@ def health_music_mirror(response: Response):
 # svelte-build stage, docroot/spotify). Do not add static-file/UI mounting here.
 @app.get('/')
 def root():
+    """Name the service and say that it serves no UI, only the API."""
     return {'service': 'music-manager', 'status': 'ok', 'message': 'API only, no UI is served here.'}
 
 

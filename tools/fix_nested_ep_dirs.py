@@ -100,10 +100,12 @@ def list_dirs(path: str) -> list[str]:
 
 
 def is_audio(name: str) -> bool:
+    """Whether name ends in one of AUDIO_EXTENSIONS, ignoring case."""
     return name.lower().endswith(AUDIO_EXTENSIONS)
 
 
 def has_audio(names: Sequence[str]) -> bool:
+    """Whether any of names is an audio file."""
     return any(is_audio(name) for name in names)
 
 
@@ -128,6 +130,8 @@ def relative_files(path: str) -> list[str]:
 
 @dataclass
 class Case:
+    """One nested EP folder: both folders, the files in each, and the action classify chose for it."""
+
     outer: str
     inner: str
     outer_files: list[str]
@@ -136,10 +140,12 @@ class Case:
 
     @property
     def unique_inner_files(self) -> list[str]:
+        """The inner files that the outer folder does not hold, by relative path."""
         outer = set(self.outer_files)
         return [name for name in self.inner_files if name not in outer]
 
     def describe(self) -> str:
+        """The case as text for the terminal: the action and both file lists, inner-only files marked with *."""
         unique = set(self.unique_inner_files)
         outer_lines = '\n'.join(f'    {name}' for name in self.outer_files) or '    (none)'
         inner_lines = (
@@ -155,6 +161,8 @@ class Case:
 
 @dataclass
 class Result:
+    """What handling one case did: files moved, name clashes, paths gone from disk and database rows removed."""
+
     moved: list[str] = field(default_factory=list)
     clashes: list[str] = field(default_factory=list)
     vanished: list[str] = field(default_factory=list)
@@ -163,10 +171,12 @@ class Result:
 
     @property
     def db_failed(self) -> bool:
+        """Whether the database cleanup failed (db_deleted is -1)."""
         return self.db_deleted < 0
 
 
 def classify(outer: str, inner: str) -> Case:
+    """Build the Case for inner nested in outer: MOVE_UP, DELETE_DUP or PARTIAL (see MANUAL)."""
     inner_name = os.path.basename(inner)
     outer_files = [name for name in relative_files(outer) if not name.startswith(inner_name + os.sep)]
     inner_files = relative_files(inner)
@@ -283,6 +293,7 @@ class Executor:
         return self._move(case, case.unique_inner_files, delete_rest=True)
 
     def delete_inner(self, case: Case) -> Result:
+        """Delete the inner folder and drop the database rows of its files. A dry run changes nothing."""
         result = Result()
         before = walk_files(case.inner)
         if self.dry_run:
@@ -342,6 +353,7 @@ def auto_answer(case: Case) -> str:
 
 
 def ask(case: Case, read: Callable[[str], str] = input) -> str:
+    """Ask until the answer is one the case allows, or q, and return it."""
     allowed, prompt = PROMPTS[case.action]
     while True:
         answer = read(prompt).strip().lower()
@@ -351,6 +363,7 @@ def ask(case: Case, read: Callable[[str], str] = input) -> str:
 
 
 def resolve_eps_root(override: str | None) -> str:
+    """The EPs root: override, else eps_folder_path from the config, else EPS_PATH or /mnt/music/EPs."""
     if override:
         return override
     try:
@@ -376,12 +389,17 @@ def trigger_lms_scan() -> None:
 
 
 def write_report(path: str, lines: Sequence[str]) -> None:
+    """Write lines to the report file at path, one per line."""
     with open(path, 'w', encoding='utf-8') as handle:
         handle.write('\n'.join(lines) + '\n')
     print(f'Report written to {path}')
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Find the nested EP folders, handle each by answer or --auto, then report and trigger an LMS scan.
+
+    Returns 1 when the EPs root does not exist, else 0.
+    """
     parser = argparse.ArgumentParser(description='Repair EP folders that are one directory too deep.')
     parser.add_argument('--eps-root', help='EPs root directory (default: eps_folder_path from config)')
     parser.add_argument('--label', help='Only scan this label directory (the music mount is slow)')

@@ -13,6 +13,7 @@ from services.music_manager.routers.users import notify_server_sync_users
 
 
 def set_password(username, password):
+    """Set the password of `username` and have LMS sync users; False when the user is missing or the write fails."""
     conn = get_db_connection()
     if not conn:
         print("Error: Could not connect to the database.")

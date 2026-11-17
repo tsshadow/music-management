@@ -26,6 +26,8 @@ require_rules_manage = require_permission('rules.manage')
 
 
 class TaggerManager:
+    """Runs the tagger for the API and the loop, one round or one file at a time behind a single lock."""
+
     def __init__(self):
         self.tagger = Tagger()
         self._lock = threading.Lock()
@@ -68,11 +70,13 @@ class TaggerManager:
             logger.error('BPM tag writeback failed: %s', e)
 
     def stop(self):
+        """Ask the running round to stop; it stops at the next point where the tagger checks."""
         logger.info('Requesting to stop tagging operation')
         self.tagger.stop_requested = True
 
     @property
     def stopping(self) -> bool:
+        """Whether a round is still running after a stop was asked."""
         return self._lock.locked() and self.tagger.stop_requested
 
     #: How long restart() waits for the running round to let go. A stop lands within one
@@ -98,6 +102,7 @@ class TaggerManager:
         self.run_full(walk=False)
 
     def tag_single(self, path: str | Path, extra_info=None):
+        """Tag one file under the tagger lock, then tell LMS to read its folder; returns the tagged song."""
         with self._lock:
             logger.info('Processing single file tag request: %s', path)
             result = TagSingleFile(path, extra_info=extra_info)
@@ -115,11 +120,13 @@ tagger_manager = TaggerManager()
 
 @router.get('/health')
 async def health():
+    """Report that the tagger answers, and whether a round is running."""
     return {'status': 'OK', 'busy': tagger_manager._lock.locked()}
 
 
 @router.post('/tag/all')
 async def api_tag_all(background_tasks: BackgroundTasks, _auth: dict = Depends(require_rules_manage)):
+    """Start a full round, queue and folder walk, in the background; 409 when a round is running."""
     if tagger_manager._lock.locked():
         raise HTTPException(status_code=409, detail='A tagging operation is already in progress')
     background_tasks.add_task(tagger_manager.run_full, True)
@@ -128,6 +135,7 @@ async def api_tag_all(background_tasks: BackgroundTasks, _auth: dict = Depends(r
 
 @router.post('/tag/stop')
 async def api_tag_stop(_auth: dict = Depends(require_rules_manage)):
+    """Ask the running round to stop; says so when no round is running."""
     if not tagger_manager._lock.locked():
         return {'message': 'No tagging operation in progress'}
     tagger_manager.stop()
@@ -136,6 +144,7 @@ async def api_tag_stop(_auth: dict = Depends(require_rules_manage)):
 
 @router.post('/tag/file')
 def api_tag_file(path: str = Query(...), _auth: dict = Depends(require_rules_manage)):
+    """Tag one library file now and tell LMS to read its folder; waits while a round holds the lock."""
     # Plain `def`: tag_single waits for the tagger lock, which a running round can hold for
     # a long time, and an `async def` waiting on a threading.Lock stalls every other request.
     path = require_library_file(path)
@@ -172,6 +181,7 @@ def run_retag():
 
 @router.post('/retag/run')
 async def api_retag_run(background_tasks: BackgroundTasks, _auth: dict = Depends(require_rules_manage)):
+    """Start run_retag in the background: the retag queue, then a scan; 409 when a round is running."""
     if tagger_manager._lock.locked():
         raise HTTPException(status_code=409, detail='Tagging already in progress')
     background_tasks.add_task(run_retag)

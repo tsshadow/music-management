@@ -76,6 +76,7 @@ def root() -> str | None:
 
 
 def retention_days() -> int:
+    """Days a quarantined file is kept, from quarantine_retention_days; 30 when unset or invalid."""
     try:
         days = int(getattr(Settings(), 'quarantine_retention_days', 30))
     except (TypeError, ValueError):

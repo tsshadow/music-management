@@ -30,6 +30,8 @@ router = APIRouter(tags=['management'])
 
 
 class ArtistGenreRule(BaseModel):
+    """The body of POST /rules/artist-genres: the artist name and the genre id to file its tracks under."""
+
     artist_name: str
     genre_id: int
 
@@ -58,6 +60,8 @@ class GenreDecisionRequest(BaseModel):
 
 
 class LabelGenreRule(BaseModel):
+    """The body of POST /rules/label-genres: the label name and the genre id to file its tracks under."""
+
     label_name: str
     genre_id: int
 
@@ -102,6 +106,7 @@ require_admin_role = require_admin()
 
 @router.get('/rules')
 def get_genre_rules(_auth: dict = Depends(verify_api_key)):
+    """The approved genres and the ignored genre names, for the tagger page and the playlist filters."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -124,6 +129,7 @@ def get_genre_rules(_auth: dict = Depends(verify_api_key)):
 
 @router.get('/artists')
 def search_artists(q: str = '', _auth: dict = Depends(verify_api_key)):
+    """Up to 50 library artists whose name contains q, with their ids."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -137,6 +143,7 @@ def search_artists(q: str = '', _auth: dict = Depends(verify_api_key)):
 
 @router.get('/labels')
 def search_labels(q: str = '', _auth: dict = Depends(verify_api_key)):
+    """Up to 50 library labels whose name contains q, with their ids."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -357,6 +364,7 @@ def get_config(auth: dict = Depends(verify_api_key)):
 
 @router.get('/stats')
 def get_stats_proxy(_auth: dict = Depends(verify_api_key)):
+    """The same library statistics as GET /api/stats."""
     from services.music_manager.routers.stats import get_stats
 
     return get_stats(_auth)
@@ -421,6 +429,7 @@ def get_logs(name: str, tail: int = 200, _auth: dict = Depends(require_admin_rol
 
 @router.get('/system/activity')
 def get_activity(limit: int = 20, _auth: dict = Depends(verify_api_key)):
+    """The newest tracks in the library and the newest tracks with an ML genre, at most limit of each."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -443,16 +452,19 @@ def get_activity(limit: int = 20, _auth: dict = Depends(verify_api_key)):
 
 @router.get('/notes')
 def get_notes(_auth: dict = Depends(verify_api_key)):
+    """The release notes and the changelog."""
     return {'release_notes': get_release_notes(), 'changelog': get_changelog()}
 
 
 @router.get('/all-notes')
 def get_all_notes(_auth: dict = Depends(verify_api_key)):
+    """The release notes and the changelog; the same reply as GET /notes."""
     return {'release_notes': get_release_notes(), 'changelog': get_changelog()}
 
 
 @router.get('/versions')
 def get_versions(_auth: dict = Depends(verify_api_key)):
+    """The version of each MuMa service; all run one release, so all are the same."""
     version = get_version()
     return {
         'music-manager': version,
@@ -466,6 +478,7 @@ def get_versions(_auth: dict = Depends(verify_api_key)):
 
 @router.get('/soundcloud')
 def get_soundcloud_accounts(_auth: dict = Depends(verify_api_key)):
+    """The SoundCloud accounts the downloader follows, with their names and SoundCloud ids."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -479,6 +492,7 @@ def get_soundcloud_accounts(_auth: dict = Depends(verify_api_key)):
 
 @router.post('/soundcloud')
 def add_soundcloud_account(req: dict[str, Any] = Body(...), _auth: dict = Depends(require_admin_role)):
+    """Add a SoundCloud account to follow, or change the SoundCloud id of one by that name. Admin only."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -496,6 +510,7 @@ def add_soundcloud_account(req: dict[str, Any] = Body(...), _auth: dict = Depend
 
 @router.delete('/soundcloud/{name}')
 def delete_soundcloud_account(name: str, _auth: dict = Depends(require_admin_role)):
+    """Stop following a SoundCloud account. Admin only."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -510,6 +525,7 @@ def delete_soundcloud_account(name: str, _auth: dict = Depends(require_admin_rol
 
 @router.get('/youtube')
 def get_youtube_accounts(_auth: dict = Depends(verify_api_key)):
+    """The YouTube channels the downloader follows, with download type, active flag and minimum duration."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -533,6 +549,7 @@ YOUTUBE_DEFAULT_MIN_DURATION = {'audio': 60, 'video': 1200}
 
 @router.post('/youtube')
 def add_youtube_account(req: dict[str, Any] = Body(...), _auth: dict = Depends(require_admin_role)):
+    """Add a YouTube channel as an audio or video source; a row that exists stays as it is. Admin only."""
     download_type = req.get('download_type') or 'audio'
     if download_type not in YOUTUBE_DOWNLOAD_TYPES:
         raise HTTPException(status_code=400, detail=f'download_type must be one of {YOUTUBE_DOWNLOAD_TYPES}')
@@ -749,6 +766,7 @@ def show_key(value: str | None, what: str) -> str:
 
 
 def load_podcast(cursor, podcast_id: int) -> dict:
+    """The id and name of a podcast row; 404 when there is none with that id."""
     cursor.execute('SELECT id, name FROM rules_podcasts WHERE id = %s', (podcast_id,))
     row = cursor.fetchone()
     if not row:
@@ -1010,6 +1028,7 @@ def get_artist_genre_rules(_auth: dict = Depends(verify_api_key)):
 
 @router.post('/rules/artist-genres')
 def add_artist_genre_rule(rule: ArtistGenreRule, _auth: dict = Depends(require_rules_manage)):
+    """Add an artist genre rule and mark the artist's files for a retag."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -1028,6 +1047,7 @@ def add_artist_genre_rule(rule: ArtistGenreRule, _auth: dict = Depends(require_r
 
 @router.delete('/rules/artist-genres/{rule_id}')
 def delete_artist_genre_rule(rule_id: int, _auth: dict = Depends(require_rules_manage)):
+    """Delete an artist genre rule by id and mark the artist's files for a retag."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -1077,6 +1097,7 @@ def get_label_genre_rules(_auth: dict = Depends(verify_api_key)):
 
 @router.post('/rules/label-genres')
 def add_label_genre_rule(rule: LabelGenreRule, _auth: dict = Depends(require_rules_manage)):
+    """Add a label genre rule and mark the label's files for a retag."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -1095,6 +1116,7 @@ def add_label_genre_rule(rule: LabelGenreRule, _auth: dict = Depends(require_rul
 
 @router.delete('/rules/label-genres/{rule_id}')
 def delete_label_genre_rule(rule_id: int, _auth: dict = Depends(require_rules_manage)):
+    """Delete a label genre rule by id and mark the label's files for a retag."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500)
@@ -1136,6 +1158,7 @@ def trigger_lb_import_proxy(
 
 @router.post('/tagger/rescan')
 def trigger_tagger_rescan(_auth: dict = Depends(require_rules_manage)):
+    """Mark every file for a retag by the tagger."""
     helper = ProcessedFilesHelper()
     # With its reason: this is bulk, and the queue serves every decision before it.
     helper.mark_for_rescan(reason='rescan_all')

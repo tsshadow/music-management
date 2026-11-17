@@ -62,6 +62,7 @@ def probe_resolution(path: str) -> str:
 
 
 def scan(folder: str, probe: bool = True) -> list[dict]:
+    """Every video file under folder, sorted by path, with size, fragment and placeholder flags and resolution."""
     findings = []
     for root, _dirs, files in os.walk(folder):
         for name in files:
@@ -87,6 +88,7 @@ def scan(folder: str, probe: bool = True) -> list[dict]:
 
 
 def main() -> None:
+    """Print the stray video files under --folder with their sizes and flags, and the totals."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         '--folder',

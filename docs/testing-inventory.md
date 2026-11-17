@@ -27,7 +27,7 @@
 - Test: `pytest` (root `pytest.ini`: `pythonpath = services .`, patterns `*Test.py` / `test_*.py`)
   - Tests: `services/music_manager/tests/` (one module per router and worker), run by
     `scripts/test/music-management-unit.sh`
-- Lint: `.pylintrc` (root), disables e.g. `missing-docstring`, `import-error`; `scripts/lint.sh` re-enables the function and class docstring checks for the strictly type-checked modules and fails on any finding there. `tools/pylint_plugins/muma_test_layout.py` (loaded by `.pylintrc`) turns off `wrong-import-position`, `import-outside-toplevel` and `redefined-outer-name` in test files only
+- Lint: `.pylintrc` (root), disables e.g. `missing-module-docstring`, `import-error`; the function and class docstring checks are on, and `scripts/lint.sh` fails on any finding of them. `tools/pylint_plugins/muma_test_layout.py` (loaded by `.pylintrc`) turns off `wrong-import-position`, `import-outside-toplevel`, `redefined-outer-name` and the two docstring checks in test files only
 - Env vars: `DB_HOST/PORT/USER/PASS/DB`, `API_KEY`, `AUTH_SERVICE_URL`, `MUMA_SERVER_HOSTS`, `MUMA_SERVER_SUBSONIC_API_KEY`, `NOTIFY_URL`, `STORAGE_PATH`, `PYTHONPATH`
 - Schema: declared in `services/common/schema_tables.py`; each deploy runs `services/common/schema_reconcile.py`, which adds what is missing
 - External dependencies: MariaDB, music-management-server (Subsonic API), ntfy.sh, Spotify/Last.fm (artist images)

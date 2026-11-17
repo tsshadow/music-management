@@ -74,6 +74,7 @@ JUNK_PATTERNS = [
 
 
 def is_junk(value):
+    """Whether value is no genre at all: shorter than two characters or matching one of JUNK_PATTERNS."""
     val_lower = value.lower().strip()
     if len(val_lower) < 2:
         return True
@@ -81,6 +82,7 @@ def is_junk(value):
 
 
 def get_correction(value):
+    """The genre that CORRECTIONS maps value to, or None when it has no entry."""
     val_lower = value.lower().strip()
     # Direct match in corrections
     if val_lower in CORRECTIONS:
@@ -93,18 +95,23 @@ def get_correction(value):
 
 
 class MockHelper:
+    """In-memory stand-in for the genre table helpers, so a dry run writes nothing to the database."""
+
     def __init__(self, table):
         self.table = table
         self.data = {}
         self.ignored = set()
 
     def get_corrected_or_exists(self, key):
+        """The corrected genre stored for key, or False when key is unknown."""
         return self.data.get(key, False)
 
     def exists(self, key):
+        """Whether key is on the ignore list."""
         return key in self.ignored
 
     def add(self, key, corrected=None):
+        """Store key: on the ignore list for rules_ignored_genres, else with its correction (key itself if none)."""
         if self.table == 'rules_ignored_genres':
             self.ignored.add(key)
         else:
@@ -113,6 +120,12 @@ class MockHelper:
 
 
 def process_genres(json_file=None, dry_run=True, interactive=False):
+    """Sort each genre from json_file, else from the backlog table, into ignored, corrected or valid.
+
+    The backlog is read only when there is no json_file and dry_run is off. Unless dry_run,
+    writes the outcome to the genre tables and removes the genre from the backlog.
+    With interactive, asks for each genre the rules do not settle. Returns the genres per outcome.
+    """
     genres_list = []
     if json_file:
         with open(json_file, encoding='utf-8') as f:

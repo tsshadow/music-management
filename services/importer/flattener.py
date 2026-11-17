@@ -56,6 +56,11 @@ class Flattener:
         self.settings = Settings()
 
     def run(self, dry_run=False):
+        """Lift the releases out of every settled multipack folder in the import queue.
+
+        Repeats up to MAX_PASSES times, so a pack inside a pack is flattened as well. With `dry_run` it only logs what
+        it would move.
+        """
         logging.info('Starting Flatten Step')
         for _ in range(MAX_PASSES):
             try:

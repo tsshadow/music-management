@@ -71,10 +71,14 @@ def _max_retag_files() -> int:
 
 
 class MbidRequest(BaseModel):
+    """The body of a MusicBrainz id change; None or empty clears the id."""
+
     mbid: str | None = None
 
 
 class ExternalIdRequest(BaseModel):
+    """The body of an external id change: the source, the id there, an optional link and whether it is checked."""
+
     source: str
     external_id: str
     external_url: str | None = None
@@ -82,30 +86,44 @@ class ExternalIdRequest(BaseModel):
 
 
 class AliasRequest(BaseModel):
+    """The body of POST /artists/{name}/aliases: one other spelling of the artist."""
+
     alias: str
 
 
 class GenreRuleRequest(BaseModel):
+    """The body of a genre rule: the id of the approved genre to file the tracks under."""
+
     genre_id: int
 
 
 class ParentLabelRequest(BaseModel):
+    """The body of PUT /labels/{name}/parent: the parent label id, or None to clear it."""
+
     parent_label_id: int | None = None
 
 
 class CatidRequest(BaseModel):
+    """The body of POST /labels/{name}/catids: one catalogue number prefix."""
+
     catid: str
 
 
 class ParentGenresRequest(BaseModel):
+    """The body of PUT /genres/{name}/parents: the full list of parent genre names."""
+
     parents: list[str] = []
 
 
 class HardnessRequest(BaseModel):
+    """The body of PUT /genres/{name}/hardness: 0-100, or None to clear it."""
+
     hardness: int | None = None
 
 
 class RetagRequest(BaseModel):
+    """The body of POST /retag: an artist or a label, by name, whose files to retag."""
+
     scope: Literal['artist', 'label']
     name: str
 
@@ -237,6 +255,7 @@ def set_artist_mbid(name: str, request: MbidRequest, _auth: dict = WRITE):
 
 @router.put('/artists/{name}/external-ids')
 def set_artist_external_id(name: str, request: ExternalIdRequest, _auth: dict = WRITE):
+    """Store an id of the artist at an external source (Deezer, MusicBrainz, ...); 404 for an unknown artist."""
     source = request.source.strip().lower()
     external_id = request.external_id.strip()
     if not source or not external_id:
@@ -255,6 +274,7 @@ def set_artist_external_id(name: str, request: ExternalIdRequest, _auth: dict = 
 
 @router.delete('/artists/{name}/external-ids/{source}')
 def delete_artist_external_id(name: str, source: str, _auth: dict = WRITE):
+    """Remove the artist's id at one external source; 404 for an unknown artist."""
     conn = _connect()
     try:
         with conn.cursor() as cursor:
@@ -271,6 +291,7 @@ def delete_artist_external_id(name: str, source: str, _auth: dict = WRITE):
 
 @router.post('/artists/{name}/aliases')
 def add_artist_alias(name: str, request: AliasRequest, _auth: dict = WRITE):
+    """Add another spelling of the artist; 400 for an empty alias or the name itself, 404 for an unknown artist."""
     alias = request.alias.strip()
     if not alias:
         raise HTTPException(status_code=400, detail='An alias cannot be empty')
@@ -295,6 +316,7 @@ def add_artist_alias(name: str, request: AliasRequest, _auth: dict = WRITE):
 
 @router.delete('/artists/{name}/aliases/{alias}')
 def delete_artist_alias(name: str, alias: str, _auth: dict = WRITE):
+    """Remove one spelling of the artist; 404 for an unknown artist."""
     conn = _connect()
     try:
         with conn.cursor() as cursor:
@@ -335,6 +357,7 @@ def add_artist_genre(name: str, request: GenreRuleRequest, _auth: dict = WRITE):
 
 @router.delete('/artists/{name}/genres/{genre_id}')
 def delete_artist_genre(name: str, genre_id: int, _auth: dict = WRITE):
+    """Remove one artist genre rule and mark the artist's files for a retag; the reply gives both counts."""
     conn = _connect()
     try:
         with conn.cursor() as cursor:
@@ -400,6 +423,7 @@ def list_labels(q: str | None = None, limit: int = 200, offset: int = 0, _auth: 
 
 @router.get('/labels/{name}')
 def get_label(name: str, _auth: dict = READ):
+    """Everything the label edit page shows; a label the library has not seen gets nulls, not a 404."""
     conn = _connect()
     try:
         with conn.cursor() as cursor:
@@ -503,6 +527,7 @@ def get_label_catalog(name: str, _auth: dict = READ):
 
 @router.put('/labels/{name}/mbid')
 def set_label_mbid(name: str, request: MbidRequest, _auth: dict = WRITE):
+    """Set or clear the MusicBrainz id of a label, and its MusicBrainz external id with it; 404 for an unknown label."""
     mbid = rules.parse_mbid(request.mbid)
     conn = _connect()
     try:
@@ -556,6 +581,7 @@ def set_label_parent(name: str, request: ParentLabelRequest, _auth: dict = WRITE
 
 @router.put('/labels/{name}/external-ids')
 def set_label_external_id(name: str, request: ExternalIdRequest, _auth: dict = WRITE):
+    """Store an id of the label at an external source (Discogs, MusicBrainz, ...); 404 for an unknown label."""
     source = request.source.strip().lower()
     external_id = request.external_id.strip()
     if not source or not external_id:
@@ -574,6 +600,7 @@ def set_label_external_id(name: str, request: ExternalIdRequest, _auth: dict = W
 
 @router.delete('/labels/{name}/external-ids/{source}')
 def delete_label_external_id(name: str, source: str, _auth: dict = WRITE):
+    """Remove the label's id at one external source; 404 for an unknown label."""
     conn = _connect()
     try:
         with conn.cursor() as cursor:
@@ -617,6 +644,7 @@ def add_label_catid(name: str, request: CatidRequest, _auth: dict = WRITE):
 
 @router.delete('/labels/{name}/catids/{catid}')
 def delete_label_catid(name: str, catid: str, _auth: dict = WRITE):
+    """Remove one catalogue number prefix from the label."""
     conn = _connect()
     try:
         with conn.cursor() as cursor:
@@ -631,6 +659,7 @@ def delete_label_catid(name: str, catid: str, _auth: dict = WRITE):
 
 @router.post('/labels/{name}/genres')
 def add_label_genre(name: str, request: GenreRuleRequest, _auth: dict = WRITE):
+    """File every track of this label under a genre, and mark its files for a retag; the reply gives both counts."""
     conn = _connect()
     try:
         with conn.cursor() as cursor:
@@ -647,6 +676,7 @@ def add_label_genre(name: str, request: GenreRuleRequest, _auth: dict = WRITE):
 
 @router.delete('/labels/{name}/genres/{genre_id}')
 def delete_label_genre(name: str, genre_id: int, _auth: dict = WRITE):
+    """Remove one label genre rule and mark the label's files for a retag; the reply gives both counts."""
     conn = _connect()
     try:
         with conn.cursor() as cursor:

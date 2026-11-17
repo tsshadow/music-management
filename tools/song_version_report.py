@@ -67,6 +67,7 @@ def summarize(rows: list[dict]) -> dict:
 
 
 def main() -> int:
+    """Print the song-version grouping report as JSON; exit code 1 without a database connection."""
     from services.music_manager.database import get_db_connection
 
     conn = get_db_connection()

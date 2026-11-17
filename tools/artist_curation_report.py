@@ -198,6 +198,10 @@ def write_proposals(results, path):
 
 
 def main():
+    """Analyse the artist names from a CSV or the database and print the proposals; returns the exit code.
+
+    With `--out` every proposal is also written to a CSV.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--csv', help='CSV export with name, tracks, sources')

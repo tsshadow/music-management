@@ -8,6 +8,8 @@ s = Settings()
 
 
 class GenericSong(BaseSong):
+    """A file from no label or download source (Livesets, Podcasts, the import queue), tagged with the generic rules."""
+
     def __init__(self, path):
         super().__init__(path)
         self._catalog_number = None
@@ -23,6 +25,7 @@ class GenericSong(BaseSong):
         super().parse()
 
     def calculate_copyright(self):
+        """Copyright as "<album artist> (<year>)"; the publisher without a date, None without an album artist."""
         album_artist = self.album_artist()
         date = self.date()
         year = str(date)[0:4]

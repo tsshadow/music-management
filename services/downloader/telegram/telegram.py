@@ -233,6 +233,7 @@ class TelegramDownloader:
             await self._download_channel(client, channel, limit)
 
     def run(self, channel: str, limit: int | None = None):
+        """Download the new media of one channel when it is due; a flood wait parks the source."""
         if not self.output_folder or not self.api_id or (not self.api_hash):
             logging.warning('Telegram is not configured; skipping run().')
             return

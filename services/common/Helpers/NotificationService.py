@@ -13,6 +13,8 @@ DEFAULT_SOURCE = 'music-manager'
 
 
 class NotificationService:
+    """Reports milestones as INFO events under one source, through the event service."""
+
     def __init__(self, source: str = DEFAULT_SOURCE) -> None:
         self._source = source
 

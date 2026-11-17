@@ -7,6 +7,7 @@ load_dotenv()
 
 
 def check():
+    """Print every row of rules_genre_backlog, with the row count."""
     engine = create_engine(database_url())
 
     with engine.connect() as conn:

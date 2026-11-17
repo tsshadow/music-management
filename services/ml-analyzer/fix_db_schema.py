@@ -4,6 +4,7 @@ from sqlalchemy import inspect, text
 
 
 def fix_schema():
+    """Add the columns the ML analyzer needs to its two tables when they are missing; a missing table is skipped."""
     load_dotenv()
     analyzer = TrackAnalyzer()
     if analyzer.engine is None:

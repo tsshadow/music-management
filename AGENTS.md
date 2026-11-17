@@ -491,13 +491,13 @@ To maintain high code quality, the system employs an automated test suite:
   type check. Each unit job waits for the format and lint jobs of its own component only
   (`needs:`), not for the whole stage, so a red lint job in one component does not stop the
   tests of another (`server:unit` does not wait for clang-tidy; issue #262):
-    - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint, threshold 9.87. On a full
-      run it also fails any module on the strict type-check list that has an undocumented public
-      function or class (rule 5 below); `.pylintrc` still disables those checks for the rest.
-      In test files only (a `tests/` directory, `test_*.py`, `*Test.py`, `conftest.py`) the
-      plugin `tools/pylint_plugins/muma_test_layout.py` turns off `wrong-import-position`,
-      `import-outside-toplevel` and `redefined-outer-name`: a test imports after its mock_base
-      stubs and names arguments after pytest fixtures. Production code keeps all three.
+    - `./scripts/lint.sh` — ruff (config in `pyproject.toml`) + pylint, threshold 9.87. It also
+      fails on one undocumented public function or class outside a test file, whatever the score
+      (rule 5 below, issue #42). In test files only (a `tests/` directory, `test_*.py`,
+      `*Test.py`, `conftest.py`) the plugin `tools/pylint_plugins/muma_test_layout.py` turns off
+      `wrong-import-position`, `import-outside-toplevel` and `redefined-outer-name` (a test
+      imports after its mock_base stubs and names arguments after pytest fixtures) and the two
+      docstring checks (a test's name says what it checks). Production code keeps all five.
     - `./scripts/ci/public-check.sh` — `public:check`: gitleaks over the working tree plus the
       patterns in `scripts/ci/public-patterns.txt` (owner names, personal hosts,
       private LAN addresses; the Android package and the contact address pass). A hit fails the pipeline;
@@ -630,7 +630,8 @@ rule 11).
    [docs/designs/README.md](docs/designs/README.md) for the process and
    [docs/designs/authentication/](docs/designs/authentication/) for a worked example.
 5. **Every function/class/component has a description**: a docstring or comment stating its purpose — no
-   undocumented public function, class, or Svelte component.
+   undocumented public function, class, or Svelte component. Test functions and classes are exempt:
+   the test's name is its description. `scripts/lint.sh` enforces this for Python.
 6. **Frontend is Svelte**: `services/frontend` and the LMS-bundled UI stay Svelte + Tailwind, following
    [docs/styleguide.md](docs/styleguide.md); no other frontend framework is introduced.
 7. **Cross-app API changes are atomic**: a change to an API contract shared between apps (e.g.

@@ -7,6 +7,7 @@ load_dotenv()
 
 
 def describe():
+    """Print the DESCRIBE output of the library tables and the ML feature tables."""
     engine = create_engine(database_url())
 
     tables = ["library_tracks", "library_media_files", "library_track_audio_features", "library_track_ml_labels"]

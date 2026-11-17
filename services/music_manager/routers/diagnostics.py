@@ -19,6 +19,8 @@ CRASH_STATUSES = ('new', 'analyzing', 'mr_open', 'done', 'failed')
 
 
 class CrashReportCreate(BaseModel):
+    """The body of POST /crash-reports: the device, the app build and the logs the app sends after a crash."""
+
     device_model: str
     os_version: str
     app_version_name: str
@@ -29,6 +31,8 @@ class CrashReportCreate(BaseModel):
 
 
 class CrashReportStatusUpdate(BaseModel):
+    """The body of PATCH /crash-reports/{report_id}/status: the new triage status of the report."""
+
     status: Literal['new', 'analyzing', 'mr_open', 'done', 'failed']
 
 
@@ -48,6 +52,10 @@ def _require_system(auth: dict) -> None:
 
 @router.post('/crash-reports')
 def create_crash_report(report: CrashReportCreate, auth: dict = Depends(verify_api_key)):
+    """Store a crash report from the app and return its id.
+
+    Then calls crash_hook_url, when set, with that id; a failed call is ignored.
+    """
     user_id = (auth.get('user') or {}).get('id')
     stacktrace_hash = None
     if report.stacktrace_text:
@@ -91,6 +99,7 @@ def create_crash_report(report: CrashReportCreate, auth: dict = Depends(verify_a
 
 @router.get('/crash-reports/{report_id}')
 def get_crash_report(report_id: int, auth: dict = Depends(verify_api_key)):
+    """Return one stored crash report. Needs the system key; 404 when the id is unknown."""
     _require_system(auth)
     conn = get_db_connection()
     if not conn:
@@ -108,6 +117,7 @@ def get_crash_report(report_id: int, auth: dict = Depends(verify_api_key)):
 
 @router.patch('/crash-reports/{report_id}/status')
 def update_crash_report_status(report_id: int, update: CrashReportStatusUpdate, auth: dict = Depends(verify_api_key)):
+    """Set the triage status of one crash report. Needs the system key; 404 when the id is unknown."""
     _require_system(auth)
     conn = get_db_connection()
     if not conn:

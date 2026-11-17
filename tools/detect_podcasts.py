@@ -94,15 +94,18 @@ class Series:
     episodes: list[str] = field(default_factory=list)
 
     def episode_span(self) -> str:
+        """The lowest and highest numeric episode as "first-last", or "?" when no episode is a number."""
         numbers = sorted({int(e) for e in self.episodes if e.isdigit()})
         return f'{numbers[0]}-{numbers[-1]}' if numbers else '?'
 
 
 def is_audio(path: str) -> bool:
+    """Whether the file extension is one of AUDIO_EXTENSIONS."""
     return os.path.splitext(path)[1].lower() in AUDIO_EXTENSIONS
 
 
 def is_excluded(path: str) -> bool:
+    """Whether any folder in the path is one of EXCLUDED_ROOTS."""
     return any(part in EXCLUDED_ROOTS for part in path.split('/'))
 
 
@@ -215,6 +218,10 @@ def apply_to_database(series_list, connector=None) -> dict:
 
 
 def main(argv=None):
+    """Print the candidate shows in the library and return the exit code.
+
+    With `--apply` they are also filed in rules_podcasts as undecided.
+    """
     parser = argparse.ArgumentParser(description='Detect radio shows and podcast series in the library.')
     parser.add_argument('--path', help='folder to scan; defaults to the configured music folder')
     parser.add_argument('--from-list', dest='from_list', help='read paths from a file instead of walking a folder')

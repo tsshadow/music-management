@@ -160,6 +160,7 @@ def restore(defaults_path: str, creds: dict[str, str], dump_path: Path, database
 
 
 def restored_counts(defaults_path: str, creds: dict[str, str], database: str) -> dict[str, int]:
+    """The row count of every base table in database, read with one UNION ALL query."""
     listing = _run_sql(
         defaults_path,
         creds,
@@ -201,6 +202,10 @@ def compare(recorded: dict[str, int], restored: dict[str, int]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Restore the newest dump into a throwaway database and compare its row counts with latest.json.
+
+    Returns 0 when they match, else 1 after an alert. Drops the copy afterwards unless --keep.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--destination', help='override BACKUP_PATH')
     parser.add_argument('--keep', action='store_true', help='leave the restored database in place for inspection')

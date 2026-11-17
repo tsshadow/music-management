@@ -34,10 +34,14 @@ GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID')
 
 
 class GoogleAuthRequest(BaseModel):
+    """The body of a Google sign-in: the ID token the Google client gave the app."""
+
     id_token: str
 
 
 class RequestReview(BaseModel):
+    """The body of an approve, reject or unapprove: an optional reason, an account to link and a display name."""
+
     reason: str | None = None
     link_user_id: int | None = None
     display_name: str | None = None
@@ -219,6 +223,7 @@ def create_access_request(req: GoogleAuthRequest):
 
 @router.get('/user-requests')
 def list_user_requests(status: str | None = None, auth: dict = Depends(require_permission('user-requests.read'))):
+    """Every access request, newest first, or only those with the given status."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500, detail='Database connection failed')
@@ -350,6 +355,7 @@ def reject_user_request(
     body: RequestReview = RequestReview(),
     auth: dict = Depends(require_permission('user-requests.reject')),
 ):
+    """Reject a pending access request and record it in the audit log; 404 if unknown, 400 if not pending."""
     conn = get_db_connection()
     if not conn:
         raise HTTPException(status_code=500, detail='Database connection failed')

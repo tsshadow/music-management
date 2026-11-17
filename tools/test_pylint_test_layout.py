@@ -1,7 +1,7 @@
 """Tests for tools/pylint_plugins/muma_test_layout.py.
 
-The plugin turns off three import-layout checks in test files and leaves them
-on in production code. Pylint is a development tool (requirements-dev.txt), so
+The plugin turns off three import-layout checks and the two docstring checks
+in test files and leaves them on in production code. Pylint is a development tool (requirements-dev.txt), so
 these tests skip where it is not installed.
 """
 
@@ -73,7 +73,22 @@ def test_is_test_file_rejects_other_files(path):
     assert not is_test_file(path)
 
 
-def _symbols(path, monkeypatch):
+# A function and a class without a docstring: one finding per docstring check.
+UNDOCUMENTED = '''"""Sample module."""
+
+
+def helper():
+    return 1
+
+
+class Sample:
+    pass
+'''
+
+DOCSTRING_CHECKS = {'missing-function-docstring', 'missing-class-docstring'}
+
+
+def _symbols(path, monkeypatch, checked=CHECKED):
     """Run pylint with the plugin on ``path`` and return the symbols it reports."""
     monkeypatch.syspath_prepend(str(PLUGIN_DIR))
     reporter = CollectingReporter()
@@ -83,7 +98,7 @@ def _symbols(path, monkeypatch):
             '--rcfile=/dev/null',
             '--load-plugins=muma_test_layout',
             '--disable=all',
-            f'--enable={",".join(sorted(CHECKED))},muma-test-layout',
+            f'--enable={",".join(sorted(checked))},muma-test-layout',
             '--score=n',
         ],
         reporter=reporter,
@@ -107,3 +122,20 @@ def test_plugin_keeps_layout_checks_in_production_code(tmp_path, monkeypatch):
     path.write_text(SOURCE, encoding='utf-8')
 
     assert _symbols(path, monkeypatch) >= CHECKED
+
+
+def test_plugin_silences_docstring_checks_in_a_test_file(tmp_path, monkeypatch):
+    """A test file needs no docstring on its functions and classes."""
+    path = tmp_path / 'tests' / 'test_sample.py'
+    path.parent.mkdir()
+    path.write_text(UNDOCUMENTED, encoding='utf-8')
+
+    assert not _symbols(path, monkeypatch, DOCSTRING_CHECKS) & DOCSTRING_CHECKS
+
+
+def test_plugin_keeps_docstring_checks_in_production_code(tmp_path, monkeypatch):
+    """The same source outside a test file gets both docstring findings."""
+    path = tmp_path / 'sample.py'
+    path.write_text(UNDOCUMENTED, encoding='utf-8')
+
+    assert _symbols(path, monkeypatch, DOCSTRING_CHECKS) >= DOCSTRING_CHECKS

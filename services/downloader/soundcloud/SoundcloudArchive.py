@@ -18,6 +18,7 @@ class SoundcloudArchive:
 
     @staticmethod
     def exists(account: str, video_id: str) -> bool:
+        """Whether the archive holds video_id for account; False when the database cannot be read."""
         try:
             with DatabaseConnector().connection() as conn, conn.cursor() as cursor:
                 cursor.execute(

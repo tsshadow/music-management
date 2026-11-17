@@ -7,6 +7,7 @@ load_dotenv()
 
 
 def describe_table(table_name):
+    """Print the columns of table_name, as DESCRIBE gives them, from the database in the environment."""
     host = os.getenv("DB_HOST", "db")
     port = int(os.getenv("DB_PORT", "3306"))
     user = os.getenv("DB_USER", "music-management")

@@ -180,6 +180,10 @@ class LmsScanTrigger:
             logging.info('LMS on %s answers scan requests again', host)
 
     def notify(self, paths: Iterable) -> None:
+        """Queue a scan of these paths on every LMS; returns at once and never raises.
+
+        Paths outside the library are left out. When the queue is full, the oldest batch is dropped to make room.
+        """
         try:
             relative = [p for p in (self._to_library_relative(str(path)) for path in paths) if p]
         except Exception as e:  # a notification must never break the move that triggered it

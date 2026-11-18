@@ -61,8 +61,8 @@ The length of a mix (100 songs) stays one server setting for all mixes.
 | The listener has 10 mixes | The "+" tile is gone. The heading says "10 van 10". |
 | The listener deletes a mix | The sheet asks "Mix verwijderen?" first. After yes, the tile is gone everywhere. |
 | The listener deleted all six starting mixes and wants them back | The "+" sheet offers the starting mixes as choices ("Zachter", "Middenin", "Harder", "Artiest van de dag", "Label van de dag", "Oude hitjes"). |
-| The listener drags a tile to another place | Home and the car list the mixes in the new order. |
-| A setting leaves fewer songs than the mix length | The mix plays what there is, as an empty band does today. The tile shows "Weinig nummers" when it has fewer than 15. |
+| The listener moves a mix forward or back in its editor | Home and the car list the mixes in the new order. |
+| A setting leaves fewer songs than the mix length | The mix plays what there is, as an empty band does today. |
 | The listener empties the name | Save is not possible. The field says "Geef de mix een naam". |
 | The car is driving while a mix is changed on the phone | The car shows the new list the next time it opens the folder. A queue that plays stays as it is. |
 
@@ -84,5 +84,5 @@ The length of a mix (100 songs) stays one server setting for all mixes.
   favorite". Each one needs a new query and gets its own change.
 - Release Radar and the hidden classic "daily-mix" stay as they are. They are not in the list and
   cannot be changed.
-- The desktop web player has no Bladeren tab. The design puts the same edit controls on its
-  existing "Dagelijkse mixen" page. Confirm that this is the right place.
+- Decided: the desktop web player has no Bladeren tab, so the same edit controls are on its
+  existing "Dagelijkse mixen" page.

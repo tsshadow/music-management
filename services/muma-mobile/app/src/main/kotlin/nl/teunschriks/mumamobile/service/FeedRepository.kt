@@ -41,16 +41,20 @@ class FeedRepository(
     private val mumaApiProvider: () -> MumaAPIDefinition,
     private val musicServiceProvider: () -> MusicService,
     private val today: () -> String = { LocalDate.now().toString() },
-    private val serverId: () -> Int = { ActiveServerProvider.getActiveServerId() }
+    private val serverId: () -> Int = { ActiveServerProvider.getActiveServerId() },
+    private val nowMillis: () -> Long = { System.currentTimeMillis() }
 ) {
     private data class Key(val slug: String, val day: String, val server: Int)
     private data class ListKey(val day: String, val server: Int)
+
+    /** One remembered listing and when it was fetched, so it can go stale within the day. */
+    private data class Listing(val feeds: List<MumaFeedInfo>, val fetchedAt: Long)
 
     // Concurrent because the browser reaches it from a coroutine on the service scope while a
     // tap can arrive on the session callback thread. Two simultaneous misses cost two requests,
     // which is wasteful but never wrong; a plain map could corrupt.
     private val cache = ConcurrentHashMap<Key, FeedPage>()
-    private val feedsCache = ConcurrentHashMap<ListKey, List<MumaFeedInfo>>()
+    private val feedsCache = ConcurrentHashMap<ListKey, Listing>()
 
     /**
      * The feed's tracks, or an empty list when there is nothing to play.
@@ -99,14 +103,19 @@ class FeedRepository(
     }
 
     /**
-     * Every feed this account may ask for, titled by the server -- what the car's "Daily mixes"
-     * folder lists. An empty answer is not remembered, the same reasoning as [tracksFor]: a
-     * folder opened while MuMa was briefly unreachable must not stay titleless for the rest of
-     * the day.
+     * Every feed this account may ask for, titled by the server. An empty answer is not
+     * remembered, the same reasoning as [tracksFor]: a folder opened while MuMa was briefly
+     * unreachable must not stay titleless for the rest of the day.
+     *
+     * A listing is kept for [LISTING_TTL_MILLIS] at most, not the whole day like a feed: the
+     * listener adds, renames and reorders their mixes in the web player, and the car should
+     * show that on its next visit to the folder, not tomorrow. When the refresh fails, the
+     * day's older listing is still answered, and the next visit asks again.
      */
     fun listFeeds(): List<MumaFeedInfo> {
         val key = ListKey(today(), serverId())
-        feedsCache[key]?.let { return it }
+        val kept = feedsCache[key]
+        if (kept != null && nowMillis() - kept.fetchedAt < LISTING_TTL_MILLIS) return kept.feeds
 
         val feeds = try {
             mumaApiProvider().getFeeds().execute().body()?.feeds ?: emptyList()
@@ -114,8 +123,29 @@ class FeedRepository(
             Timber.w(all, "Could not list feeds")
             emptyList()
         }
-        if (feeds.isNotEmpty()) feedsCache[key] = feeds
+        if (feeds.isEmpty()) return kept?.feeds ?: feeds
+        feedsCache[key] = Listing(feeds, nowMillis())
         return feeds
+    }
+
+    /**
+     * What the car's "Daily mixes" folder lists, in its order: the listener's own mixes
+     * (`editable` entries) by `position`, then the classic [DAILY_MIX] last.
+     *
+     * A listener who deleted every mix still gets the classic one, so the folder is never empty.
+     * When the listing cannot be fetched, or the server predates per-listener mixes (no entry
+     * says whether it is `editable`), the folder falls back to [OFFLINE_DAILY_MIXES], titled from
+     * whatever the listing did say. A fixed slug the listener deleted then answers an empty
+     * feed, which is better than a folder that is empty offline.
+     */
+    fun dailyMixes(): List<MumaFeedInfo> {
+        val listing = listFeeds()
+        val bySlug = listing.associateBy { it.slug }
+        if (listing.none { it.editable != null }) {
+            return OFFLINE_DAILY_MIXES.map { slug -> bySlug[slug] ?: MumaFeedInfo(slug = slug) }
+        }
+        val own = listing.filter { it.editable == true }.sortedBy { it.position ?: Int.MAX_VALUE }
+        return own + (bySlug[DAILY_MIX] ?: MumaFeedInfo(slug = DAILY_MIX))
     }
 
     /** Drop what was remembered, so the next visit rebuilds it. */
@@ -140,17 +170,23 @@ class FeedRepository(
         const val DAILY_MIX_LABEL = "daily-mix-label"
 
         /**
-         * The five daily mixes on the hardness spectrum plus the day's artist and label, soft to
-         * hard then the two rotating ones -- the order the car's "Daily mixes" folder lists them
-         * in, before the classic [DAILY_MIX] appended last.
-         */
-        val DAILY_MIXES = listOf(DAILY_MIX_SOFT, DAILY_MIX_MID, DAILY_MIX_HARD, DAILY_MIX_ARTIST, DAILY_MIX_LABEL)
-
-        /**
-         * "Oude hitjes": old favourites the listener plays less. Its own builder on the server,
-         * not a daily mix, but day-stable like one -- the car lists it in the same folder, last.
+         * "Oude hitjes": old favourites the listener plays less. Seeded as one of the listener's
+         * own mixes, with its own builder on the server.
          */
         const val OLD_HITS = "old-hits"
+
+        /**
+         * The car's "Daily mixes" folder when the listing cannot be fetched or the server
+         * predates per-listener mixes: the seeded mixes as every listener starts with them, soft
+         * to hard, then the day's artist and label, the classic [DAILY_MIX] and [OLD_HITS].
+         * Online, [dailyMixes] lists the listener's own mixes instead.
+         */
+        val OFFLINE_DAILY_MIXES = listOf(
+            DAILY_MIX_SOFT, DAILY_MIX_MID, DAILY_MIX_HARD, DAILY_MIX_ARTIST, DAILY_MIX_LABEL, DAILY_MIX, OLD_HITS
+        )
+
+        /** How long one `GET /api/feeds` answer is used before the next folder visit asks again. */
+        const val LISTING_TTL_MILLIS = 10 * 60 * 1000L
 
         /**
          * The most paths one `getSongsByPath` call accepts (the server's `maxPathCount` in

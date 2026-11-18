@@ -399,7 +399,12 @@ rebuilt at most every ten minutes. Sets and podcasts are not listed.
 Release Radar and the daily mixes; the full contract is `docs/designs/feeds/technical.md`, the length
 and continuation `docs/designs/feed-length/technical.md`. A user key always reads its own feeds; the
 system key must pass `?username=`.
-- **GET `/api/feeds`**: every feed slug with `{slug, size, window_days, title, subtitle}`. `size` is
+- **GET `/api/feeds`**: `{feeds, limit}`. `feeds` holds Release Radar and the classic `daily-mix`
+  first, then the listener's own mixes in their order (docs/designs/custom-daily-mixes/), each
+  `{slug, size, window_days, title, subtitle, kind, name, position, editable, params, defaults}`;
+  the two fixed feeds have `editable: false` and null mix fields. `limit` is the most mixes a
+  listener may have (10). A listener's first request seeds the six starting mixes (`daily-mix-soft`,
+  `-mid`, `-hard`, `-artist`, `-label`, `old-hits`); a mix they delete is `404` afterwards. `size` is
   the configured length (`feeds_size`, Management > Configuration -> Feeds, 10-200, default 100).
   `window_days` is `null` for the daily mixes that split recent/older (all but the artist mix,
   docs/designs/daily-mix-older-tracks/); their balance is `feeds_daily_recent_percent` (50),
@@ -421,6 +426,14 @@ system key must pass `?username=`.
   1-2, never played in the last `old_hits_rest_days`. Each track's `reason` is `favourite:<stars>`,
   `worn:<plays>`, `hit:<source>:<position>` or `hit:versions:<n>`, its `bucket`
   `old-hits:<tier>`; the `hardness_*` fields are null.
+- **POST `/api/feeds/mixes`** `{kind, name, params}`: add a mix (`kind` one of `band`, `artist`,
+  `label`, `old-hits`); `201` with its listing entry, slug `mix-<id>` (`old-hits` keeps that slug).
+  `409 mix_limit_reached` at 10 mixes, `409 mix_kind_exists` for a second Oude hitjes, `422` a
+  name or a param outside its range. A param left out follows the server setting ("Standaard").
+- **PUT `/api/feeds/mixes/{slug}`** `{name, params}`: change one mix; its kind stays. `404
+  unknown_feed`, `422` as above. **DELETE `/api/feeds/mixes/{slug}`**: `204`; the mix and its
+  stored snapshot go. **PUT `/api/feeds/mixes/order`** `{slugs}`: every mix slug in the new order;
+  `422 order_mismatch` when the list is not exactly the listener's mixes; answers the listing.
 - **GET `/api/feeds/profile`**, **PUT `/api/feeds/profile/exclusions`**: the taste profile a feed is
   built from, and the artists/labels/genres excluded from it.
 

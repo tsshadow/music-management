@@ -188,7 +188,7 @@ def startup_event():
         start_thread(
             'feeds-refresh',
             feeds_snapshot.run_feeds_refresh,
-            (feeds.SNAPSHOT_SLUGS, feeds.params_key, feeds.snapshot_body),
+            (feeds.snapshot_slugs, feeds.params_key, feeds.snapshot_body),
         )
 
 

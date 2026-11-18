@@ -8,9 +8,10 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from services.music_manager.feeds.old_hits import OldHitsConfig
+from services.music_manager.feeds.old_hits import OLD_HITS_POLICY, OldHitsConfig
 from services.music_manager.feeds.old_hits_build import build_old_hits
 from services.music_manager.routers import feeds as feeds_router
+from services.music_manager.tests.feeds_mix_store import seeded_mixes
 from services.music_manager.tests.scripted_cursor import ScriptedCursor
 
 NOW = datetime(2026, 9, 29, 12, 0, 0)
@@ -176,9 +177,7 @@ class RouterDispatchTest(unittest.TestCase):
     def test_the_feed_body_is_built_by_the_old_hits_builder(self):
         cursor = ScriptedCursor(_rules())
         with patch.object(feeds_router, 'build_feed', side_effect=AssertionError('not the ranker')):
-            body = feeds_router.feed_body(
-                _Conn(cursor), 'user', feeds_router._sized(feeds_router._policy('old-hits')), NOW
-            )
+            body = feeds_router.feed_body(_Conn(cursor), 'user', feeds_router._sized(OLD_HITS_POLICY), NOW)
         self.assertEqual(body['slug'], 'old-hits')
         self.assertEqual(body['state'], 'ok')
         self.assertEqual({track['id'] for track in body['tracks']}, {1, 4, 6})
@@ -198,7 +197,11 @@ class RouterDispatchTest(unittest.TestCase):
             return values.get(key, default)
 
         conn = _Conn(ScriptedCursor([]))
-        with patch.object(feeds_router.settings, 'get', side_effect=fake_get):
+        old_hits = next(mix for mix in seeded_mixes() if mix.slug == 'old-hits')
+        with (
+            patch.object(feeds_router.settings, 'get', side_effect=fake_get),
+            patch.object(feeds_router.user_mixes, 'get_mix', return_value=old_hits),
+        ):
             before_old = feeds_router.params_key(conn, 'user', 'old-hits')
             before_mix = feeds_router.params_key(conn, 'user', 'daily-mix')
             values['old_hits_rest_days'] = 30
@@ -206,7 +209,8 @@ class RouterDispatchTest(unittest.TestCase):
             self.assertEqual(feeds_router.params_key(conn, 'user', 'daily-mix'), before_mix)
 
     def test_it_is_kept_warm_by_the_refresh_thread(self):
-        self.assertIn('old-hits', feeds_router.SNAPSHOT_SLUGS)
+        with patch.object(feeds_router.user_mixes, 'list_mixes', return_value=seeded_mixes()):
+            self.assertIn('old-hits', feeds_router.snapshot_slugs(None, 'user'))
 
 
 if __name__ == '__main__':

@@ -56,9 +56,18 @@ describe("viewToPath", () => {
     ["daily-mix-label", "/daily-mix-label"],
     ["old-hits", "/old-hits"],
     ["daily-mixes", "/daily-mixes"],
+    // A listener's own mix (docs/designs/custom-daily-mixes/).
+    ["mix-7", "/mix-7"],
+    ["mix-1234", "/mix-1234"],
   ])("routes the feed page %s to %s and back", (view, path) => {
     expect(viewToPath(state(view))).toBe(path);
     expect(pathToState(path)).toEqual({ view });
+  });
+
+  it("sends a mix path that is not mix-<digits> home, like any unknown path", () => {
+    expect(pathToState("/mix-abc")).toEqual({ view: "home" });
+    expect(pathToState("/mix-")).toEqual({ view: "home" });
+    expect(viewToPath(state("mix-abc"))).toBeNull();
   });
 
   it("routes the preset builder, new and over an existing preset", () => {

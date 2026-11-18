@@ -29,8 +29,9 @@ import retrofit2.Call
 import retrofit2.Response
 
 /**
- * The car's "Daily mixes" folder: the five mixes on the hardness spectrum and the day's artist
- * and label, with the classic, unrestricted mix last.
+ * The car's "Daily mixes" folder: the listener's own mixes in their order, with the classic,
+ * unrestricted mix last. A listing without the per-listener fields (an older server, or none at
+ * all) falls back to the seeded slugs (docs/designs/custom-daily-mixes/technical.md).
  *
  * Titles come from `GET /api/feeds` (the same `describe_feed` the phone and web read), so the
  * folder is only ever as informative as the server -- a listener with no artist affinity yet
@@ -71,7 +72,57 @@ class MediaLibraryDailyMixesTest {
     }
 
     @Test
-    fun `the folder lists the spectrum, the two rotating mixes, then the classic mix last`() {
+    fun `the folder lists the listener's own mixes by position, then the classic mix last`() {
+        answering(
+            listOf(
+                MumaFeedInfo(slug = "release-radar", title = "Release Radar", editable = false),
+                MumaFeedInfo(slug = "daily-mix", title = "Klassiek", editable = false),
+                MumaFeedInfo(slug = "old-hits", title = "Oude hitjes", kind = "old-hits", position = 2, editable = true),
+                MumaFeedInfo(slug = "mix-17", title = "Zachter", kind = "band", position = 0, editable = true),
+                MumaFeedInfo(slug = "daily-mix-artist", title = "Angerfist", kind = "artist", position = 1, editable = true)
+            )
+        )
+
+        val ids = childIds(MediaLibraryBase.MEDIA_DAILY_MIXES_ID)
+
+        ids `should be equal to` listOf(
+            "${MediaLibraryBase.MEDIA_FEED_ID}|mix-17",
+            "${MediaLibraryBase.MEDIA_FEED_ID}|daily-mix-artist",
+            "${MediaLibraryBase.MEDIA_FEED_ID}|old-hits",
+            "${MediaLibraryBase.MEDIA_FEED_ID}|daily-mix"
+        )
+    }
+
+    @Test
+    fun `a mix row shows the listing's title and subtitle`() {
+        answering(
+            listOf(
+                MumaFeedInfo(slug = "mix-17", title = "Zachter", subtitle = "0–40 hardheid", position = 0, editable = true)
+            )
+        )
+
+        val first = children(MediaLibraryBase.MEDIA_DAILY_MIXES_ID).first()
+
+        first.mediaMetadata.title.toString() `should be equal to` "Zachter"
+        first.mediaMetadata.subtitle.toString() `should be equal to` "0–40 hardheid"
+    }
+
+    @Test
+    fun `a listener who deleted every mix still gets the classic one`() {
+        answering(
+            listOf(
+                MumaFeedInfo(slug = "release-radar", editable = false),
+                MumaFeedInfo(slug = "daily-mix", title = "Klassiek", editable = false)
+            )
+        )
+
+        childIds(MediaLibraryBase.MEDIA_DAILY_MIXES_ID) `should be equal to` listOf(
+            "${MediaLibraryBase.MEDIA_FEED_ID}|daily-mix"
+        )
+    }
+
+    @Test
+    fun `an older server's listing keeps the seeded folder, the classic mix after the five`() {
         answering(
             listOf(
                 MumaFeedInfo(slug = "daily-mix-soft", title = "Zachter"),
@@ -115,8 +166,8 @@ class MediaLibraryDailyMixesTest {
     }
 
     @Test
-    fun `a slug the list never mentioned still gets a row -- its own slug as the title`() {
-        // The list call can fail independently of the six feeds actually existing on the server;
+    fun `an unanswered listing falls back to the seeded slugs, each its own title`() {
+        // The list call can fail independently of the feeds actually existing on the server;
         // a folder that went empty because of that would look like the feature disappeared.
         answering(null)
 

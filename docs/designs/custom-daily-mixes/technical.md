@@ -104,6 +104,43 @@ system key may name `username`, as `GET /api/feeds` already allows.
 | `DELETE /api/feeds/mixes/{slug}` | — | 204 | 404 `unknown_feed` |
 | `PUT /api/feeds/mixes/order` | `{slugs: [...]}`, every one of the listener's slugs once | 200, the listing | 422 when the set differs from the stored set |
 
+### Listing entry
+
+`GET /api/feeds` answers `{"feeds": [...], "limit": 10}`. The list is `release-radar`, then the
+classic `daily-mix` (both `editable: false`, `kind: null`, `name: null`, `position: null`), then
+the listener's mixes by `position`. One entry:
+
+```json
+{
+  "slug": "mix-17",
+  "size": 100,
+  "window_days": null,
+  "title": "Zachter",
+  "subtitle": "0–40 hardheid",
+  "kind": "band",
+  "name": "Zachter",
+  "position": 0,
+  "editable": true,
+  "params": {"hardness_min": 0, "hardness_max": 40},
+  "defaults": {"hardness_min": 0, "hardness_max": 50, "pools": ["loved", "unheard"],
+               "recent_percent": 50, "recent_window_days": 365, "older_min_rating": 3,
+               "max_per_artist": 3, "max_track_minutes": 10}
+}
+```
+
+`defaults` holds the value each key of the row's kind has on "Standaard", so the editor can show
+it. For a seeded band row (`{"band": "soft"}`) the hardness defaults are that band's edges.
+`title` and `subtitle` are what a tile shows, and the feed body of `GET /api/feeds/{slug}` has the
+same two:
+
+| Kind | `title` | `subtitle` |
+|---|---|---|
+| band | `name` | `"<lo>–<hi> hardheid"` (`≤ hi` from 0, `≥ lo` up to 100) |
+| artist, label | today's artist or label; `name` when none qualifies | `name` |
+| old-hits | `name` | the old-hits subtitle |
+
+A system key without `username` gets the six seed entries, `editable: false`, slugs as seeded.
+
 `GET /api/feeds/{slug}` for a built-in mix slug the listener deleted is a 404. That is a change
 of contract for callers that hard-code slugs; see Cross-App Impact.
 
@@ -134,7 +171,7 @@ One merge request for all of these (AGENTS.md rule 7):
     the functional design. The hardness control is a two-handle range slider. The style guide has
     no slider yet, so it is added to `docs/styleguide.md` first (AGENTS.md rule 15).
   - `BrowseGrid.svelte`: a "Dagelijkse mixen" section above the grid: the tiles with a pencil, an
-    empty "+" tile while under the limit, drag to reorder.
+    empty "+" tile while under the limit, "Naar voren" and "Naar achteren" in the editor to reorder (no drag: it does not work on touch).
   - `DailyMixesPage.svelte` (desktop): the same tiles with pencil and "+".
   - Home (`DailyMixesShelf`, `PhoneHome`): no edit controls; order and names from the listing.
 - **muma-mobile** (native car code): `FeedRepository.DAILY_MIXES` stops being a fixed list. The

@@ -2935,5 +2935,62 @@
         "text": "Wat MuMa deze periode deed."
       }
     }
+  },
+  "mixEditor": {
+    "add": "Mix toevoegen",
+    "count": "{count} van {limit}",
+    "edit": "{name} aanpassen",
+    "titleNew": "Nieuwe mix",
+    "titleEdit": "Mix aanpassen",
+    "chooseKind": "Wat voor mix?",
+    "startingMixes": "Startmixen",
+    "kind": "Soort",
+    "kinds": {
+      "band": "Hardheid",
+      "artist": "Artiest van de dag",
+      "label": "Label van de dag",
+      "oldHits": "Oude hitjes"
+    },
+    "name": "Naam",
+    "nameRequired": "Geef de mix een naam",
+    "nameTooLong": "Een naam heeft hoogstens 60 tekens",
+    "kindRequired": "Kies eerst een soort mix",
+    "hardness": "Hardheid",
+    "hardnessMin": "Ondergrens hardheid",
+    "hardnessMax": "Bovengrens hardheid",
+    "hardnessOrder": "De ondergrens moet lager zijn dan de bovengrens",
+    "pools": "Nummers uit",
+    "poolsRequired": "Kies minstens één bron",
+    "poolNames": {
+      "any": "Alles",
+      "unheard": "Nooit gehoord",
+      "loved": "Favorieten (4 of 5 sterren)"
+    },
+    "fields": {
+      "recent_percent": "Recent aandeel (%)",
+      "recent_window_days": "Recent is de laatste (dagen)",
+      "older_min_rating": "Oudere nummers minstens (sterren)",
+      "max_per_artist": "Nummers per artiest",
+      "max_track_minutes": "Langste nummer (minuten)"
+    },
+    "outOfRange": "Een waarde ligt buiten het bereik",
+    "standard": "Standaard",
+    "standardValue": "Standaard: {value}",
+    "oldHitsNote": "De andere instellingen van Oude hitjes staan in Beheer > Config.",
+    "save": "Opslaan",
+    "delete": "Mix verwijderen",
+    "deleteQuestion": "Mix verwijderen?",
+    "deleteBody": "De mix verdwijnt van Home, Bladeren en uit de auto.",
+    "deleteConfirm": "Verwijderen",
+    "moveUp": "Naar voren",
+    "moveDown": "Naar achteren",
+    "position": "Plaats {index} van {count}",
+    "errors": {
+      "limit": "Je hebt al het maximum aantal mixen",
+      "kindExists": "Je hebt Oude hitjes al",
+      "gone": "Deze mix bestaat niet meer",
+      "invalid": "De server weigerde deze instellingen",
+      "generic": "Opslaan is niet gelukt. Probeer het opnieuw."
+    }
   }
 }

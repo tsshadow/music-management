@@ -29,7 +29,7 @@ const PLAIN_VIEWS = [
   "daily-mix-label",
   // "Oude hitjes" -- its own builder on the server, a feed page like the mixes here.
   "old-hits",
-  // The phone's own page listing the five mixes above as cards; the classic 'daily-mix' stays
+  // The page listing the listener's mixes as cards; the classic 'daily-mix' stays
   // reachable only at its own route, not as a sixth card here -- see docs/designs/feeds/functional.md.
   "daily-mixes",
   "songs",
@@ -80,6 +80,12 @@ const PLAIN_VIEWS = [
   // refresh mid-tour lands back in it rather than on Home with the tour half-recorded.
   "setup",
 ];
+
+/**
+ * A listener's own daily mix, `mix-<id>` (docs/designs/custom-daily-mixes/): a feed page like the
+ * fixed slugs above, at a path of the same name.
+ */
+const CUSTOM_MIX_VIEW = /^mix-\d+$/;
 
 /**
  * Views reached as "kind:argument", with the path segment they live under.
@@ -308,6 +314,7 @@ export function viewToPath(state) {
   if (view === "login") return "/login";
   if (view === "home") return "/";
   if (PLAIN_VIEWS.includes(view)) return `/${view}`;
+  if (typeof view === "string" && CUSTOM_MIX_VIEW.test(view)) return `/${view}`;
 
   for (const { kind, segment, encode, suffix } of ARGUMENT_VIEWS) {
     if (typeof view === "string" && view.startsWith(`${kind}:`)) {
@@ -346,6 +353,7 @@ export function pathToState(path) {
 
   const plain = normalized.slice(1);
   if (PLAIN_VIEWS.includes(plain)) return { view: plain };
+  if (CUSTOM_MIX_VIEW.test(plain)) return { view: plain };
 
   const suffixedFirst = [...ARGUMENT_VIEWS].sort((a, b) => (b.suffix ? 1 : 0) - (a.suffix ? 1 : 0));
   for (const { kind, segment, encode, suffix } of suffixedFirst) {

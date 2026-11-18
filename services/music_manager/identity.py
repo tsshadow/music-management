@@ -28,6 +28,8 @@ USERNAME_KEYED_TABLES = (
     'scrobble_imports',
     'feeds_snapshot',
     'feeds_profile_exclusions',
+    'feeds_user_mixes',
+    'feeds_user_mixes_seeded',
 )
 
 

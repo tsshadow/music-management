@@ -249,7 +249,7 @@ def refresh_stale(
     conn,
     now: datetime,
     params_key: Callable[[object, str, str], str],
-    slugs: list[str],
+    slugs: Callable[[object, str], list[str]],
     build: Callable[[object, str, str], dict],
 ) -> int:
     """One pass: rebuild every stale `(listener, slug)` and drop yesterday's rows.
@@ -268,7 +268,13 @@ def refresh_stale(
     rebuilt = 0
     today = clock.feed_date(now)
     for username in active_listeners(conn, now):
-        for slug in slugs:
+        # Per listener: each has their own mixes (docs/designs/custom-daily-mixes/).
+        try:
+            listener_slugs = slugs(conn, username)
+        except Exception:
+            logger.exception('feeds.refresh could not list the feeds of user=%s', username)
+            continue
+        for slug in listener_slugs:
             try:
                 key = params_key(conn, username, slug)
             except Exception:
@@ -300,7 +306,7 @@ def refresh_stale(
 
 
 def run_feeds_refresh(
-    slugs: list[str],
+    slugs: Callable[[object, str], list[str]],
     params_key: Callable[[object, str, str], str],
     build: Callable[[object, str, str], dict],
     sleep_seconds: int = REFRESH_INTERVAL_SECONDS,

@@ -787,6 +787,8 @@ class DeleteUserTest(UsersEndpointTestCase):
                 'scrobble_imports',
                 'feeds_snapshot',
                 'feeds_profile_exclusions',
+                'feeds_user_mixes',
+                'feeds_user_mixes_seeded',
             },
         )
         self.assertTrue(all(params == ('deleted-4', 'user') for params in renames.values()))

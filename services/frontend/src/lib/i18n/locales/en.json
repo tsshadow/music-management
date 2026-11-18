@@ -2935,5 +2935,62 @@
         "text": "What MuMa did this period."
       }
     }
+  },
+  "mixEditor": {
+    "add": "Add a mix",
+    "count": "{count} of {limit}",
+    "edit": "Edit {name}",
+    "titleNew": "New mix",
+    "titleEdit": "Edit mix",
+    "chooseKind": "What kind of mix?",
+    "startingMixes": "Starting mixes",
+    "kind": "Kind",
+    "kinds": {
+      "band": "Hardness",
+      "artist": "Artist of the day",
+      "label": "Label of the day",
+      "oldHits": "Old hits"
+    },
+    "name": "Name",
+    "nameRequired": "Give the mix a name",
+    "nameTooLong": "A name has at most 60 characters",
+    "kindRequired": "Choose a kind of mix first",
+    "hardness": "Hardness",
+    "hardnessMin": "Lowest hardness",
+    "hardnessMax": "Highest hardness",
+    "hardnessOrder": "The lower handle must be below the upper handle",
+    "pools": "Songs from",
+    "poolsRequired": "Choose at least one source",
+    "poolNames": {
+      "any": "Everything",
+      "unheard": "Never heard",
+      "loved": "Favorites (4 or 5 stars)"
+    },
+    "fields": {
+      "recent_percent": "Recent share (%)",
+      "recent_window_days": "Recent means the last (days)",
+      "older_min_rating": "Older songs at least (stars)",
+      "max_per_artist": "Songs per artist",
+      "max_track_minutes": "Longest song (minutes)"
+    },
+    "outOfRange": "A value is out of range",
+    "standard": "Default",
+    "standardValue": "Default: {value}",
+    "oldHitsNote": "The other settings of Old hits are in Management > Config.",
+    "save": "Save",
+    "delete": "Delete mix",
+    "deleteQuestion": "Delete mix?",
+    "deleteBody": "The mix disappears from Home, Browse and the car.",
+    "deleteConfirm": "Delete",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "position": "Place {index} of {count}",
+    "errors": {
+      "limit": "You already have the most mixes allowed",
+      "kindExists": "You already have Old hits",
+      "gone": "This mix no longer exists",
+      "invalid": "The server refused these settings",
+      "generic": "Saving failed. Try again."
+    }
   }
 }

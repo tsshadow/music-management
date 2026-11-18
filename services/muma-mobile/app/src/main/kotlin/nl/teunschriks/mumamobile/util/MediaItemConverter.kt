@@ -315,12 +315,15 @@ fun buildMediaItem(
     imageUri: Uri? = null,
     userRating: Int? = null,
     group: String? = null,
-    mediaType: @MediaMetadata.MediaType Int? = null
+    mediaType: @MediaMetadata.MediaType Int? = null,
+    subtitle: String? = null
 ): MediaItem {
     val metadataBuilder = MediaMetadata.Builder()
         .setAlbumTitle(album)
         .setTitle(title)
-        .setSubtitle(artist) // Android Auto only displays this field with Title
+        // Android Auto only displays this field with Title. A row that is not a track (a daily
+        // mix) passes its own subtitle; a track shows its artist there.
+        .setSubtitle(subtitle ?: artist)
         .setArtist(artist)
         .setAlbumArtist(artist)
         .setGenre(genre)

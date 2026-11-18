@@ -1,5 +1,5 @@
 /**
- * The colours and covers behind the five daily-mix cards.
+ * The colours and covers behind the daily-mix cards.
  *
  * The spectrum bands should draw a genre's own colour when the mix actually plays one, and a
  * fixed soft/mid/hard ramp otherwise; the rotating mixes should try the artist's photo and fall
@@ -24,6 +24,7 @@ vi.mock("../../src/lib/feeds.js", async (importOriginal) => {
   return {
     ...actual,
     listFeeds: (...args) => globalThis.__listFeeds(...args),
+    loadFeedListing: async () => ({ feeds: await globalThis.__listFeeds(), limit: 10 }),
     fetchFeed: (...args) => globalThis.__fetchFeed(...args),
   };
 });
@@ -135,15 +136,8 @@ describe("loadDailyMixCards", () => {
       { slug: DAILY_MIX_SOFT, title: "Zachter", subtitle: "≤ 42 hardheid" },
     ]);
     const { cards } = await loadDailyMixCards(AUTH, { radar: true });
-    expect(cards.map((c) => c.slug)).toEqual([
-      RELEASE_RADAR,
-      DAILY_MIX_SOFT,
-      DAILY_MIX_MID,
-      DAILY_MIX_HARD,
-      DAILY_MIX_ARTIST,
-      DAILY_MIX_LABEL,
-      OLD_HITS,
-    ]);
+    // An older server without `editable`: the fixed slugs it lists are the mixes.
+    expect(cards.map((c) => c.slug)).toEqual([RELEASE_RADAR, DAILY_MIX_SOFT]);
     expect(cards[0]).toMatchObject({
       title: "Release Radar",
       subtitle: null,
@@ -188,13 +182,12 @@ describe("loadDailyMixCards", () => {
     expect(label.color).toBe(hashColor("Neophyte Records"));
   });
 
-  it("still builds every card when MuMa never answers the list at all", async () => {
+  it("builds no mix cards when MuMa never answers the list at all", async () => {
     globalThis.__listFeeds = vi.fn(async () => []);
 
     const { cards } = await loadDailyMixCards(AUTH);
 
-    expect(cards).toHaveLength(6);
-    expect(cards.every((c) => typeof c.color === "string")).toBe(true);
+    expect(cards).toEqual([]);
   });
 
   it("keeps the card when the photo probe throws", async () => {
@@ -216,5 +209,101 @@ describe("loadDailyMixCards", () => {
     const artist = cards.find((c) => c.slug === DAILY_MIX_ARTIST);
 
     expect(artist.cover).toBeNull();
+  });
+});
+
+describe("loadDailyMixCards from a listing with the listener's own mixes", () => {
+  const AUTH = "u=demo-user&p=secret&v=1.16.1&c=test&f=json";
+  const LISTING = [
+    { slug: RELEASE_RADAR, title: "Release Radar", subtitle: null, editable: false, kind: null },
+    { slug: "daily-mix", title: "Daily mix", subtitle: null, editable: false, kind: null },
+    {
+      slug: "mix-7",
+      title: "Mijn hardcore",
+      subtitle: "80–100 hardheid",
+      kind: "band",
+      name: "Mijn hardcore",
+      position: 0,
+      editable: true,
+      params: { hardness_min: 80, hardness_max: 100 },
+      defaults: { hardness_min: 0, hardness_max: 50 },
+    },
+    {
+      slug: DAILY_MIX_SOFT,
+      title: "Zachter",
+      subtitle: "≤ 50 hardheid",
+      kind: "band",
+      name: "Zachter",
+      position: 1,
+      editable: true,
+      params: { band: "soft" },
+      defaults: { hardness_min: 0, hardness_max: 50 },
+    },
+    {
+      slug: "mix-9",
+      title: "Angerfist",
+      subtitle: "Tweede artiest",
+      kind: "artist",
+      name: "Tweede artiest",
+      position: 2,
+      editable: true,
+      params: {},
+      defaults: {},
+    },
+    {
+      slug: "mix-12",
+      title: "Midden",
+      subtitle: "50–70 hardheid",
+      kind: "band",
+      name: "Midden",
+      position: 3,
+      editable: true,
+      params: { hardness_min: 50, hardness_max: 70 },
+      defaults: {},
+    },
+  ];
+
+  beforeEach(() => {
+    globalThis.__listFeeds = vi.fn(async () => LISTING);
+    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 404 }));
+  });
+
+  it("draws one card per editable entry, in the listing's order, mix-7 included", async () => {
+    const { cards, limit, mixes } = await loadDailyMixCards(AUTH);
+
+    expect(cards.map((c) => c.slug)).toEqual(["mix-7", DAILY_MIX_SOFT, "mix-9", "mix-12"]);
+    expect(cards[0]).toMatchObject({ title: "Mijn hardcore", subtitle: "80–100 hardheid" });
+    expect(cards[0].entry.editable).toBe(true);
+    expect(limit).toBe(10);
+    expect(mixes).toBe(4);
+  });
+
+  it("colours a band card by the middle of its range: stored first, else the defaults", async () => {
+    const { cards } = await loadDailyMixCards(AUTH);
+
+    expect(cards.find((c) => c.slug === "mix-7").color).toBe("#E23744");
+    expect(cards.find((c) => c.slug === DAILY_MIX_SOFT).color).toBe("#1DB954");
+    expect(cards.find((c) => c.slug === "mix-12").color).toBe("#2D5AFC");
+  });
+
+  it("leads with the radar when asked, and never shows the classic daily mix as a card", async () => {
+    const { cards } = await loadDailyMixCards(AUTH, { radar: true });
+
+    expect(cards.map((c) => c.slug)).toEqual([
+      RELEASE_RADAR,
+      "mix-7",
+      DAILY_MIX_SOFT,
+      "mix-9",
+      "mix-12",
+    ]);
+  });
+
+  it("tries a photo for every artist-kind mix, not only the seeded slug", async () => {
+    globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200 }));
+    const { refine } = await loadDailyMixCards(AUTH);
+    const updates = [];
+    await refine((card) => updates.push(card));
+
+    expect(updates.map((c) => c.slug)).toEqual(["mix-9"]);
   });
 });

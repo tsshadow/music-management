@@ -165,7 +165,7 @@ abstract class MediaLibraryBase protected constructor() {
         internal const val MEDIA_FEED_ID = "MEDIA_FEED_ID"
         internal const val MEDIA_FEED_ITEM = "MEDIA_FEED_ITEM"
 
-        // The "Daily mixes" folder: the five spectrum/rotating mixes plus the classic one last,
+        // The "Daily mixes" folder: the listener's own mixes plus the classic one last,
         // browsable as "MEDIA_DAILY_MIXES_ID". Each child is still a plain "MEDIA_FEED_ID|<slug>"
         // leaf, so nothing about playback changes -- only where the car finds them.
         internal const val MEDIA_DAILY_MIXES_ID = "MEDIA_DAILY_MIXES_ID"
@@ -173,9 +173,6 @@ abstract class MediaLibraryBase protected constructor() {
         // The feeds MuMa serves. Aliased from the repository rather than spelled again: the
         // phone's home screen names the same slugs, and a second copy of an API path drifts.
         internal const val FEED_RELEASE_RADAR = FeedRepository.RELEASE_RADAR
-        internal const val FEED_DAILY_MIX = FeedRepository.DAILY_MIX
-        internal val FEED_DAILY_MIXES = FeedRepository.DAILY_MIXES
-        internal const val FEED_OLD_HITS = FeedRepository.OLD_HITS
 
         // Browse by BPM (issue #140, docs/designs/android-auto-bpm/). "MEDIA_BPM_LIST" is the folder
         // of tempo rows under the Songs tab, "MEDIA_BPM_TRACKS|<key>" one row's list (and its
@@ -242,13 +239,18 @@ fun MutableList<MediaItem>.add(
     )
 }
 
+/**
+ * Adds one browse row titled [title]. [subtitle] is the second line the car shows under it;
+ * null leaves it empty.
+ */
 fun MutableList<MediaItem>.add(
     title: String,
     mediaId: String,
     groupNameId: Int? = null,
     isBrowsable: Boolean = true,
     mediaType: Int = MEDIA_TYPE_FOLDER_MIXED,
-    imageUri: Uri? = null
+    imageUri: Uri? = null,
+    subtitle: String? = null
 ) {
     val applicationContext = UApp.applicationContext()
 
@@ -263,7 +265,8 @@ fun MutableList<MediaItem>.add(
         } else {
             null
         },
-        mediaType = mediaType
+        mediaType = mediaType,
+        subtitle = subtitle
     )
 
     this.add(mediaItem)

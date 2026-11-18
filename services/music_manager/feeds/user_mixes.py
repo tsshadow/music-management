@@ -264,9 +264,6 @@ def _row_to_mix(row: dict) -> UserMix:
     )
 
 
-_SELECT = 'SELECT slug, kind, name, position, params FROM feeds_user_mixes WHERE username = %s'
-
-
 def ensure_seeded(conn, username: str) -> None:
     """Give a listener the six starting mixes, once.
 
@@ -294,7 +291,10 @@ def list_mixes(conn, username: str) -> list[UserMix]:
     """The listener's mixes in display order, seeding them first when needed."""
     ensure_seeded(conn, username)
     with conn.cursor() as cursor:
-        cursor.execute(f'{_SELECT} ORDER BY position, id', (username,))
+        cursor.execute(
+            'SELECT slug, kind, name, position, params FROM feeds_user_mixes WHERE username = %s ORDER BY position, id',
+            (username,),
+        )
         return [_row_to_mix(row) for row in cursor.fetchall()]
 
 
@@ -302,7 +302,10 @@ def get_mix(conn, username: str, slug: str) -> UserMix | None:
     """One of the listener's mixes by slug, or None."""
     ensure_seeded(conn, username)
     with conn.cursor() as cursor:
-        cursor.execute(f'{_SELECT} AND slug = %s', (username, slug))
+        cursor.execute(
+            'SELECT slug, kind, name, position, params FROM feeds_user_mixes WHERE username = %s AND slug = %s',
+            (username, slug),
+        )
         row = cursor.fetchone()
     return _row_to_mix(row) if row else None
 

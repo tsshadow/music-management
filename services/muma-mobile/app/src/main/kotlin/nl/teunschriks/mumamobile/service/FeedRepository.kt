@@ -182,7 +182,13 @@ class FeedRepository(
          * Online, [dailyMixes] lists the listener's own mixes instead.
          */
         val OFFLINE_DAILY_MIXES = listOf(
-            DAILY_MIX_SOFT, DAILY_MIX_MID, DAILY_MIX_HARD, DAILY_MIX_ARTIST, DAILY_MIX_LABEL, DAILY_MIX, OLD_HITS
+            DAILY_MIX_SOFT,
+            DAILY_MIX_MID,
+            DAILY_MIX_HARD,
+            DAILY_MIX_ARTIST,
+            DAILY_MIX_LABEL,
+            DAILY_MIX,
+            OLD_HITS
         )
 
         /** How long one `GET /api/feeds` answer is used before the next folder visit asks again. */

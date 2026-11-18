@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.102.0] - 2026-11-18
+
+### Added
+- **Every listener now has their own daily mixes.** Under Bladeren (and on the web player's
+  "Dagelijkse mixen" page) a pencil on each tile opens its editor: name, a hardness range slider,
+  the pools, the longest track, the recent/older split and the order. A "+" tile adds a mix of
+  hardness, artist of the day, label of the day or Oude hitjes, up to 10. The six existing mixes
+  are the starting set and are editable too; a setting left on "Standaard" keeps following the
+  server setting (`feeds_user_mixes`, `POST/PUT/DELETE /api/feeds/mixes`, issue #273).
+- **Breaking for older apps:** `GET /api/feeds` now answers `{feeds, limit}` with the listener's
+  mixes, and a built-in mix the listener deleted answers `404`. An app older than this release
+  still opens the six old slugs, so a deleted one shows as empty there.
+
 ## [0.101.0] - 2026-11-17
 
 ### Added

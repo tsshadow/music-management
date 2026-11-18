@@ -8,7 +8,7 @@
   /**
    * The personalised feeds as a Home row of cards: the release radar (when `radar`), then the
    * listener's own daily mixes, in their order and with their names. No edit controls here: the
-   * mixes are managed on Bladeren and the "Dagelijkse mixen" page. Used on the desktop Home
+   * mixes are managed on Bladeren and the "Dagelijkse mixen" page, which "Alles tonen" opens. Used on the desktop Home
    * and on the phone's own Home for whichever of the two the account shows as "Overzicht", so
    * every screen draws the same cards in the same colours.
    *
@@ -52,6 +52,13 @@
 <section class="flex flex-col gap-4">
   <div class="flex justify-between items-end mb-4">
     <h2 class="text-2xl font-bold m-0">{$t(headingKey)}</h2>
+    {#if mixes}
+      <!-- The way to the page where the mixes are edited; the cards here only play. -->
+      <button
+        class="bg-transparent border-none text-muma-spotify-text text-[13px] font-bold cursor-pointer hover:underline"
+        onclick={() => onnavigate('daily-mixes')}
+      >{$t('dashboard.showAll')}</button>
+    {/if}
   </div>
   <div class="flex gap-3 overflow-x-auto scrollbar-hide -mx-4 px-4 pb-1">
     {#each cards as card (card.slug)}

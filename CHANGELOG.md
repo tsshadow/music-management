@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.102.1] - 2026-11-18
+
+### Fixed
+- **The desktop web player had no way to the page where the daily mixes are edited.** Only the
+  phone's Home linked to it, so on a desktop the page was reachable by typing `/daily-mixes`. The
+  sidebar now has "Dagelijkse mixen", and the Home row of mixes has "Alles tonen" (issue #273).
+
 ## [0.102.0] - 2026-11-18
 
 ### Added

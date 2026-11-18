@@ -11,6 +11,10 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.102.1 (2026-11-18)
+
+- **Op de computer vind je je dagelijkse mixen nu in de zijbalk en via "Alles tonen" op Home.**
+
 ## Global Version 0.102.0 (2026-11-18)
 
 - **Stel je eigen dagelijkse mixen samen.** Onder Bladeren pas je elke mix aan met het potlood

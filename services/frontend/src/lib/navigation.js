@@ -110,6 +110,14 @@ export const LIBRARY_SECTIONS = [
 
 /** The per-account pages after the library group: what you kept, played and were told. */
 export const PERSONAL_SECTIONS = [
+  // The page where the listener manages their own mixes (docs/designs/custom-daily-mixes/).
+  // Sidebar only: the phone's Bladeren already shows the mixes themselves, with their pencils.
+  {
+    id: "daily-mixes",
+    labelKey: "nav.dailyMixes",
+    icon: "M4 6h10v2H4V6zm0 4h10v2H4v-2zm0 4h6v2H4v-2zm12-4v8.18A3 3 0 1 0 18 21V12h3v-2h-5z",
+    sidebarOnly: true,
+  },
   {
     id: "starred",
     labelKey: "nav.starred",
@@ -165,6 +173,6 @@ export function browseSections(mode, platform) {
     MODE_SECTIONS[mode] ?? MODE_SECTIONS.songs,
     PLAYLISTS_SECTION,
     ...librarySections(mode, platform),
-    ...PERSONAL_SECTIONS,
+    ...PERSONAL_SECTIONS.filter((section) => !section.sidebarOnly),
   ];
 }

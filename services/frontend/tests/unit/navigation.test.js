@@ -55,6 +55,15 @@ describe("navigation sections", () => {
     }
   });
 
+  it("offers the daily mixes page in the sidebar but not as a Browse tile", () => {
+    const section = PERSONAL_SECTIONS.find((s) => s.id === "daily-mixes");
+    expect(section?.sidebarOnly).toBe(true);
+    expect(pathToState(viewToPath({ view: "daily-mixes" }))).toEqual({ view: "daily-mixes" });
+    for (const mode of ["songs", "sets"]) {
+      expect(browseSections(mode, NATIVE).map((s) => s.id)).not.toContain("daily-mixes");
+    }
+  });
+
   it("leads with the list of the mode it is asked for", () => {
     expect(browseSections("songs", NATIVE)[0].id).toBe("songs");
     expect(browseSections("sets", NATIVE)[0].id).toBe("sets");
@@ -87,7 +96,11 @@ describe("sidebar and browse grid agree", () => {
     const sidebar = render(Sidebar, { activeView: "home", onnavigate: vi.fn() });
     const sidebarLabels = Array.from(sidebar.container.querySelectorAll("li button"))
       .map((button) => button.textContent.trim())
-      .filter((label) => label && label !== "Home" && label !== "Bibliotheek");
+      // Dagelijkse mixen is sidebar only: Bladeren shows the mixes themselves.
+      .filter(
+        (label) =>
+          label && label !== "Home" && label !== "Bibliotheek" && label !== "Dagelijkse mixen",
+      );
     sidebar.unmount();
 
     render(BrowseGrid, { onnavigate: vi.fn(), platform: BROWSER });

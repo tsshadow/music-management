@@ -92,6 +92,21 @@ describe("DailyMixesShelf", () => {
     expect(screen.queryByText("Zachter")).toBeNull();
   });
 
+  it("opens the daily mixes page from Alles tonen", async () => {
+    const onnavigate = vi.fn();
+    render(DailyMixesShelf, { onnavigate });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Alles tonen" }));
+
+    expect(onnavigate).toHaveBeenCalledWith("daily-mixes");
+  });
+
+  it("has no Alles tonen when it shows only the release radar", () => {
+    render(DailyMixesShelf, { onnavigate: vi.fn(), radar: true, mixes: false });
+
+    expect(screen.queryByRole("button", { name: "Alles tonen" })).toBeNull();
+  });
+
   it("opens the mix that was tapped", async () => {
     const onnavigate = vi.fn();
     render(DailyMixesShelf, { onnavigate });

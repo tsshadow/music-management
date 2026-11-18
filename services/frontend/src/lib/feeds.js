@@ -1,7 +1,8 @@
 /**
- * The personalized feeds: the release radar and the five daily mixes (three on the hardness
- * spectrum, plus the day's artist and label), and the classic, unfiltered daily mix the car and
- * the phone already called before the spectrum existed.
+ * The personalized feeds: the release radar, the listener's own daily mixes (up to ten, which
+ * start as three on the hardness spectrum, the day's artist, the day's label and "Oude hitjes"),
+ * and the classic, unfiltered daily mix the car and the phone already called before the
+ * spectrum existed. The mixes are written here too (docs/designs/custom-daily-mixes/).
  *
  * Two calls, in this order and never the other way round. MuMa ranks the feed and knows its
  * tracks by file path; LMS knows them by id, and `getSongsByPath` is the only thing that joins
@@ -15,7 +16,17 @@
  * not have, so a shorter answer is already the ranking minus the gaps.
  */
 
-import { apiBase, fetchMumaJson, getHeaders, restUrl } from "./mumaApi.js";
+import { writable } from "svelte/store";
+
+import {
+  MumaHttpError,
+  apiBase,
+  fetchMumaJson,
+  gatedFetch,
+  getHeaders,
+  jsonHeaders,
+  restUrl,
+} from "./mumaApi.js";
 
 /** The slugs MuMa's API spells. */
 export const RELEASE_RADAR = "release-radar";
@@ -44,8 +55,40 @@ export const DAILY_MIXES = [...DAILY_MIX_BANDS, DAILY_MIX_ARTIST, DAILY_MIX_LABE
  */
 export const OLD_HITS = "old-hits";
 
-/** Every card on the daily-mix shelf and the phone's "Daily mixes" page, in display order. */
+/**
+ * The six mixes a listener starts with, in their seeded order. Since the custom daily mixes
+ * (docs/designs/custom-daily-mixes/) the cards come from the listing, not from this list; it is
+ * kept for a server that answers without `editable` (an older release).
+ */
 export const SHELF_FEEDS = [...DAILY_MIXES, OLD_HITS];
+
+/** The most mixes one listener may keep, when the listing does not say. */
+export const MIX_LIMIT = 10;
+
+/** A listener's own mix that is not one of the six seeded slugs: `mix-<id>`. */
+const CUSTOM_MIX_SLUG = /^mix-\d+$/;
+
+/**
+ * Whether a view name is a feed page: one of the fixed slugs or a listener's own `mix-<id>`.
+ *
+ * @param {string} view
+ * @returns {boolean}
+ */
+export function isFeedSlug(view) {
+  if (typeof view !== "string") return false;
+  return (
+    view === RELEASE_RADAR ||
+    view === DAILY_MIX ||
+    SHELF_FEEDS.includes(view) ||
+    CUSTOM_MIX_SLUG.test(view)
+  );
+}
+
+/**
+ * Goes up by one each time the listener's mixes change, so every screen that draws them reads
+ * the listing again (the Home shelf, Bladeren, the "Daily mixes" page).
+ */
+export const feedsVersion = writable(0);
 
 /** A feed answer shaped like an error, for every kind of nothing this can fail with. */
 function emptyFeed(slug) {
@@ -70,13 +113,14 @@ function emptyFeed(slug) {
 let feedsPending = null;
 
 /**
- * Every feed this account may ask for: `[{slug, size, window_days, title, subtitle}, ...]`, all
- * seven policies including the classic `daily-mix`. Titles and subtitles come from the server, so
- * a client never invents its own copy of "Zachter" or "Middenin".
+ * The whole `GET /api/feeds` answer: `{feeds, limit}`. `feeds` is the release radar, the classic
+ * daily mix, then the listener's own mixes in their order; `limit` is how many mixes the listener
+ * may keep. Titles and subtitles come from the server, so a client never invents its own copy of
+ * "Zachter" or "Middenin".
  *
- * @returns {Promise<Object[]>}
+ * @returns {Promise<{feeds: Object[], limit: number}>}
  */
-export function listFeeds() {
+export function loadFeedListing() {
   if (feedsPending) return feedsPending;
 
   feedsPending = (async () => {
@@ -85,20 +129,120 @@ export function listFeeds() {
       // A body without a list is a failure too, not "there are no feeds": caching it would
       // hide every feed for the rest of the session.
       if (!Array.isArray(data?.feeds)) throw new Error("The feeds answer holds no list");
-      return data.feeds;
+      const limit = Number.isInteger(data.limit) && data.limit > 0 ? data.limit : MIX_LIMIT;
+      return { feeds: data.feeds, limit };
     } catch (err) {
       console.error("Failed to list feeds:", err);
       feedsPending = null;
-      return [];
+      return { feeds: [], limit: MIX_LIMIT };
     }
   })();
 
   return feedsPending;
 }
 
-/** Forgets what was fetched. Tests use this; nothing in the app does. */
+/**
+ * Every feed this account may ask for, in the listing's order: `[{slug, title, subtitle, kind,
+ * name, editable, params, defaults, ...}, ...]`.
+ *
+ * @returns {Promise<Object[]>}
+ */
+export async function listFeeds() {
+  return (await loadFeedListing()).feeds;
+}
+
+/** Forgets what was fetched. Tests use this; `invalidateFeeds` does it for the app. */
 export function resetFeedsCache() {
   feedsPending = null;
+}
+
+/** Forgets the listing and tells every screen that shows the mixes to read it again. */
+export function invalidateFeeds() {
+  feedsPending = null;
+  feedsVersion.update((n) => n + 1);
+}
+
+/**
+ * One write to `/api/feeds/mixes...`. A refusal throws a `MumaHttpError` with the server's body,
+ * so the editor can name the reason (`mixErrorKey`). A success forgets the listing.
+ *
+ * @param {string} path - The part after `/api/feeds/mixes`, empty or starting with a slash.
+ * @param {string} method
+ * @param {Object} [body]
+ * @returns {Promise<any>} The parsed answer, or null for a 204.
+ */
+async function sendMixRequest(path, method, body) {
+  const options = { method, headers: body === undefined ? getHeaders() : jsonHeaders() };
+  if (body !== undefined) options.body = JSON.stringify(body);
+  const response = await gatedFetch(`${apiBase()}/api/feeds/mixes${path}`, options);
+  let parsed = null;
+  if (response.status !== 204) {
+    try {
+      parsed = await response.json();
+    } catch {
+      parsed = null;
+    }
+  }
+  if (!response.ok) throw new MumaHttpError(response.status, parsed);
+  invalidateFeeds();
+  return parsed;
+}
+
+/**
+ * Adds a mix at the end of the listener's list.
+ *
+ * @param {{kind: string, name: string, params: Object}} mix
+ * @returns {Promise<Object>} The new listing entry.
+ */
+export function createMix({ kind, name, params }) {
+  return sendMixRequest("", "POST", { kind, name, params });
+}
+
+/**
+ * Renames a mix and/or replaces its settings. `params`, when given, replaces the stored object.
+ *
+ * @param {string} slug
+ * @param {{name?: string, params?: Object}} changes
+ * @returns {Promise<Object>} The updated listing entry.
+ */
+export function updateMix(slug, changes) {
+  return sendMixRequest(`/${encodeURIComponent(slug)}`, "PUT", changes);
+}
+
+/**
+ * Deletes one of the listener's mixes.
+ *
+ * @param {string} slug
+ * @returns {Promise<void>}
+ */
+export async function deleteMix(slug) {
+  await sendMixRequest(`/${encodeURIComponent(slug)}`, "DELETE");
+}
+
+/**
+ * Puts the listener's mixes in a new order. `slugs` names every one of their mixes once.
+ *
+ * @param {string[]} slugs
+ * @returns {Promise<Object>} The new listing.
+ */
+export function reorderMixes(slugs) {
+  return sendMixRequest("/order", "PUT", { slugs });
+}
+
+/**
+ * The i18n key that tells the listener why a mix write failed.
+ *
+ * @param {unknown} err
+ * @returns {string}
+ */
+export function mixErrorKey(err) {
+  const status = err instanceof MumaHttpError ? err.status : null;
+  const detail = err instanceof MumaHttpError ? err.body?.detail : null;
+  if (detail === "mix_limit_reached") return "mixEditor.errors.limit";
+  if (detail === "mix_kind_exists") return "mixEditor.errors.kindExists";
+  if (detail === "unknown_feed" || status === 404) return "mixEditor.errors.gone";
+  if (status === 422 || status === 400) return "mixEditor.errors.invalid";
+  return "mixEditor.errors.generic";
 }
 
 /**
@@ -252,7 +396,7 @@ function pathsOf(feed) {
  * releases, an unreachable server. The caller cannot tell them apart and does not need to: all
  * three mean there is nothing to show.
  *
- * @param {string} slug - Any of the seven slugs `GET /api/feeds` lists.
+ * @param {string} slug - Any slug `GET /api/feeds` lists.
  * @param {string} authParams - The Subsonic credentials, already query-encoded.
  * @param {number} [limit] - Fewer tracks than the feed's own size, for a home row.
  * @returns {Promise<Object[]>}

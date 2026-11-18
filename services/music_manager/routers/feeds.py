@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from services.common.config_store import ConfigStore as Settings
 from services.music_manager.database import get_db_connection
+from services.music_manager.feeds import user_mixes
 from services.music_manager.feeds.build import (
     CLASSIC_TITLE,
     DUTCH_BAND_TITLE,
@@ -24,7 +25,6 @@ from services.music_manager.feeds.build import (
     resolve_profile,
 )
 from services.music_manager.feeds.old_hits import (
-    OLD_HITS_POLICY,
     OLD_HITS_SLUG,
     OLD_HITS_SUBTITLE,
     OLD_HITS_TITLE,
@@ -154,14 +154,24 @@ def _old_hits_config(size: int):
     return parse_old_hits_config(settings.get, size)
 
 
-#: Feeds that are not a `FeedPolicy` of the daily-mix ranker but are listed, sized, stored and
-#: continued the same way. Each has its own builder, dispatched on in `feed_body`.
-EXTRA_POLICIES = {OLD_HITS_SLUG: OLD_HITS_POLICY}
+#: The feeds every listener has and nobody edits: listed first, before the listener's own mixes.
+FIXED_SLUGS = ('release-radar', 'daily-mix')
 
 
-def _policy(slug: str):
-    """The policy for `slug`: a ranker policy, an extra feed's, or None for an unknown slug."""
-    return POLICIES.get(slug) or EXTRA_POLICIES.get(slug)
+def _resolve(conn, username: str, slug: str):
+    """`(policy, mix)` for one of this listener's feeds, sized and with the mix's own
+    overrides; `(None, None)` when the listener has no feed of that slug.
+
+    A fixed feed (`FIXED_SLUGS`) has no mix. Any other slug is one of the listener's own
+    rows (docs/designs/custom-daily-mixes/): a built-in mix slug the listener deleted is
+    unknown to them, as any other slug is.
+    """
+    if slug in FIXED_SLUGS:
+        return _sized(POLICIES[slug]), None
+    mix = user_mixes.get_mix(conn, username, slug)
+    if mix is None:
+        return None, None
+    return user_mixes.apply_overrides(_sized(user_mixes.base_policy(mix)), mix.params), mix
 
 
 def _sized(policy):
@@ -177,11 +187,6 @@ _STORED_ONLY = frozenset({'exhausted', 'reserve'})
 #: The longest a feed's stored list grows to through continuations in one day:
 #: five pages at the default length, at most four extra builds per feed per day.
 MAX_FEED_LENGTH = 500
-
-
-#: The snapshot slugs whose body depends on the curated per-genre hardness: the three
-#: spectrum mixes, and the listing, whose subtitles describe them.
-_HARDNESS_SLUGS = frozenset({LIST_SLUG, *(slug for slug, policy in POLICIES.items() if policy.hardness_band)})
 
 
 def _genre_hardness_digest(conn) -> tuple:
@@ -208,7 +213,18 @@ def params_key(conn, username: str, slug: str) -> str:
     """
     edges, edges_source = _hardness_edges()
     exclusions = sorted((row['entity_type'], row['entity_name']) for row in _exclusion_rows(conn, username))
-    hardness = _genre_hardness_digest(conn) if slug in _HARDNESS_SLUGS else None
+    # The listing describes every mix; a mix's own key covers its own row (issue #273).
+    if slug == LIST_SLUG:
+        mixes = user_mixes.list_mixes(conn, username)
+        mix_part: tuple = user_mixes.digest(mixes)
+        hardness_dependent = True
+    elif slug in FIXED_SLUGS:
+        mix_part, hardness_dependent = (), False
+    else:
+        mix = user_mixes.get_mix(conn, username, slug)
+        mix_part = user_mixes.digest([mix]) if mix else ()
+        hardness_dependent = bool(mix and mix.kind == user_mixes.KIND_BAND)
+    hardness = _genre_hardness_digest(conn) if hardness_dependent else None
     parts: tuple = (
         sorted(_starting_genres() or []),
         edges,
@@ -218,6 +234,9 @@ def params_key(conn, username: str, slug: str) -> str:
         _feed_size(),
         _recent_split(),
     )
+    if mix_part:
+        # Only a listener's own mix carries this, so the fixed feeds' keys stay as they were.
+        parts = (*parts, mix_part)
     if slug == OLD_HITS_SLUG:
         # Only this feed's key moves with its own settings; the daily mixes' keys stay as they were.
         parts = (*parts, tuple(str(settings.get(key)) for key in OLD_HITS_SETTINGS))
@@ -257,12 +276,6 @@ def _affinities(values: dict[str, float]) -> list[dict]:
     ]
 
 
-#: Every policy is listed, including the classic 'daily-mix' -- it is its own
-#: policy now, not a duplicate of daily-mix-mid, so there is nothing to hide it
-#: behind. Clients that already hardcode the slug need not read this list at all.
-_LISTED_SLUGS = [*POLICIES, *EXTRA_POLICIES]
-
-
 def _fallback_title(policy) -> str:
     """A name for a feed with no listener in mind at all.
 
@@ -286,13 +299,61 @@ def _fallback_title(policy) -> str:
     return policy.slug
 
 
-def list_body(conn, username: str | None, now: datetime) -> dict:
-    """The `GET /api/feeds` body: every policy with a title and subtitle.
+#: The rotating mixes' titles when no artist or label qualifies today (build._describe).
+_ROTATION_FALLBACK_TITLES = frozenset({'Artiestmix', 'Labelmix'})
 
-    One `resolve_profile` for all seven -- every policy shares `profile_window_days`,
+
+def _display(mix, info: dict) -> dict:
+    """The title and subtitle a tile shows for a listener's mix, from what the build said.
+
+    docs/designs/custom-daily-mixes/technical.md, "Listing entry": a band mix and Oude hitjes
+    are called by their own name; a rotating mix by today's artist or label, with its name
+    under it.
+    """
+    if mix is None:
+        return {'title': info.get('title'), 'subtitle': info.get('subtitle')}
+    if mix.kind in (user_mixes.KIND_ARTIST, user_mixes.KIND_LABEL):
+        chosen = info.get('title')
+        if not chosen or chosen in _ROTATION_FALLBACK_TITLES:
+            return {'title': mix.name, 'subtitle': None}
+        return {'title': chosen, 'subtitle': mix.name}
+    if mix.kind == user_mixes.KIND_OLD_HITS:
+        return {'title': mix.name, 'subtitle': OLD_HITS_SUBTITLE}
+    return {'title': mix.name, 'subtitle': info.get('subtitle')}
+
+
+def _mix_fields(mix, policy, edges: tuple[float, float]) -> dict:
+    """The editable part of a listing entry; the fixed feeds carry nulls."""
+    if mix is None:
+        return {'kind': None, 'name': None, 'position': None, 'editable': False, 'params': None, 'defaults': None}
+    sized = _sized(user_mixes.base_policy(mix))
+    return {
+        'kind': mix.kind,
+        'name': mix.name,
+        'position': mix.position,
+        'editable': True,
+        'params': mix.params,
+        'defaults': user_mixes.defaults(mix, sized, edges),
+    }
+
+
+def _seed_mixes() -> list:
+    """The six starting mixes, for a listing with no listener to look them up for."""
+    return [
+        user_mixes.UserMix(slug=slug, kind=kind, name=name, position=position, params=dict(params))
+        for position, (slug, kind, name, params) in enumerate(user_mixes.SEED)
+    ]
+
+
+def list_body(conn, username: str | None, now: datetime) -> dict:
+    """The `GET /api/feeds` body: the fixed feeds, then the listener's own mixes, each with a
+    title and subtitle and, for a mix, what the editor needs.
+
+    One `resolve_profile` for every entry -- every policy shares `profile_window_days`,
     and resolving it per policy was most of what this listing cost. `conn` may be
-    None only when there is no listener (`username` None): the titles then fall
-    back to their generic spellings rather than the endpoint failing.
+    None only when there is no listener (`username` None): the six starting mixes are
+    listed then, not editable, and the titles fall back to their generic spellings rather
+    than the endpoint failing.
     """
     starting_genres = _starting_genres()
     edges, edges_source = _hardness_edges()
@@ -300,10 +361,14 @@ def list_body(conn, username: str | None, now: datetime) -> dict:
     resolution = None
     if conn and username:
         resolution = resolve_profile(conn, username, PROFILE_WINDOW_DAYS, now, starting_genres)
+        mixes = user_mixes.list_mixes(conn, username)
+    else:
+        mixes = _seed_mixes()
+    entries: list[tuple[Any, user_mixes.UserMix | None]] = [(_sized(POLICIES[slug]), None) for slug in FIXED_SLUGS]
+    entries += [(user_mixes.apply_overrides(_sized(user_mixes.base_policy(mix)), mix.params), mix) for mix in mixes]
     feeds = []
-    for slug in _LISTED_SLUGS:
-        policy = _policy(slug)
-        if slug == OLD_HITS_SLUG:
+    for policy, mix in entries:
+        if policy.slug == OLD_HITS_SLUG:
             # Static: nothing about this feed's name depends on the listener's profile.
             info: dict = {'title': OLD_HITS_TITLE, 'subtitle': OLD_HITS_SUBTITLE}
         elif resolution is not None:
@@ -319,23 +384,27 @@ def list_body(conn, username: str | None, now: datetime) -> dict:
             )
         else:
             info = {'title': _fallback_title(policy), 'subtitle': None}
+        fields = _mix_fields(mix, policy, edges)
+        if resolution is None:
+            fields['editable'] = False
         feeds.append(
             {
                 'slug': policy.slug,
                 'size': size,
                 'window_days': policy.release_window_days,
-                'title': info['title'],
-                'subtitle': info['subtitle'],
+                **_display(mix, info),
+                **fields,
             }
         )
-    return {'feeds': feeds}
+    return {'feeds': feeds, 'limit': user_mixes.MAX_MIXES}
 
 
-def feed_body(conn, username: str, policy, now: datetime) -> dict:
-    """The `GET /api/feeds/{slug}` body for one policy, built live."""
+def feed_body(conn, username: str, policy, now: datetime, mix=None) -> dict:
+    """The `GET /api/feeds/{slug}` body for one policy, built live; `mix` is the listener's
+    row it came from, which names it."""
     if policy.slug == OLD_HITS_SLUG:
         feed = build_old_hits(conn, username, now, _old_hits_config(policy.size))
-        return _body(feed, policy, now)
+        return _named(_body(feed, policy, now), mix)
     kwargs: dict[str, Any] = {}
     starting_genres = _starting_genres()
     if starting_genres:
@@ -352,7 +421,14 @@ def feed_body(conn, username: str, policy, now: datetime) -> dict:
         kwargs['reserve_size'] = MAX_FEED_LENGTH
 
     feed = build_feed(conn, username, policy, now, **kwargs)
-    return _body(feed, policy, now)
+    return _named(_body(feed, policy, now), mix)
+
+
+def _named(body: dict, mix) -> dict:
+    """`body` with the title and subtitle the listener's mix shows (`_display`)."""
+    if mix is not None:
+        body.update(_display(mix, body))
+    return body
 
 
 def _body(feed, policy, now: datetime) -> dict:
@@ -402,11 +478,16 @@ def snapshot_body(conn, username: str, slug: str) -> dict:
     now = datetime.now()
     if slug == LIST_SLUG:
         return list_body(conn, username, now)
-    return feed_body(conn, username, _sized(_policy(slug)), now)
+    policy, mix = _resolve(conn, username, slug)
+    if policy is None:
+        raise LookupError(f'{username} has no feed {slug}')
+    return feed_body(conn, username, policy, now, mix)
 
 
-#: Every key the refresh thread keeps warm per listener.
-SNAPSHOT_SLUGS = [LIST_SLUG, *_LISTED_SLUGS]
+def snapshot_slugs(conn, username: str) -> list[str]:
+    """Every key the refresh thread keeps warm for one listener: the listing, the fixed
+    feeds and the listener's own mixes."""
+    return [LIST_SLUG, *FIXED_SLUGS, *(mix.slug for mix in user_mixes.list_mixes(conn, username))]
 
 
 @router.get('')
@@ -575,6 +656,122 @@ def _continue_from_reserve(policy, stored: dict, tracks: list, wanted: int) -> d
     return {**stored, 'tracks': tracks + fresh, 'reserve': rest, 'exhausted': not rest}
 
 
+class MixCreate(BaseModel):
+    """The body of POST /mixes: a new mix of one kind, with its name and overrides."""
+
+    kind: str
+    name: str
+    params: dict | None = None
+
+
+class MixUpdate(BaseModel):
+    """The body of PUT /mixes/{slug}: a new name and/or overrides, the latter replacing the stored ones whole."""
+
+    name: str | None = None
+    params: dict | None = None
+
+
+class MixOrder(BaseModel):
+    """The body of PUT /mixes/order: every one of the listener's mix slugs, once, in the new order."""
+
+    slugs: list[str]
+
+
+def _mix_entry(conn, username: str, mix) -> dict:
+    """One listener mix as its listing entry, described without building it.
+
+    Reads the listing a client refreshes afterwards anyway, so the entry here only has to
+    be right about the stored fields; the title comes from the cheapest source, its name.
+    """
+    edges, _ = _hardness_edges()
+    policy = user_mixes.apply_overrides(_sized(user_mixes.base_policy(mix)), mix.params)
+    return {
+        'slug': mix.slug,
+        'size': _feed_size(),
+        'window_days': policy.release_window_days,
+        'title': mix.name,
+        'subtitle': None,
+        **_mix_fields(mix, policy, edges),
+    }
+
+
+def _mix_connection():
+    conn = get_db_connection()
+    if not conn:
+        raise HTTPException(status_code=500, detail='Database connection failed')
+    return conn
+
+
+def _invalid(error: Exception) -> HTTPException:
+    return HTTPException(status_code=422, detail=str(error))
+
+
+@router.post('/mixes', status_code=201)
+def create_mix(payload: MixCreate, username: str | None = None, auth: dict = Depends(verify_api_key)):
+    """Add a mix at the end of the listener's list (docs/designs/custom-daily-mixes/)."""
+    resolved = _resolve_username(auth, username)
+    try:
+        name = user_mixes.validate_name(payload.name)
+        params = user_mixes.validate_params(payload.kind, payload.params)
+    except ValueError as error:
+        raise _invalid(error) from error
+    conn = _mix_connection()
+    try:
+        mix = user_mixes.create_mix(conn, resolved, payload.kind, name, params)
+        return _mix_entry(conn, resolved, mix)
+    except user_mixes.MixError as error:
+        raise HTTPException(status_code=error.status, detail=error.code) from error
+    finally:
+        conn.close()
+
+
+@router.put('/mixes/order')
+def reorder_mixes(payload: MixOrder, username: str | None = None, auth: dict = Depends(verify_api_key)):
+    """Put the listener's mixes in a new order; answers the listing."""
+    resolved = _resolve_username(auth, username)
+    conn = _mix_connection()
+    try:
+        user_mixes.reorder(conn, resolved, payload.slugs)
+        return list_body(conn, resolved, datetime.now())
+    except user_mixes.MixError as error:
+        raise HTTPException(status_code=error.status, detail=error.code) from error
+    finally:
+        conn.close()
+
+
+@router.put('/mixes/{slug}')
+def update_mix(slug: str, payload: MixUpdate, username: str | None = None, auth: dict = Depends(verify_api_key)):
+    """Rename a mix and/or replace its overrides. The kind never changes."""
+    resolved = _resolve_username(auth, username)
+    conn = _mix_connection()
+    try:
+        mix = user_mixes.get_mix(conn, resolved, slug)
+        if mix is None:
+            raise HTTPException(status_code=404, detail='unknown_feed')
+        try:
+            name = None if payload.name is None else user_mixes.validate_name(payload.name)
+            params = None if payload.params is None else user_mixes.validate_params(mix.kind, payload.params)
+        except ValueError as error:
+            raise _invalid(error) from error
+        updated = user_mixes.update_mix(conn, resolved, slug, name, params)
+        return _mix_entry(conn, resolved, updated)
+    finally:
+        conn.close()
+
+
+@router.delete('/mixes/{slug}', status_code=204)
+def delete_mix(slug: str, username: str | None = None, auth: dict = Depends(verify_api_key)):
+    """Remove one of the listener's mixes and its stored feeds."""
+    resolved = _resolve_username(auth, username)
+    conn = _mix_connection()
+    try:
+        if not user_mixes.delete_mix(conn, resolved, slug):
+            raise HTTPException(status_code=404, detail='unknown_feed')
+    finally:
+        conn.close()
+    return Response(status_code=204)
+
+
 @router.get('/{slug}')
 def get_feed(
     slug: str,
@@ -596,10 +793,6 @@ def get_feed(
     one day holds the same tracks and no song repeats. `next_offset` is where the next page
     starts, or null when the feed has nothing more to give.
     """
-    policy = _policy(slug)
-    if policy is None:
-        raise HTTPException(status_code=404, detail='Unknown feed')
-    policy = _sized(policy)
     resolved = _resolve_username(auth, username)
     conn = get_db_connection()
     if not conn:
@@ -607,8 +800,13 @@ def get_feed(
 
     now = datetime.now()
     try:
+        policy, mix = _resolve(conn, resolved, slug)
+        if policy is None:
+            raise HTTPException(status_code=404, detail='unknown_feed')
         key = params_key(conn, resolved, slug)
-        body, source = serve_snapshot(conn, resolved, slug, now, key, lambda: feed_body(conn, resolved, policy, now))
+        body, source = serve_snapshot(
+            conn, resolved, slug, now, key, lambda: feed_body(conn, resolved, policy, now, mix)
+        )
         stored = len(body.get('tracks') or [])
         # No `limit`: the whole stored list for the head, one configured length for a later page.
         default_page = stored if offset == 0 else policy.size

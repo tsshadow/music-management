@@ -147,29 +147,28 @@ internal class FeedBrowseArea(context: BrowseContext) : BrowseArea(context) {
     }
 
     /**
-     * The "Daily mixes" folder: the three spectrum bands, the day's artist and the day's label,
-     * then the classic, unrestricted mix last.
+     * The "Daily mixes" folder: the listener's own mixes in their order, then the classic,
+     * unrestricted mix last ([nl.teunschriks.mumamobile.service.FeedRepository.dailyMixes],
+     * which falls back to the seeded slugs when the listing cannot be fetched).
      *
-     * Titles come from [nl.teunschriks.mumamobile.service.FeedRepository.listFeeds] -- the same
-     * `describe_feed` the phone and web read -- so a car update never needs its own copy of
-     * "Zachter" or "Middenin" typed into this app, and a listener without an artist/label
-     * affinity yet still sees a name rather than a blank row (the server's own fallback title,
-     * e.g. "Artiestmix").
+     * Titles and subtitles come from the listing -- the same `describe_feed` the phone and web
+     * read -- so a car update never needs its own copy of "Zachter" typed into this app. A row
+     * the listing did not title shows its slug.
      *
      * Every child is a plain `MEDIA_FEED_ID|<slug>` leaf -- the same media id [getFeedItems]
-     * already answers for `release-radar` and the classic mix -- so nothing about playback
-     * changes, only where the car finds them.
+     * already answers for `release-radar` and the classic mix, `mix-<id>` included -- so
+     * nothing about playback changes, only where the car finds them.
      */
     private fun getDailyMixesFolderItems(): BrowseResult = serviceScope.future {
         val mediaItems: MutableList<MediaItem> = ArrayList()
-        val feeds = dataProvider.feeds.listFeeds().associateBy { it.slug }
 
-        for (slug in FEED_DAILY_MIXES + FEED_DAILY_MIX + FEED_OLD_HITS) {
+        for (feed in dataProvider.feeds.dailyMixes()) {
             mediaItems.add(
-                title = feeds[slug]?.title ?: slug,
-                mediaId = listOf(MEDIA_FEED_ID, slug).joinToString("|"),
+                title = feed.title ?: feed.slug,
+                mediaId = listOf(MEDIA_FEED_ID, feed.slug).joinToString("|"),
                 isBrowsable = false,
-                mediaType = MEDIA_TYPE_PLAYLIST
+                mediaType = MEDIA_TYPE_PLAYLIST,
+                subtitle = feed.subtitle
             )
         }
         itemListResult(mediaItems)

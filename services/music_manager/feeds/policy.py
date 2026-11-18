@@ -71,6 +71,11 @@ class FeedPolicy:
     # excluded rather than guessed into a bucket. See build.py's relaxation loop for
     # what happens when a band comes up short.
     hardness_band: str | None = None
+    # A listener's own (min, max) hardness, inclusive (docs/designs/custom-daily-mixes/).
+    # Set together with `hardness_band='range'`, so every `hardness_band` branch -- the
+    # relaxation ladder, the unknown-hardness fill -- applies to it as to a fixed band; only
+    # the test of one candidate differs (`in_hardness_band`).
+    hardness_range: tuple[float, float] | None = None
     # 'artist' | 'label' | None. Set only on the two rotating daily mixes: candidates
     # are restricted to one artist or one label, chosen by a stable hash of
     # (username, date) over the listener's own top ten, skipping any name with fewer
@@ -92,6 +97,10 @@ class FeedPolicy:
     # releases is scored in Python on every build.
     older_pool_limit: int = 2000
     recent_pool_limit: int = 3000
+
+
+#: The `hardness_band` of a policy with a listener's own `hardness_range`.
+RANGE_BAND = 'range'
 
 
 def resize(policy: FeedPolicy, size: int) -> FeedPolicy:

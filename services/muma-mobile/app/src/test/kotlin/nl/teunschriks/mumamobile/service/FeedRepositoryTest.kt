@@ -40,8 +40,9 @@ class FeedRepositoryTest {
     private val musicService: MusicService = mockk()
     private var day = "2026-09-10"
     private var server = 1
+    private var now = 0L
 
-    private val repository = FeedRepository({ api }, { musicService }, { day }, { server })
+    private val repository = FeedRepository({ api }, { musicService }, { day }, { server }, { now })
 
     private fun feedOf(vararg paths: String, state: String = "ok") = MumaFeed(
         slug = "release-radar",
@@ -301,5 +302,66 @@ class FeedRepositoryTest {
         repository.listFeeds()
 
         verify(exactly = 2) { api.getFeeds() }
+    }
+
+    @Test
+    fun `a listing older than its time-to-live is asked for again the same day`() {
+        answeringFeedList(listOf(MumaFeedInfo(slug = "daily-mix")))
+        repository.listFeeds()
+
+        now += FeedRepository.LISTING_TTL_MILLIS
+        repository.listFeeds()
+
+        verify(exactly = 2) { api.getFeeds() }
+    }
+
+    @Test
+    fun `a refresh that fails keeps the day's older listing`() {
+        answeringFeedList(listOf(MumaFeedInfo(slug = "mix-3", editable = true)))
+        repository.listFeeds()
+
+        now += FeedRepository.LISTING_TTL_MILLIS
+        every { api.getFeeds() } throws RuntimeException("no network")
+
+        repository.listFeeds().map { it.slug } `should be equal to` listOf("mix-3")
+    }
+
+    @Test
+    fun `the daily mixes are the editable entries by position, then the classic mix`() {
+        answeringFeedList(
+            listOf(
+                MumaFeedInfo(slug = "release-radar", editable = false),
+                MumaFeedInfo(slug = "daily-mix", editable = false),
+                MumaFeedInfo(slug = "mix-9", position = 2, editable = true),
+                MumaFeedInfo(slug = "daily-mix-hard", position = 0, editable = true),
+                MumaFeedInfo(slug = "old-hits", position = 1, editable = true)
+            )
+        )
+
+        val slugs = repository.dailyMixes().map { it.slug }
+
+        slugs `should be equal to` listOf("daily-mix-hard", "old-hits", "mix-9", "daily-mix")
+    }
+
+    @Test
+    fun `the daily mixes fall back to the seeded slugs when the listing fails`() {
+        every { api.getFeeds() } throws RuntimeException("no network")
+
+        repository.dailyMixes().map { it.slug } `should be equal to` FeedRepository.OFFLINE_DAILY_MIXES
+    }
+
+    @Test
+    fun `a server without per-listener mixes keeps the seeded slugs, titled from its listing`() {
+        answeringFeedList(
+            listOf(
+                MumaFeedInfo(slug = "release-radar", title = "Release Radar"),
+                MumaFeedInfo(slug = "daily-mix-soft", title = "Zachter")
+            )
+        )
+
+        val mixes = repository.dailyMixes()
+
+        mixes.map { it.slug } `should be equal to` FeedRepository.OFFLINE_DAILY_MIXES
+        mixes.first().title `should be equal to` "Zachter"
     }
 }

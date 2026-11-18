@@ -11,6 +11,11 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.102.0 (2026-11-18)
+
+- **Stel je eigen dagelijkse mixen samen.** Onder Bladeren pas je elke mix aan met het potlood
+  (naam, hardheid, lengte, verhouding nieuw/oud) en voeg je met "+" een nieuwe toe, tot 10 stuks.
+
 ## Global Version 0.101.0 (2026-11-17)
 
 - One device with a wrong password no longer locks out every other device that logs in through the same proxy.

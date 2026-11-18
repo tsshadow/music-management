@@ -91,7 +91,7 @@
   (`bg-brand text-black`) and reads "Standaard: <value>"; the field beside it is disabled and shows
   that value. Not pressed it is the outlined pill (`border border-muma-spotify-muted`, hover
   `border-white`) and the field is the listener's own.
-- **Editable tiles** (the daily mixes on Bladeren and the "Dagelijkse mixen" page,
+- **Editable tiles** (the daily mixes on the "Dagelijkse mixen" page,
   `DailyMixTiles.svelte`, `docs/designs/custom-daily-mixes/`): the normal `DailyMixCard` with a
   pencil in its top right corner: a 32px round button (`bg-black/60`, hover `bg-black/80`, white
   16px pencil icon, 44px on a touchscreen with `pointer-coarse:w-11 pointer-coarse:h-11`), the same

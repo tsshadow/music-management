@@ -2,8 +2,9 @@
   import DailyMixTiles from './DailyMixTiles.svelte';
 
   /**
-   * The "Daily mixes" page: reached from the Home tile when the account's daily-mix section is
-   * set to "Knop", and the desktop's own place to manage the mixes. The listener's mixes as
+   * The "Daily mixes" page, the one place to manage the mixes: reached from the sidebar, from
+   * the Bladeren tile, from "Alles tonen" on Home and from the Home tile when the account's
+   * daily-mix section is set to "Knop". The listener's mixes as
    * tiles, each playable and each with a pencil for its settings, and a "+" tile to add one
    * (docs/designs/custom-daily-mixes/).
    */

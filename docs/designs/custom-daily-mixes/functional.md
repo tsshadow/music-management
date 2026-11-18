@@ -7,9 +7,10 @@ mixes every listener has today: Zachter, Middenin, Harder, the artist of the day
 day and Oude hitjes. A listener can rename, change, move and delete any of them, and add new ones,
 up to 10 mixes in total.
 
-The mixes are managed under a "Dagelijkse mixen" heading on the Bladeren tab. A pencil on a mix
-opens its settings. An empty tile with a "+" adds a mix. Home shows the same list, without the
-pencil and the "+".
+The mixes are managed on the "Dagelijkse mixen" page. On the phone a "Dagelijkse mixen" tile on
+the Bladeren tab opens it, on the desktop an item in the sidebar. A pencil on a mix opens its
+settings. An empty tile with a "+" adds a mix. Home shows the same list, without the pencil and
+the "+".
 
 The first version offers only the settings the mixes already have inside MuMa (issue #273). A
 release-year range, chosen genres, sets only and "not a favorite" come later.
@@ -53,11 +54,11 @@ The length of a mix (100 songs) stays one server setting for all mixes.
 
 | Situation | Observable outcome |
 |---|---|
-| A listener opens Bladeren for the first time after the release | The "Dagelijkse mixen" heading shows the six mixes they had before, in the same order, with the same names, then an empty "+" tile. |
+| A listener opens the "Dagelijkse mixen" page for the first time after the release | The page shows the six mixes they had before, in the same order, with the same names, then an empty "+" tile. |
 | The listener taps the pencil on Zachter | A settings sheet opens with the name, the hardness handles at 0 and 50 marked "Standaard", and the other settings on "Standaard". |
 | The listener moves the upper handle to 40 and saves | The tile keeps its place. The next time the mix opens, it holds songs with hardness 40 or lower. Home and the car show the same mix. |
 | The listener taps "+" | A sheet asks for the kind first, then shows the settings for that kind with "Standaard" filled in. |
-| The listener saves a new mix | The new tile appears at the end of the list, on Bladeren, on Home and in the car's "Daily mixes" folder. |
+| The listener saves a new mix | The new tile appears at the end of the list, on the "Dagelijkse mixen" page, on Home and in the car's "Daily mixes" folder. |
 | The listener has 10 mixes | The "+" tile is gone. The heading says "10 van 10". |
 | The listener deletes a mix | The sheet asks "Mix verwijderen?" first. After yes, the tile is gone everywhere. |
 | The listener deleted all six starting mixes and wants them back | The "+" sheet offers the starting mixes as choices ("Zachter", "Middenin", "Harder", "Artiest van de dag", "Label van de dag", "Oude hitjes"). |
@@ -75,8 +76,10 @@ The length of a mix (100 songs) stays one server setting for all mixes.
 4. A change to a mix shows in the web player, the app and the car without a sign-out.
 5. A change to one listener's mixes does not change another listener's mixes.
 6. A setting on "Standaard" follows the server setting when an admin changes it.
-7. The pencil and the "+" tile are on Bladeren only. Home has no edit controls.
-8. A deleted mix is gone from Home, Bladeren and the car the next time each opens.
+7. The pencil and the "+" tile are on the "Dagelijkse mixen" page only. Home and Bladeren have
+   no edit controls.
+8. A deleted mix is gone from Home, the "Dagelijkse mixen" page and the car the next time each
+   opens.
 
 ## Open Questions / Not Yet Decided
 
@@ -84,5 +87,5 @@ The length of a mix (100 songs) stays one server setting for all mixes.
   favorite". Each one needs a new query and gets its own change.
 - Release Radar and the hidden classic "daily-mix" stay as they are. They are not in the list and
   cannot be changed.
-- Decided: the desktop web player has no Bladeren tab, so the same edit controls are on its
-  existing "Dagelijkse mixen" page.
+- Decided: the edit controls are on the "Dagelijkse mixen" page only. Bladeren has a tile that
+  opens it, so the Bladeren tab stays a list of places.

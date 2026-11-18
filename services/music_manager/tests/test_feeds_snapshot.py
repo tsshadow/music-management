@@ -92,6 +92,11 @@ def _empty(tag):
     return {'slug': 'x', 'state': 'not_enough_data', 'tracks': [], 'tag': tag}
 
 
+def _slugs(slugs):
+    """The refresh pass's per-listener slug lookup, answering `slugs` for everyone."""
+    return lambda _conn, _username: list(slugs)
+
+
 def _key(_conn, _username, _slug):
     """`params_key` for a refresh pass whose key never changes."""
     return KEY
@@ -340,7 +345,7 @@ class RefreshTest(unittest.TestCase):
             built.append((username, slug))
             return _payload(f'{username}/{slug}')
 
-        rebuilt = snapshot.refresh_stale(table.connection(), NOW, _key, ['_list', 'release-radar'], build)
+        rebuilt = snapshot.refresh_stale(table.connection(), NOW, _key, _slugs(['_list', 'release-radar']), build)
         self.assertEqual(rebuilt, 4)
         self.assertEqual(
             built, [('anna', '_list'), ('anna', 'release-radar'), ('user', '_list'), ('user', 'release-radar')]
@@ -351,7 +356,7 @@ class RefreshTest(unittest.TestCase):
         conn = table.connection()
         snapshot.write(conn, 'user', 'daily-mix-mid', NOW.date(), NOW, KEY, _payload('today'))
         snapshot.write(conn, 'user', 'daily-mix-mid', (NOW - timedelta(days=1)).date(), NOW, KEY, _payload('old'))
-        rebuilt = snapshot.refresh_stale(conn, NOW, _key, ['daily-mix-mid'], lambda *a: self.fail('fresh'))
+        rebuilt = snapshot.refresh_stale(conn, NOW, _key, _slugs(['daily-mix-mid']), lambda *a: self.fail('fresh'))
         self.assertEqual(rebuilt, 0)
         self.assertEqual(list(table.rows), [('user', 'daily-mix-mid', NOW.date())])
 
@@ -363,7 +368,7 @@ class RefreshTest(unittest.TestCase):
         conn = table.connection()
         snapshot.write(conn, 'newcomer', 'daily-mix-mid', NOW.date(), NOW, KEY, _empty('before'))
         later = NOW + timedelta(seconds=snapshot.NON_OK_TTL_SECONDS + 1)
-        rebuilt = snapshot.refresh_stale(conn, later, _key, ['daily-mix-mid'], lambda *a: _payload('after'))
+        rebuilt = snapshot.refresh_stale(conn, later, _key, _slugs(['daily-mix-mid']), lambda *a: _payload('after'))
         self.assertEqual(rebuilt, 1)
         stored = table.rows[('newcomer', 'daily-mix-mid', NOW.date())]
         self.assertEqual(json.loads(stored['payload']), _payload('after'))
@@ -378,7 +383,9 @@ class RefreshTest(unittest.TestCase):
             asked.append((username, slug))
             return f'{username}/{slug}'
 
-        snapshot.refresh_stale(table.connection(), NOW, key, ['_list', 'daily-mix-hard'], lambda *a: _payload('x'))
+        snapshot.refresh_stale(
+            table.connection(), NOW, key, _slugs(['_list', 'daily-mix-hard']), lambda *a: _payload('x')
+        )
         self.assertEqual(
             asked, [('anna', '_list'), ('anna', 'daily-mix-hard'), ('user', '_list'), ('user', 'daily-mix-hard')]
         )
@@ -393,7 +400,9 @@ class RefreshTest(unittest.TestCase):
             return KEY
 
         with self.assertLogs(snapshot.logger, level='ERROR'):
-            rebuilt = snapshot.refresh_stale(table.connection(), NOW, key, ['release-radar'], lambda *a: _payload('x'))
+            rebuilt = snapshot.refresh_stale(
+                table.connection(), NOW, key, _slugs(['release-radar']), lambda *a: _payload('x')
+            )
         self.assertEqual(rebuilt, 1)
         self.assertEqual(list(table.rows), [('user', 'release-radar', NOW.date())])
 
@@ -406,7 +415,7 @@ class RefreshTest(unittest.TestCase):
             return _payload(username)
 
         with self.assertLogs(snapshot.logger, level='ERROR'):
-            rebuilt = snapshot.refresh_stale(table.connection(), NOW, _key, ['release-radar'], build)
+            rebuilt = snapshot.refresh_stale(table.connection(), NOW, _key, _slugs(['release-radar']), build)
         self.assertEqual(rebuilt, 1)
         self.assertIn(('user', 'release-radar', NOW.date()), table.rows)
         self.assertFalse(snapshot._lock_for('anna', 'release-radar').locked())
@@ -415,7 +424,9 @@ class RefreshTest(unittest.TestCase):
         table = _Table(listeners=['user'])
         snapshot._lock_for('user', 'release-radar').acquire()
         try:
-            rebuilt = snapshot.refresh_stale(table.connection(), NOW, _key, ['release-radar'], lambda *a: self.fail())
+            rebuilt = snapshot.refresh_stale(
+                table.connection(), NOW, _key, _slugs(['release-radar']), lambda *a: self.fail()
+            )
         finally:
             snapshot._lock_for('user', 'release-radar').release()
         self.assertEqual(rebuilt, 0)
@@ -426,10 +437,10 @@ class RefreshTest(unittest.TestCase):
         keys = iter(['first', 'second'])
         with patch.object(snapshot, 'get_db_connection', side_effect=lambda: table.connection()):
             snapshot.run_feeds_refresh(
-                ['release-radar'], lambda c, u, s: next(keys), lambda c, u, s: _payload(u), once=True
+                _slugs(['release-radar']), lambda c, u, s: next(keys), lambda c, u, s: _payload(u), once=True
             )
             snapshot.run_feeds_refresh(
-                ['release-radar'], lambda c, u, s: next(keys), lambda c, u, s: _payload(u), once=True
+                _slugs(['release-radar']), lambda c, u, s: next(keys), lambda c, u, s: _payload(u), once=True
             )
         self.assertEqual(
             table.rows[('user', 'release-radar', snapshot.clock.feed_date(datetime.now()))]['params_key'], 'second'

@@ -14,7 +14,7 @@
  */
 
 import { registerPagePreloader } from "./entitySeeds.js";
-import { DAILY_MIX, DAILY_MIXES, OLD_HITS, RELEASE_RADAR } from "./feeds.js";
+import { DAILY_MIX, DAILY_MIXES, OLD_HITS, RELEASE_RADAR, isFeedSlug } from "./feeds.js";
 import { platform } from "./platform/index.js";
 import { SETTINGS_TABS } from "./router.js";
 
@@ -270,6 +270,9 @@ export function chunksForState(state) {
     add(managementTabs, state.managementTab);
   } else if (PLAIN_VIEWS[view]) {
     add(lazyViews, PLAIN_VIEWS[view]);
+  } else if (isFeedSlug(view)) {
+    // A listener's own `mix-<id>`: not in the table, a feed page all the same.
+    add(lazyViews, "feedPage");
   } else if (listPartsForView(view).length > 0) {
     for (const part of listPartsForView(view)) add(lazyViews, part);
   } else if (lazyViews.has(view)) {

@@ -78,6 +78,31 @@
   logout confirmation (`ProfileButton.svelte`, `docs/designs/logout-confirmation/`). A dialog opened
   from inside a `backdrop-blur` bar is moved to `<body>` with `use:portal` (`src/lib/portal.js`),
   or the bar clips it.
+- **Range slider** (`RangeSlider.svelte`): two handles on one track, for a range such as the
+  hardness of a daily mix. The track is a 4px `rounded-full` line in `bg-muma-spotify-hover`; the
+  part between the handles is `bg-brand`. Each handle is a 20px white circle with a soft shadow,
+  and keyboard focus draws a 2px brand outline around it. Each handle is its own native range input
+  with its own accessible name ("Ondergrens hardheid", "Bovengrens hardheid"), so arrow keys, a
+  screen reader and a touchscreen work as with one slider. The handles never cross. The current
+  range is written under the slider in `text-sm` ("0–40"). Disabled (a setting on "Standaard"):
+  the whole control at `opacity-50`, showing the default range.
+- **"Standaard" chip**: a setting that can follow the server value has a small pill to its right
+  (`text-xs font-bold px-3 min-h-8 rounded-full`, `aria-pressed`). Pressed it is the brand pill
+  (`bg-brand text-black`) and reads "Standaard: <value>"; the field beside it is disabled and shows
+  that value. Not pressed it is the outlined pill (`border border-muma-spotify-muted`, hover
+  `border-white`) and the field is the listener's own.
+- **Editable tiles** (the daily mixes on Bladeren and the "Dagelijkse mixen" page,
+  `DailyMixTiles.svelte`, `docs/designs/custom-daily-mixes/`): the normal `DailyMixCard` with a
+  pencil in its top right corner: a 32px round button (`bg-black/60`, hover `bg-black/80`, white
+  16px pencil icon, 44px on a touchscreen with `pointer-coarse:w-11 pointer-coarse:h-11`), the same
+  place as the star on a station tile. After the tiles, while more can be added, an empty tile of
+  the same size: `rounded-lg border-2 border-dashed border-muma-spotify-subtle`, a 36px "+" in the
+  muted text colour, hover `border-white text-white`. At the limit the empty tile is gone and the
+  section heading has "10 van 10" to its right in muted `text-sm`. Home shows the same cards with
+  no pencil and no empty tile. The settings open in a bottom sheet on the phone and in a dialog
+  (`Modal`, `max-w-lg`) from `md` up. Deleting asks "Mix verwijderen?" inside that sheet, with the
+  Confirmation dialog's two pills, because a second overlay on top of a sheet would close both on
+  Escape.
 - **Navigation**: Persistent sidebar on Web, Bottom Navigation / Drawer on Android. Active items highlighted with white text and/or green accent.
 - **Load more**: a list that continues past what it shows ends in one centred, outlined pill under
   the list (`bg-transparent border border-muma-spotify-muted text-white px-8 py-2 rounded-[24px]
@@ -372,6 +397,10 @@ To maintain clean design governance and prevent ad-hoc style drift:
 3. **Code Implementation**: Once documented, implement the approved styles in code (`services/frontend` or `services/muma-mobile`), then mark the item as completed in the style guide.
 
 ### Design Backlog
+
+- **Done** -- Range slider, "Standaard" chip and editable daily-mix tiles (2026-11-18,
+  `docs/designs/custom-daily-mixes/`): see "Range slider", the Standaard chip and "Editable
+  tiles" under Components. No new token.
 
 - **Done** -- Wrapped cards (2026-11-12, issue #60, `docs/designs/wrapped-page/`, approved with
   the design): see "Wrapped card" under Components. No new token.

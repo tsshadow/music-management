@@ -2,12 +2,13 @@
   import { t } from './i18n/index.js';
   import { authParams } from './store.js';
   import { loadDailyMixCards } from './dailyMixes.js';
-  import { RELEASE_RADAR } from './feeds.js';
+  import { RELEASE_RADAR, feedsVersion } from './feeds.js';
   import DailyMixCard from './DailyMixCard.svelte';
 
   /**
    * The personalised feeds as a Home row of cards: the release radar (when `radar`), then the
-   * five daily mixes -- soft, mid, hard, the day's artist and label. Used on the desktop Home
+   * listener's own daily mixes, in their order and with their names. No edit controls here: the
+   * mixes are managed on Bladeren and the "Dagelijkse mixen" page. Used on the desktop Home
    * and on the phone's own Home for whichever of the two the account shows as "Overzicht", so
    * every screen draws the same cards in the same colours.
    *
@@ -31,6 +32,8 @@
 
   $effect(() => {
     const auth = $authParams;
+    // Read again after the listener changed their mixes elsewhere.
+    void $feedsVersion;
     let active = true;
     loadDailyMixCards(auth, { radar }).then((built) => {
       if (!active) return;

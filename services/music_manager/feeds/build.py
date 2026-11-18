@@ -24,7 +24,7 @@ from services.music_manager.feeds.hardness import (
     track_hardness,
 )
 from services.music_manager.feeds.hierarchy import warn_cycles
-from services.music_manager.feeds.policy import FeedPolicy, resize
+from services.music_manager.feeds.policy import RANGE_BAND, FeedPolicy, resize
 from services.music_manager.feeds.profile import TasteProfile, blend, build_profile, genre_shares, listen_weight
 from services.music_manager.feeds.queries import (
     OLDER_PROFILE_NAMES,
@@ -475,7 +475,29 @@ def _rotation_song_counts(
     return counts
 
 
+def in_hardness_band(policy: FeedPolicy, hardness: float, lo: float, hi: float) -> bool:
+    """Whether a candidate of `hardness` belongs in `policy`'s mix.
+
+    A listener's own range (`hardness_range`, with `lo`/`hi` its two ends) keeps both ends;
+    a fixed band asks `classify_band` over the server's two edges.
+    """
+    if policy.hardness_band == RANGE_BAND:
+        return lo <= hardness <= hi
+    return classify_band(hardness, lo, hi) == policy.hardness_band
+
+
+def range_subtitle(lo: float, hi: float) -> str:
+    """The subtitle of a listener's own hardness range: an open end reads as one bound."""
+    if lo <= 0:
+        return f'≤ {round(hi)} hardheid'
+    if hi >= 100:
+        return f'≥ {round(lo)} hardheid'
+    return f'{round(lo)}–{round(hi)} hardheid'
+
+
 def _band_subtitle(lo: float, hi: float, band: str) -> str:
+    if band == RANGE_BAND:
+        return range_subtitle(lo, hi)
     if band == 'soft':
         return f'≤ {round(lo)} hardheid'
     if band == 'hard':
@@ -509,6 +531,8 @@ def _describe(
     """
     profile = resolution.profile
     edges = hardness_edges if hardness_edges is not None else DEFAULT_BAND_EDGES
+    if policy.hardness_range is not None:
+        edges, hardness_edges_source = policy.hardness_range, 'listener'
     empty = {
         'title': policy.slug,
         'subtitle': None,
@@ -706,8 +730,7 @@ def _load_split_candidates(
         candidates = [
             candidate
             for candidate in candidates
-            if candidate.get('hardness') is not None
-            and classify_band(candidate['hardness'], lo, hi) == policy.hardness_band
+            if candidate.get('hardness') is not None and in_hardness_band(policy, candidate['hardness'], lo, hi)
         ]
     return candidates
 
@@ -755,8 +778,7 @@ def _load_band_candidates(
         candidates = [
             candidate
             for candidate in loaded
-            if candidate.get('hardness') is not None
-            and classify_band(candidate['hardness'], lo, hi) == policy.hardness_band
+            if candidate.get('hardness') is not None and in_hardness_band(policy, candidate['hardness'], lo, hi)
         ]
         if len(candidates) >= MIN_BAND_CANDIDATES or window == BAND_RELAXATION_WINDOWS[-1]:
             if window != policy.release_window_days:

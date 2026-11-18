@@ -258,6 +258,40 @@ CREATE TABLE IF NOT EXISTS `feeds_snapshot` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
 """,
     ),
+    # A listener's own daily mixes (docs/designs/custom-daily-mixes/, issue #273): one row per
+    # mix, seeded with the six built-ins on first use. `params` is a JSON object of overrides;
+    # a missing key follows the server setting (feeds/user_mixes.py).
+    (
+        'feeds_user_mixes',
+        """
+CREATE TABLE IF NOT EXISTS `feeds_user_mixes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `username` varchar(255) NOT NULL,
+  `slug` varchar(64) NOT NULL,
+  `kind` enum('band','artist','label','old-hits') NOT NULL,
+  `name` varchar(60) NOT NULL,
+  `position` smallint(5) unsigned NOT NULL,
+  `params` text NOT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_user_slug` (`username`,`slug`),
+  KEY `idx_user_position` (`username`,`position`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    # One row per listener whose mixes were seeded, so a listener who deleted all of them does
+    # not get the six built-ins back on the next request.
+    (
+        'feeds_user_mixes_seeded',
+        """
+CREATE TABLE IF NOT EXISTS `feeds_user_mixes_seeded` (
+  `username` varchar(255) NOT NULL,
+  `seeded_at` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
     # Folder pairs the importer's renamer or mover left in place because the name it wanted was taken
     # by a folder holding a different release (bug report 091). One row per standing pair, keyed by a
     # hash of (step, source, target); the importer warns once when a row is created and deletes it

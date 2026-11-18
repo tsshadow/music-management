@@ -471,6 +471,9 @@ class UserLifecycleTest:
             "INSERT INTO feeds_snapshot (username, slug, feed_date, generated_at, params_key, payload) "
             "VALUES ('user', 'daily', '2026-11-01', '2026-11-01 06:00:00', 'k', '[]')",
             "INSERT INTO feeds_profile_exclusions (username, entity_type, entity_name) VALUES ('user', 'artist', 'X')",
+            "INSERT INTO feeds_user_mixes (username, slug, kind, name, position, params) "
+            "VALUES ('user', 'mix-1', 'band', 'Mix', 0, '{}')",
+            "INSERT INTO feeds_user_mixes_seeded (username) VALUES ('user')",
         ):
             run_sql(db, statement)
 
@@ -484,6 +487,8 @@ class UserLifecycleTest:
             'scrobble_imports',
             'feeds_snapshot',
             'feeds_profile_exclusions',
+            'feeds_user_mixes',
+            'feeds_user_mixes_seeded',
         )
         for table in tables:
             assert not run_sql(db, f"SELECT 1 FROM {table} WHERE username = 'user'"), table
@@ -1932,7 +1937,8 @@ class FeedsPipelineTest:
         body = api.get('/api/feeds/daily-mix-artist?username=root', headers=headers).json()
         assert body['state'] == 'no_matches', body
         assert body['tracks'] == []
-        assert body['title'] == 'Artiestmix'
+        # No artist qualifies: the tile falls back to the mix's own name (issue #273).
+        assert body['title'] == 'Artiest van de dag'
 
     def test_a_continuation_is_stored_back_into_the_snapshot(self, api, headers, db, monkeypatch):
         """docs/designs/feed-length/: a page past the stored list runs a second, bigger
@@ -2027,6 +2033,67 @@ class FeedsProfileAndExclusionsTest:
         )
         assert removed.status_code == 200, removed.text
         assert api.get('/api/feeds/profile?username=root', headers=headers).json()['excluded'] == []
+
+
+class FeedsUserMixesTest:
+    """A listener's own mixes (docs/designs/custom-daily-mixes/) against the real
+    `feeds_user_mixes` tables: seeding, the editor's writes, and the feed they build."""
+
+    def _slugs(self, api, headers):
+        body = api.get('/api/feeds?username=root', headers=headers).json()
+        return [feed['slug'] for feed in body['feeds'] if feed['editable']]
+
+    def test_the_first_listing_seeds_the_six_mixes_once(self, api, headers, db):
+        assert self._slugs(api, headers) == [
+            'daily-mix-soft',
+            'daily-mix-mid',
+            'daily-mix-hard',
+            'daily-mix-artist',
+            'daily-mix-label',
+            'old-hits',
+        ]
+        self._slugs(api, headers)
+        assert run_sql(db, "SELECT COUNT(*) AS n FROM feeds_user_mixes WHERE username = 'root'")[0]['n'] == 6
+
+    def test_add_change_reorder_and_delete(self, api, headers, db):
+        created = api.post(
+            '/api/feeds/mixes?username=root',
+            headers=headers,
+            json={'kind': 'band', 'name': 'Ochtend', 'params': {'hardness_min': 10, 'hardness_max': 30}},
+        )
+        assert created.status_code == 201, created.text
+        slug = created.json()['slug']
+        assert slug.startswith('mix-')
+        assert api.get(f'/api/feeds/{slug}?username=root', headers=headers).status_code == 200
+
+        changed = api.put(
+            f'/api/feeds/mixes/{slug}?username=root', headers=headers, json={'name': 'Avond', 'params': {}}
+        )
+        assert changed.status_code == 200, changed.text
+        assert changed.json()['params'] == {'band': 'mid'}
+
+        order = [slug, *[s for s in self._slugs(api, headers) if s != slug]]
+        reordered = api.put('/api/feeds/mixes/order?username=root', headers=headers, json={'slugs': order})
+        assert reordered.status_code == 200, reordered.text
+        assert self._slugs(api, headers) == order
+
+        assert api.delete(f'/api/feeds/mixes/{slug}?username=root', headers=headers).status_code == 204
+        assert api.get(f'/api/feeds/{slug}?username=root', headers=headers).status_code == 404
+
+    def test_the_eleventh_mix_is_refused(self, api, headers, db):
+        for number in range(4):
+            response = api.post(
+                '/api/feeds/mixes?username=root', headers=headers, json={'kind': 'label', 'name': f'L{number}'}
+            )
+            assert response.status_code == 201, response.text
+        refused = api.post('/api/feeds/mixes?username=root', headers=headers, json={'kind': 'label', 'name': 'L'})
+        assert (refused.status_code, refused.json()['detail']) == (409, 'mix_limit_reached')
+
+    def test_deleting_every_mix_does_not_bring_the_seed_back(self, api, headers, db):
+        for slug in self._slugs(api, headers):
+            assert api.delete(f'/api/feeds/mixes/{slug}?username=root', headers=headers).status_code == 204
+        assert self._slugs(api, headers) == []
+        assert api.get('/api/feeds/daily-mix-soft?username=root', headers=headers).status_code == 404
 
 
 class NewsSqlTest:

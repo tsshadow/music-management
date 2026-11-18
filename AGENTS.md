@@ -183,6 +183,18 @@ The system is split into specialized services, each handling a specific part of 
   or artist prior, caches it in `getsongbpm_lookups` and weighs it as one octave prior, never as the
   measurement; the track details then link getsongbpm.com (docs/designs/getsongbpm-prior/).
 
+### Daily mixes per listener (`feeds_user_mixes`, `services/music_manager/feeds/user_mixes.py`)
+- **Purpose**: each listener keeps up to 10 daily mixes of their own (hardness range, artist of the
+  day, label of the day, Oude hitjes), added and edited under Bladeren and on the web player's
+  "Dagelijkse mixen" page; Home and the car list them in the listener's order. Release Radar and the
+  classic `daily-mix` stay fixed.
+- **Seeding**: a listener's first feeds request writes the six starting mixes under their old slugs
+  and a row in `feeds_user_mixes_seeded`, so deleting every mix never brings them back. A new mix
+  is `mix-<id>`; Oude hitjes always keeps slug `old-hits`.
+- **Settings**: a key a mix leaves out follows the server setting ("Standaard"), applied after the
+  feed size and split. Each mix is its own `feeds_snapshot` row, kept warm by `feeds-refresh`
+  ([docs/designs/custom-daily-mixes/](docs/designs/custom-daily-mixes/technical.md)).
+
 ### 8. Live stations (`radio_stations`, `services/music_manager/routers/radio.py`)
 - **Purpose**: "Radio" in the interface is the list of broadcasters a curator keeps in Beheer. The
   device plays their `https` stream directly, in the app, in the car and in the web player. The

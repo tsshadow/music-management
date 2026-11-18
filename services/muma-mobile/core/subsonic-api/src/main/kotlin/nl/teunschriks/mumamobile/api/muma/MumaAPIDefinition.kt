@@ -294,10 +294,11 @@ interface MumaAPIDefinition {
     // --- Personalized feeds. The ranking is the server's; the client only plays it. ---
 
     /**
-     * Every feed this account may ask for: the radar, the classic daily mix, and the five newer
-     * ones on the hardness spectrum plus the day's artist and label. Titles/subtitles come from
-     * the server (`describe_feed`), so the car's "Daily mixes" folder never needs its own copy
-     * of "Zachter" or "Middenin" typed into this app.
+     * Every feed this account may ask for: the radar, the classic daily mix, then the listener's
+     * own daily mixes (up to [MumaFeedList.limit]) in the order they put them in. Titles and
+     * subtitles come from the server (`describe_feed`), so the car's "Daily mixes" folder never
+     * needs its own copy of "Zachter" or "Middenin" typed into this app
+     * (docs/designs/custom-daily-mixes/technical.md).
      */
     @GET("api/feeds")
     fun getFeeds(): Call<MumaFeedList>
@@ -375,22 +376,38 @@ data class MumaFeedTrack(
     @SerializedName("library_path") val libraryPath: String? = null
 )
 
-/** `GET /api/feeds`'s envelope: every policy this account may ask for. */
+/**
+ * `GET /api/feeds`'s envelope: every policy this account may ask for, and how many daily mixes
+ * one listener may keep. [limit] is null from a server older than per-listener mixes.
+ */
 data class MumaFeedList(
-    @SerializedName("feeds") val feeds: List<MumaFeedInfo> = emptyList()
+    @SerializedName("feeds") val feeds: List<MumaFeedInfo> = emptyList(),
+    @SerializedName("limit") val limit: Int? = null
 )
 
 /**
  * One entry of [MumaFeedList] -- everything `GET /api/feeds` says about a feed before it has
  * been built: `title`/`subtitle` are already the same `describe_feed` call `GET
  * /api/feeds/{slug}` uses, so a caller that only needs a name never has to ask for the tracks.
+ *
+ * The fields after [subtitle] describe one of the listener's own daily mixes and are null from
+ * a server older than per-listener mixes. [editable] is true for those mixes and false for the
+ * radar and the classic `daily-mix`; [kind] is `band`, `artist`, `label` or `old-hits`;
+ * [position] is the listener's order. [params] holds what the listener changed and [defaults]
+ * the value each key has on "Standaard" -- the app only passes them through to the editor.
  */
 data class MumaFeedInfo(
     @SerializedName("slug") val slug: String = "",
     @SerializedName("size") val size: Int = 0,
     @SerializedName("window_days") val windowDays: Int? = null,
     @SerializedName("title") val title: String? = null,
-    @SerializedName("subtitle") val subtitle: String? = null
+    @SerializedName("subtitle") val subtitle: String? = null,
+    @SerializedName("kind") val kind: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("position") val position: Int? = null,
+    @SerializedName("editable") val editable: Boolean? = null,
+    @SerializedName("params") val params: JsonObject? = null,
+    @SerializedName("defaults") val defaults: JsonObject? = null
 )
 
 /**

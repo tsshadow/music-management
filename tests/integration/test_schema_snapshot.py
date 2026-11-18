@@ -40,7 +40,25 @@ _NEW_GETSONGBPM = 'the GetSongBPM prior is new (issue #152): the reconcile adds 
 _NEW_WRAPPED = (
     'the Wrapped snapshots and arrival dates are new (issue #60): the reconcile adds them at the next release'
 )
+_NEW_USER_MIXES = 'custom daily mixes are new (issue #273): the reconcile adds them at the next release'
 ONLY_ON_FRESH: dict[str, str] = {
+    "C\tfeeds_user_mixes\tcreated_at\ttimestamp\tYES\tcurrent_timestamp()\t\t<none>": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes\tid\tint(10) unsigned\tNO\t<none>\tauto_increment\t<none>": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes\tkind\tenum('band','artist','label','old-hits')\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes\tname\tvarchar(60)\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes\tparams\ttext\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes\tposition\tsmallint(5) unsigned\tNO\t<none>\t\t<none>": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes\tslug\tvarchar(64)\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes\tupdated_at\ttimestamp\tYES\tcurrent_timestamp()\ton update current_timestamp()\t<none>": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes\tusername\tvarchar(255)\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes_seeded\tseeded_at\ttimestamp\tYES\tcurrent_timestamp()\t\t<none>": _NEW_USER_MIXES,
+    "C\tfeeds_user_mixes_seeded\tusername\tvarchar(255)\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
+    "I\tfeeds_user_mixes\tPRIMARY\t1\tid\tBTREE": _NEW_USER_MIXES,
+    "I\tfeeds_user_mixes\tidx_user_position\t0\tusername,position\tBTREE": _NEW_USER_MIXES,
+    "I\tfeeds_user_mixes\tuq_user_slug\t1\tusername,slug\tBTREE": _NEW_USER_MIXES,
+    "I\tfeeds_user_mixes_seeded\tPRIMARY\t1\tusername\tBTREE": _NEW_USER_MIXES,
+    "T\tfeeds_user_mixes\tInnoDB\tutf8mb4_general_ci": _NEW_USER_MIXES,
+    "T\tfeeds_user_mixes_seeded\tInnoDB\tutf8mb4_general_ci": _NEW_USER_MIXES,
     'C\tlibrary_tracks\tarrived_at\tdatetime\tYES\tNULL\t\t<none>': _NEW_WRAPPED,
     'C\tlibrary_tracks\tarrived_source\tvarchar(16)\tYES\tNULL\t\tutf8mb4_general_ci': _NEW_WRAPPED,
     'I\tlibrary_tracks\tidx_tracks_arrived_at\t0\tarrived_at\tBTREE': _NEW_WRAPPED,

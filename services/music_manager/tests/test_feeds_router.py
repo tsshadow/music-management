@@ -23,6 +23,7 @@ from services.music_manager.api_key import resolve_system_api_key
 from services.music_manager.feeds.build import Feed
 from services.music_manager.main import app
 from services.music_manager.routers import feeds as feeds_router
+from services.music_manager.tests.feeds_mix_store import patch_seeded_mixes
 
 pytestmark = pytest.mark.mock_base('DatabaseConnector')
 
@@ -71,6 +72,7 @@ class _LiveFeedsMixin:
         canonical_patcher = patch('services.music_manager.routers.feeds._canonical', side_effect=lambda name: name)
         canonical_patcher.start()
         self.addCleanup(canonical_patcher.stop)
+        patch_seeded_mixes(self)
 
 
 class _FeedsAuthTestCase(_LiveFeedsMixin, unittest.TestCase):
@@ -194,7 +196,14 @@ class FeedsRouterTest(_FeedsAuthTestCase):
         # Every ranker policy is described; "Oude hitjes" has a static name of its own.
         feeds = [feed for feed in response.json()['feeds'] if feed['slug'] != 'old-hits']
         self.assertTrue(feeds)
-        self.assertTrue(all(feed['title'] == 'Aangepast' for feed in feeds))
+        # A band mix is called by its own name, with the described subtitle under it; the
+        # fixed feeds and the rotating mixes take the described title (issue #273).
+        for feed in feeds:
+            with self.subTest(slug=feed['slug']):
+                if feed['kind'] == 'band':
+                    self.assertEqual((feed['title'], feed['subtitle']), (feed['name'], 'Testwaarde'))
+                else:
+                    self.assertEqual(feed['title'], 'Aangepast')
         self.assertEqual(describe.call_count, len(feeds))
         self.assertEqual(resolve.call_count, 1)
         self.assertTrue(all(call.kwargs['resolution'] is resolution for call in describe.call_args_list))
@@ -209,8 +218,20 @@ class FeedsRouterTest(_FeedsAuthTestCase):
 
     def test_an_unknown_slug_is_a_404(self):
         self._auth({'type': 'system'})
-        response = client.get('/api/feeds/no-such-feed?username=user', headers={'X-API-Key': 'k'})
+        with patch('services.music_manager.routers.feeds.get_db_connection', return_value=_ClosingConnection()):
+            response = client.get('/api/feeds/no-such-feed?username=user', headers={'X-API-Key': 'k'})
         self.assertEqual(response.status_code, 404)
+
+    def test_a_built_in_mix_the_listener_deleted_is_a_404(self):
+        """A listener's mixes are their own rows: a deleted seed slug is unknown to them."""
+        self._auth({'type': 'system'})
+        with (
+            patch('services.music_manager.routers.feeds.get_db_connection', return_value=_ClosingConnection()),
+            patch.object(feeds_router.user_mixes, 'get_mix', return_value=None),
+        ):
+            response = client.get('/api/feeds/daily-mix-soft?username=user', headers={'X-API-Key': 'k'})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()['detail'], 'unknown_feed')
 
     def test_the_system_key_must_say_who_it_is_asking_for(self):
         self._auth({'type': 'system'})
@@ -507,6 +528,7 @@ class FeedsSnapshotRouterTest(unittest.TestCase):
         canonical_patcher = patch('services.music_manager.routers.feeds._canonical', side_effect=lambda name: name)
         canonical_patcher.start()
         self.addCleanup(canonical_patcher.stop)
+        patch_seeded_mixes(self)
 
     def tearDown(self):
         app.dependency_overrides.pop(feeds_router.verify_api_key, None)
@@ -821,6 +843,143 @@ class _KeyDatabase:
         return Cursor()
 
 
+class FeedsMixesRouterTest(unittest.TestCase):
+    """The mix editor's endpoints (docs/designs/custom-daily-mixes/technical.md, "API
+    Contract"): who may change what, and every refusal the contract names."""
+
+    def setUp(self):
+        app.dependency_overrides[feeds_router.verify_api_key] = lambda: {
+            'type': 'user',
+            'user': {'username': 'anna'},
+        }
+        self.conn = _ClosingConnection()
+        patcher = patch('services.music_manager.routers.feeds.get_db_connection', return_value=self.conn)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patch_seeded_mixes(self)
+
+    def tearDown(self):
+        app.dependency_overrides.pop(feeds_router.verify_api_key, None)
+
+    def test_a_new_mix_answers_its_listing_entry(self):
+        created = feeds_router.user_mixes.UserMix(
+            'mix-9', 'band', 'Ochtend', 6, {'hardness_min': 10, 'hardness_max': 30}
+        )
+        with patch.object(feeds_router.user_mixes, 'create_mix', return_value=created) as create:
+            response = client.post(
+                '/api/feeds/mixes',
+                json={'kind': 'band', 'name': ' Ochtend ', 'params': {'hardness_min': 10, 'hardness_max': 30}},
+                headers={'X-API-Key': 'k'},
+            )
+        self.assertEqual(response.status_code, 201, response.text)
+        body = response.json()
+        self.assertEqual((body['slug'], body['kind'], body['editable']), ('mix-9', 'band', True))
+        self.assertEqual(body['params'], {'hardness_min': 10, 'hardness_max': 30})
+        self.assertIn('recent_percent', body['defaults'])
+        self.assertEqual(create.call_args.args[1:4], ('anna', 'band', 'Ochtend'))
+        self.assertTrue(self.conn.closed)
+
+    def test_the_store_s_refusals_keep_their_code(self):
+        for code in ('mix_limit_reached', 'mix_kind_exists'):
+            with (
+                self.subTest(code=code),
+                patch.object(
+                    feeds_router.user_mixes, 'create_mix', side_effect=feeds_router.user_mixes.MixError(code, 409)
+                ),
+            ):
+                response = client.post(
+                    '/api/feeds/mixes', json={'kind': 'old-hits', 'name': 'Oud'}, headers={'X-API-Key': 'k'}
+                )
+                self.assertEqual((response.status_code, response.json()['detail']), (409, code))
+
+    def test_a_bad_name_or_param_is_a_422_before_the_database(self):
+        for body in (
+            {'kind': 'band', 'name': '', 'params': {}},
+            {'kind': 'band', 'name': 'x', 'params': {'max_per_artist': 0}},
+            {'kind': 'artist', 'name': 'x', 'params': {'recent_percent': 10}},
+        ):
+            with self.subTest(body=body), patch.object(feeds_router.user_mixes, 'create_mix') as create:
+                response = client.post('/api/feeds/mixes', json=body, headers={'X-API-Key': 'k'})
+                self.assertEqual(response.status_code, 422)
+                create.assert_not_called()
+
+    def test_an_update_checks_params_against_the_stored_kind(self):
+        with patch.object(feeds_router.user_mixes, 'update_mix') as update:
+            response = client.put(
+                '/api/feeds/mixes/daily-mix-artist',
+                json={'params': {'max_per_artist': 2}},
+                headers={'X-API-Key': 'k'},
+            )
+        self.assertEqual(response.status_code, 422)
+        update.assert_not_called()
+
+    def test_an_update_answers_the_new_entry(self):
+        renamed = feeds_router.user_mixes.UserMix('daily-mix-soft', 'band', 'Rustig', 0, {'band': 'soft'})
+        with patch.object(feeds_router.user_mixes, 'update_mix', return_value=renamed) as update:
+            response = client.put(
+                '/api/feeds/mixes/daily-mix-soft', json={'name': 'Rustig'}, headers={'X-API-Key': 'k'}
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['name'], 'Rustig')
+        self.assertEqual(update.call_args.args[1:], ('anna', 'daily-mix-soft', 'Rustig', None))
+
+    def test_someone_else_s_or_a_missing_mix_is_a_404(self):
+        """Another listener's slug is simply not one of this listener's rows: 404, never 403."""
+        response = client.put('/api/feeds/mixes/mix-404', json={'name': 'x'}, headers={'X-API-Key': 'k'})
+        self.assertEqual((response.status_code, response.json()['detail']), (404, 'unknown_feed'))
+        with patch.object(feeds_router.user_mixes, 'delete_mix', return_value=False):
+            response = client.delete('/api/feeds/mixes/mix-404', headers={'X-API-Key': 'k'})
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_delete_is_a_204(self):
+        with patch.object(feeds_router.user_mixes, 'delete_mix', return_value=True) as delete:
+            response = client.delete('/api/feeds/mixes/daily-mix-hard', headers={'X-API-Key': 'k'})
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(delete.call_args.args[1:], ('anna', 'daily-mix-hard'))
+
+    def test_order_is_not_taken_for_a_slug(self):
+        """`/mixes/order` is its own route, declared before `/mixes/{slug}`."""
+        with (
+            patch.object(feeds_router.user_mixes, 'reorder') as reorder,
+            patch.object(feeds_router, 'list_body', return_value={'feeds': [], 'limit': 10}),
+        ):
+            response = client.put(
+                '/api/feeds/mixes/order',
+                json={'slugs': ['daily-mix-hard', 'daily-mix-soft']},
+                headers={'X-API-Key': 'k'},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(reorder.call_args.args[1:], ('anna', ['daily-mix-hard', 'daily-mix-soft']))
+
+    def test_a_listing_says_the_limit_and_what_each_mix_is(self):
+        resolution = MagicMock()
+        with (
+            patch('services.music_manager.routers.feeds.serve_snapshot', side_effect=_serve_live),
+            patch('services.music_manager.routers.feeds.params_key', return_value='k'),
+            patch('services.music_manager.routers.feeds.resolve_profile', return_value=resolution),
+            patch(
+                'services.music_manager.routers.feeds.describe_feed',
+                side_effect=lambda conn, user, policy, *a, **k: {'title': f'about {policy.slug}', 'subtitle': 'sub'},
+            ),
+        ):
+            response = client.get('/api/feeds', headers={'X-API-Key': 'k'})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body['limit'], 10)
+        slugs = [feed['slug'] for feed in body['feeds']]
+        self.assertEqual(slugs[:2], ['release-radar', 'daily-mix'])
+        self.assertEqual(slugs[2:], [slug for slug, *_ in feeds_router.user_mixes.SEED])
+        feeds = {feed['slug']: feed for feed in body['feeds']}
+        self.assertFalse(feeds['release-radar']['editable'])
+        self.assertTrue(feeds['daily-mix-soft']['editable'])
+        self.assertEqual(
+            (feeds['daily-mix-artist']['title'], feeds['daily-mix-artist']['subtitle']),
+            ('about daily-mix-artist', 'Artiest van de dag'),
+        )
+        self.assertEqual(feeds['old-hits']['title'], 'Oude hitjes')
+        self.assertEqual(feeds['daily-mix-soft']['defaults']['hardness_max'], 50.0)
+
+
 class ParamsKeyTest(unittest.TestCase):
     """What ages a snapshot within its day: `params_key` must change with each input
     that shapes a build, and only for the slugs that input shapes."""
@@ -829,11 +988,12 @@ class ParamsKeyTest(unittest.TestCase):
         patcher = patch.object(feeds_router.settings, 'get', return_value=None)
         patcher.start()
         self.addCleanup(patcher.stop)
+        patch_seeded_mixes(self)
 
     def test_a_feed_length_change_changes_every_key(self):
         """An admin who changes `feeds_size` sees the new length on the next read."""
         database = _KeyDatabase()
-        for slug in feeds_router.SNAPSHOT_SLUGS:
+        for slug in feeds_router.snapshot_slugs(None, 'user'):
             with self.subTest(slug=slug):
                 before = feeds_router.params_key(database, 'user', slug)
                 with patch.object(
@@ -864,7 +1024,7 @@ class ParamsKeyTest(unittest.TestCase):
     def test_an_exclusion_change_changes_every_key_of_that_listener(self):
         before = _KeyDatabase(exclusions=[('artist', 'angerfist')])
         after = _KeyDatabase(exclusions=[('artist', 'angerfist'), ('label', 'masters of hardcore')])
-        for slug in feeds_router.SNAPSHOT_SLUGS:
+        for slug in feeds_router.snapshot_slugs(None, 'user'):
             with self.subTest(slug=slug):
                 self.assertNotEqual(
                     feeds_router.params_key(before, 'user', slug), feeds_router.params_key(after, 'user', slug)

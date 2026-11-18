@@ -61,6 +61,19 @@ def policy_for(slug: str, window: int | None, size: int | None, max_seconds: int
     return resize(policy, size) if size is not None else policy
 
 
+def _own_mix_policy(conn, username: str, slug: str, size: int | None, split: tuple) -> FeedPolicy:
+    """One of the listener's own mixes as the router builds it: the settings first, the mix's
+    overrides on top (`routers/feeds.py`, `_resolve`)."""
+    from services.music_manager.feeds import user_mixes
+
+    mix = user_mixes.get_mix(conn, username, slug)
+    if mix is None:
+        sys.exit(f'{username} has no feed {slug!r}.')
+    base = user_mixes.base_policy(mix)
+    sized = resize(base, size) if size is not None else base
+    return user_mixes.apply_overrides(with_recent_split(sized, *split), mix.params)
+
+
 def print_report(shares: dict, funnel: dict, tracks: list[dict]) -> None:
     print('-- shares --')
     for name, share in sorted(shares.items(), key=lambda item: -item[1]):
@@ -130,7 +143,11 @@ def _limited(tracks: list[dict], limit: int | None) -> list[dict]:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--username', required=True, help='listener to build the feed for')
-    parser.add_argument('--slug', required=True, choices=sorted(POLICIES), help='which feed policy to run')
+    parser.add_argument(
+        '--slug',
+        required=True,
+        help=f"which feed to run: one of {', '.join(sorted(POLICIES))}, or one of the listener's own mixes (mix-<id>)",
+    )
     parser.add_argument('--window', type=int, default=None, help='override release_window_days')
     parser.add_argument('--size', type=int, default=None, help='override the number of places')
     parser.add_argument('--max-seconds', type=int, default=None, help='override max_track_seconds')
@@ -153,7 +170,9 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
 
-    policy = policy_for(args.slug, args.window, args.size, args.max_seconds)
+    # A listener's own mix (docs/designs/custom-daily-mixes/) is read from the database below.
+    own_mix = args.slug not in POLICIES
+    policy = None if own_mix else policy_for(args.slug, args.window, args.size, args.max_seconds)
 
     # Deferred: get_db_connection's own module does nothing at import time beyond load_dotenv,
     # but every other database-touching entry point in this repo defers the same way (see
@@ -176,8 +195,7 @@ def main(argv=None) -> int:
     # The configured recent/older split, exactly as the router applies it (a no-op for a
     # policy without one, and for one whose split --window just switched off).
     store = ConfigStore()
-    policy = with_recent_split(
-        policy,
+    split = (
         parse_recent_share(store.get(RECENT_PERCENT_SETTING)),
         parse_recent_window_days(store.get(RECENT_WINDOW_SETTING)),
         parse_older_min_rating(store.get(OLDER_MIN_RATING_SETTING)),
@@ -187,6 +205,10 @@ def main(argv=None) -> int:
     if not conn:
         sys.exit('Could not open a database connection.')
     try:
+        if policy is None:
+            policy = _own_mix_policy(conn, args.username, args.slug, args.size, split)
+        else:
+            policy = with_recent_split(policy, *split)
         now = datetime.now()
         # The same resolution build_feed runs -- including the configured fallback, which the
         # old hand copy of these steps silently left out, so the one path this tool exists to

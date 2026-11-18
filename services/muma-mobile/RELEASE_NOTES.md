@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## Global Version 7.24.1 (2026-11-18)
+
+- **The web bundle in the app now has a way to the daily mixes page on a tablet or desktop-width
+  screen:** "Dagelijkse mixen" in the sidebar and "Alles tonen" beside the Home row of mixes.
+
 ## Global Version 7.24.0 (2026-11-18)
 
 - **The car lists the listener's own daily mixes.** Android Auto reads the mixes from the feeds

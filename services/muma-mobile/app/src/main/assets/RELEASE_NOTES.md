@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## Global Version 7.24.2 (2026-11-19)
+
+On the phone, Bladeren has a "Dagelijkse mixen" tile that opens the page where you add and edit your mixes, instead of the edit controls on Bladeren itself.
+
 ## Global Version 7.24.1 (2026-11-18)
 
 - **The web bundle in the app now has a way to the daily mixes page on a tablet or desktop-width

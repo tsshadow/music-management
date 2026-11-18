@@ -170,11 +170,11 @@ One merge request for all of these (AGENTS.md rule 7):
   - New `DailyMixEditor.svelte` (bottom sheet on the phone, dialog on desktop) with the form from
     the functional design. The hardness control is a two-handle range slider. The style guide has
     no slider yet, so it is added to `docs/styleguide.md` first (AGENTS.md rule 15).
-  - `BrowseGrid.svelte`: a "Dagelijkse mixen" section above the grid: the tiles with a pencil, an
-    empty "+" tile while under the limit, "Naar voren" and "Naar achteren" in the editor to reorder (no drag: it does not work on touch).
-  - `DailyMixesPage.svelte` (desktop): the same tiles with pencil and "+". The desktop reaches it
-    from the sidebar item "Dagelijkse mixen" (`navigation.js`, sidebar only: Bladeren already shows
-    the mixes) and from "Alles tonen" beside the Home row (`DailyMixesShelf.svelte`).
+  - `DailyMixesPage.svelte` (`DailyMixTiles.svelte`): the tiles with a pencil, an empty "+" tile
+    while under the limit, "Naar voren" and "Naar achteren" in the editor to reorder (no drag: it
+    does not work on touch). The "Dagelijkse mixen" entry in `navigation.js` makes it a sidebar
+    item on the desktop and a tile in the phone's Bladeren grid (`BrowseGrid.svelte`); "Alles
+    tonen" beside the Home row opens it too (`DailyMixesShelf.svelte`).
   - Home (`DailyMixesShelf`, `PhoneHome`): no edit controls; order and names from the listing.
 - **muma-mobile** (native car code): `FeedRepository.DAILY_MIXES` stops being a fixed list. The
   car's "Daily mixes" folder lists the mixes from `getFeeds()` in `position` order;

@@ -18,15 +18,15 @@ def epoch(*parts):
 
 def lms(ident, at, artist='Invicious', title='New School Flex', track_id=None):
     """An LMS listen at `at` (UTC), with the stamp the import made of it in summer: two hours early."""
-    return tool.LmsListen(ident, 'teun', at, at - 7200, artist, title, track_id)
+    return tool.LmsListen(ident, 'listener', at, at - 7200, artist, title, track_id)
 
 
 def unmatched(ident, at, artist='Invicious', title='New School Flex', source=SOURCE):
-    return base.Listen(base.UNMATCHED, ident, 'teun', source, at, artist=artist, title=title)
+    return base.Listen(base.UNMATCHED, ident, 'listener', source, at, artist=artist, title=title)
 
 
 def matched(ident, at, track_id, source=SOURCE):
-    return base.Listen(base.LISTENS, ident, 'teun', source, at, track_id=track_id)
+    return base.Listen(base.LISTENS, ident, 'listener', source, at, track_id=track_id)
 
 
 REAL = epoch(2026, 7, 23, 11, 40, 9)
@@ -160,13 +160,13 @@ class ReadLmsTest(unittest.TestCase):
             CREATE TABLE user (id INTEGER, login_name TEXT, muma_id INTEGER);
             CREATE TABLE track (id INTEGER, name TEXT, artist_display_name TEXT, absolute_file_path TEXT);
             CREATE TABLE listen (id INTEGER, date_time TEXT, track_id INTEGER, user_id INTEGER);
-            INSERT INTO user VALUES (1, 'teun', 1), (20, 'Stan', NULL);
+            INSERT INTO user VALUES (1, 'listener', 1), (20, 'other', NULL);
             INSERT INTO track VALUES (5, 'New School Flex', 'Invicious', '/music/a.mp3');
             INSERT INTO listen VALUES (9, '2026-07-23T11:40:09.000', 5, 1), (10, '2026-07-23T12:00:00.000', 5, 20);
             """
         )
-        rows = tool.read_lms(conn, {1: 'Teun'}, {'/mnt/music/a.mp3': 77}, ZONE)
-        self.assertEqual(rows, [tool.LmsListen(9, 'teun', REAL, REAL - 7200, 'Invicious', 'New School Flex', 77)])
+        rows = tool.read_lms(conn, {1: 'Listener'}, {'/mnt/music/a.mp3': 77}, ZONE)
+        self.assertEqual(rows, [tool.LmsListen(9, 'listener', REAL, REAL - 7200, 'Invicious', 'New School Flex', 77)])
 
     def test_describe_names_the_passes_and_the_leftovers(self):
         result, pairing = tool.plan(

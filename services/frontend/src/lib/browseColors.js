@@ -24,4 +24,6 @@ export const TILE_COLORS = {
   listening: "#8C1932",
   wrapped: "#1DB954",
   starred: "#E8115B",
+  // The page where the listener manages their daily mixes (docs/designs/custom-daily-mixes/).
+  "daily-mixes": "#AF2896",
 };

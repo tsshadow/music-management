@@ -185,8 +185,9 @@ The system is split into specialized services, each handling a specific part of 
 
 ### Daily mixes per listener (`feeds_user_mixes`, `services/music_manager/feeds/user_mixes.py`)
 - **Purpose**: each listener keeps up to 10 daily mixes of their own (hardness range, artist of the
-  day, label of the day, Oude hitjes), added and edited under Bladeren and on the web player's
-  "Dagelijkse mixen" page; Home and the car list them in the listener's order. Release Radar and the
+  day, label of the day, Oude hitjes), added and edited on the "Dagelijkse mixen" page (a
+  Bladeren tile on the phone, a sidebar item on the desktop); Home and the car list them in the
+  listener's order. Release Radar and the
   classic `daily-mix` stay fixed.
 - **Seeding**: a listener's first feeds request writes the six starting mixes under their old slugs
   and a row in `feeds_user_mixes_seeded`, so deleting every mix never brings them back. A new mix

@@ -11,9 +11,8 @@
    * The listener's daily mixes as a grid of tiles they can manage
    * (docs/designs/custom-daily-mixes/): each tile opens its mix, a pencil on it opens its
    * settings, and an empty "+" tile adds a mix while the listener has fewer than the limit. At
-   * the limit the "+" tile is gone and the heading says "10 van 10". Used on the phone's
-   * Bladeren tab and on the "Dagelijkse mixen" page. Home draws the same cards without these
-   * controls (`DailyMixesShelf`).
+   * the limit the "+" tile is gone and the heading says "10 van 10". Used on the "Dagelijkse
+   * mixen" page. Home draws the same cards without these controls (`DailyMixesShelf`).
    *
    * @typedef {Object} Props
    * @property {function(string): void} onnavigate - Opens a view, here a mix's feed page.

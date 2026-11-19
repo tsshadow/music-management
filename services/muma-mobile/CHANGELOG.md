@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.24.2] - 2026-11-19
+
+### Changed
+On the phone, Bladeren has a "Dagelijkse mixen" tile that opens the page where you add and edit your mixes, instead of the edit controls on Bladeren itself.
+
 ## [7.24.1] - 2026-11-18
 
 ### Fixed

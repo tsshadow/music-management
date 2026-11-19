@@ -3,7 +3,6 @@
   import { platform as defaultPlatform } from './platform/index.js';
   import BrowseGrid from './BrowseGrid.svelte';
   import RecentPlacesRow from './RecentPlacesRow.svelte';
-  import DailyMixTiles from './DailyMixTiles.svelte';
 
   /**
    * The content of the phone's "Bladeren" tab. The search box itself already
@@ -21,8 +20,8 @@
    * the filter icon `TopBar.svelte` renders beside the search field on this tab, so the grid
    * is the first thing this screen shows again.
    *
-   * Above the grid sits the "Dagelijkse mixen" section: the listener's mixes with a pencil each
-   * and a "+" tile, where they manage them (docs/designs/custom-daily-mixes/).
+   * The grid has a "Dagelijkse mixen" tile. It opens the page where the listener manages their
+   * mixes; this screen has no edit controls of its own (docs/designs/custom-daily-mixes/).
    */
   const { onnavigate, platform = defaultPlatform } = $props();
 
@@ -47,6 +46,5 @@
     {/if}
   </div>
   <RecentPlacesRow {onnavigate} />
-  <DailyMixTiles {onnavigate} />
   <BrowseGrid {onnavigate} {platform} />
 </div>

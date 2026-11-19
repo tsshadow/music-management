@@ -42,6 +42,16 @@ describe("MobileSearchView", () => {
     expect(onnavigate).toHaveBeenCalledWith("albums");
   });
 
+  it("opens the daily mixes page from its tile, with no edit controls on this screen", async () => {
+    const onnavigate = vi.fn();
+    render(MobileSearchView, { onnavigate });
+
+    expect(screen.queryByRole("region", { name: "Dagelijkse mixen" })).toBeNull();
+    await fireEvent.click(screen.getByText("Dagelijkse mixen"));
+
+    expect(onnavigate).toHaveBeenCalledWith("daily-mixes");
+  });
+
   it("offers no microphone when the platform has no speech recogniser", () => {
     render(MobileSearchView, {
       onnavigate: vi.fn(),

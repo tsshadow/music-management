@@ -113,14 +113,14 @@ describe("DailyMixEditor", () => {
     });
   });
 
-  it("sends a setting put back on Standaard as absent", async () => {
+  it("sends a setting put back on Serverstandaard as absent", async () => {
     const onclose = vi.fn();
     render(DailyMixEditor, { entry: LABEL_ENTRY, mixes: [LABEL_ENTRY], onclose });
 
     // Every chip but the one of "Nummers per artiest" is pressed; that one is the listener's own.
     const own = screen
       .getAllByRole("button", { pressed: false })
-      .filter((button) => button.textContent.trim() === "Standaard");
+      .filter((button) => button.textContent.trim() === "Serverstandaard");
     expect(own).toHaveLength(1);
     await fireEvent.click(own[0]);
     await fireEvent.click(saveButton());
@@ -132,10 +132,10 @@ describe("DailyMixEditor", () => {
     });
   });
 
-  it("shows the Standaard value in a field on Standaard", () => {
+  it("shows the server default value in a field on Serverstandaard", () => {
     render(DailyMixEditor, { entry: LABEL_ENTRY, mixes: [LABEL_ENTRY], onclose: vi.fn() });
 
-    expect(screen.getByRole("button", { name: "Standaard: 365" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Serverstandaard: 365" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

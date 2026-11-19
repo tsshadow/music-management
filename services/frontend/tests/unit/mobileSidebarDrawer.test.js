@@ -153,7 +153,8 @@ describe("mobile sidebar drawer", () => {
 
     const drawer = await screen.findByRole("dialog");
     // The sidebar is its own chunk, loaded before the tests (issue #120): no wait.
-    expect(drawer.textContent).toContain("Geavanceerd");
+    expect(drawer.textContent).toContain("Account");
+    expect(drawer.textContent).toContain("Over en hulp");
   });
 
   it("picking a tab switches to it and closes the drawer again", async () => {

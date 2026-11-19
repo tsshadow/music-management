@@ -131,7 +131,7 @@ test("a settings tab opened by URL renders, fetched as its own chunk", async ({ 
   expect(scripts.some((file) => /^About-[\w-]+\.js$/.test(file))).toBe(true);
   // Not the other tabs: the 79 kB settings chunk is one file per tab now.
   expect(
-    scripts.filter((file) => /^(GeneralSettings|DeviceSettings|Advanced)-/.test(file)),
+    scripts.filter((file) => /^(GeneralSettings|DeviceSettings|AccountSettings)-/.test(file)),
   ).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -146,24 +146,24 @@ test("switching settings tab shows the tab's skeleton until its code is in", asy
     releaseChunk = resolve;
   });
   let chunkRequested = false;
-  await page.route(/\/assets\/Advanced-[\w-]+\.js$/, async (route) => {
+  await page.route(/\/assets\/AccountSettings-[\w-]+\.js$/, async (route) => {
     chunkRequested = true;
     await chunkHeld;
     await route.continue();
   });
 
   await page.goto("/settings/general");
-  await expect(page.getByRole("heading", { name: "Algemene Instellingen", level: 1 })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Weergave", level: 1 })).toBeVisible({
     timeout: 20_000,
   });
 
-  await page.getByRole("button", { name: "Geavanceerd" }).first().click();
+  await page.getByRole("button", { name: "Account" }).first().click();
 
   await expect.poll(() => chunkRequested).toBe(true);
   await expect(page.getByTestId("settings-tab-loading")).toBeVisible();
 
   releaseChunk();
-  await expect(page.getByRole("heading", { name: "Geavanceerd", level: 1 })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible({
     timeout: 10_000,
   });
   await expect(page.getByTestId("settings-tab-loading")).toHaveCount(0);

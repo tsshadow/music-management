@@ -7,7 +7,7 @@
    */
   import { untrack } from 'svelte';
   import { activeSettingsTab, activeView } from './store.js';
-  import { SETTINGS_TABS } from './router.js';
+  import { SETTINGS_TABS, canonicalSettingsTab } from './router.js';
   import LazyView from './LazyView.svelte';
   import SettingsTabSkeleton from './settings/SettingsTabSkeleton.svelte';
   import { nextSettingsTab, preloadOnIdle, settingsTabName, settingsTabs } from './lazyViews.js';
@@ -19,13 +19,16 @@
   // The active tab is persisted and can also arrive from the URL, so an
   // account that still has one of the removed admin tabs ('libraries',
   // 'scan-settings', 'scanner', 'users') stored would otherwise land on an
-  // empty screen. Those now live in the management view; fall back to the
-  // first personal tab instead.
+  // empty screen. Those now live in the management view; fall back to
+  // Weergave instead. A tab that was folded into another (`advanced` into
+  // `account`) opens the tab that has its settings now.
   $effect(() => {
-    if (!SETTINGS_TABS.includes($activeSettingsTab)) activeSettingsTab.set('general');
+    const current = canonicalSettingsTab($activeSettingsTab);
+    if (!SETTINGS_TABS.includes(current)) activeSettingsTab.set('general');
+    else if (current !== $activeSettingsTab) activeSettingsTab.set(current);
   });
 
-  // `device` outside the shell, or a name the effect above has not replaced yet, shows General.
+  // `device` where it is not offered, or a name the effect above has not replaced yet, shows Weergave.
   const tab = $derived(settingsTabName($activeSettingsTab));
 
   // Once the tab on screen is in, fetch the one after it in the sidebar when the page is idle:

@@ -136,7 +136,8 @@
     "unknownError": "Onbekende fout",
     "more": "Meer",
     "noResults": "Niets gevonden.",
-    "pickAnother": "Andere kiezen"
+    "pickAnother": "Andere kiezen",
+    "manage": "Beheren"
   },
   "dashboard": {
     "addFavorite": "Toevoegen aan favorieten",
@@ -959,7 +960,7 @@
       "deleteError": "Fout bij verwijderen playlist.",
       "deleteFailed": "Kon playlist niet verwijderen.",
       "deleted": "Playlist verwijderd.",
-      "empty": "Geen dynamic playlists gevonden.",
+      "empty": "Geen slimme afspeellijsten gevonden.",
       "highestRating": "Hoogste rating",
       "identifiers": "Identifiers",
       "maxSize": "Maximum Grootte",
@@ -970,7 +971,7 @@
       "noMatchingTracks": "Geen tracks gevonden die voldoen aan de regels.",
       "oldestFirst": "Oudste eerst",
       "pickUser": "Selecteer gebruiker...",
-      "previewHelp": "Preview van tracks gebaseerd op de dynamic rules.",
+      "previewHelp": "Voorbeeld van de nummers die de voorwaarden kiezen.",
       "randomShuffle": "Willekeurig (Shuffle)",
       "ratingRange": "Rating Bereik",
       "save": "PLAYLIST OPSLAAN",
@@ -987,7 +988,7 @@
       "selectUserFirst": "Selecteer eerst een gebruiker",
       "confirmRestoreDefaults": "Weet je zeker dat je de standaard playlists wilt herstellen voor deze gebruiker?",
       "editTitle": "Afspeellijst Bewerken",
-      "newTitle": "Nieuwe Dynamic Playlist",
+      "newTitle": "Nieuwe slimme afspeellijst",
       "rangeTo": "tot"
     },
     "podcasts": {
@@ -1225,8 +1226,8 @@
       "startImport": "IMPORT STARTEN",
       "startNetworkError": "Netwerkfout bij starten import.",
       "started": "Gestart",
-      "subtitle": "Beheer luistergeschiedenis en ListenBrainz imports.",
-      "title": "Scrobble Service",
+      "subtitle": "Haal de luistergeschiedenis van een andere gebruiker op bij ListenBrainz. Je eigen geschiedenis importeer je onder Instellingen > Account.",
+      "title": "Luistergeschiedenis importeren",
       "user": "Gebruiker",
       "importStarted": "ListenBrainz import gestart voor {name}!",
       "linkedAccount": "gekoppeld account",
@@ -1234,7 +1235,7 @@
     },
     "tabs": {
       "config": "Configuratie",
-      "downloaders": "Downloaders",
+      "downloaders": "Bronnen",
       "events": "Logboek",
       "genreCuration": "Genre Curatie",
       "health": "Gezondheid",
@@ -1244,11 +1245,11 @@
       "library": "Bibliotheek",
       "news": "Nieuws",
       "overview": "Overzicht",
-      "playlists": "Afspeellijsten",
+      "playlists": "Slimme afspeellijsten",
       "podcastCuration": "Podcasts",
-      "radio": "Radio",
+      "radio": "Radiokanalen",
       "scanner": "Scanner",
-      "scrobble": "Scrobble Import",
+      "scrobble": "Luistergeschiedenis importeren",
       "tagger": "Tagger",
       "userRequests": "Toegangsverzoeken",
       "users": "Gebruikers",
@@ -1665,7 +1666,7 @@
     "dailyMix": "Dagelijkse mix",
     "dailyMixes": "Dagelijkse mixen",
     "forYou": "Voor jou",
-    "downloads": "Downloads",
+    "downloads": "Offline",
     "festivals": "Festivals",
     "genres": "Genres",
     "history": "Geschiedenis",
@@ -1811,9 +1812,6 @@
       "checkForUpdate": "Controleren op updates",
       "checking": "Controleren…",
       "device": "Toestel",
-      "howCarModeBody": "De telefoon aansluiten op Android Auto opent het autoscherm helemaal zelf. De schakelaar \"Automodus\" onder Apparaatinstellingen is alleen voor rijden zonder gekoppelde auto — die zet handmatig aan wat Android Auto anders zelf had aangezet.",
-      "howCarModeTitle": "Hoe de automodus aangaat",
-      "howItWorksTitle": "Hoe werkt…",
       "lmsVersion": "Muziekserver (LMS)",
       "mumaVersion": "MuMa API",
       "noReleaseNotes": "Nog geen release notes beschikbaar.",
@@ -1913,8 +1911,8 @@
       "scrobbleEnabledHelp": "Meldt wat je afspeelt aan de luistergeschiedenis van de server.",
       "sendDiagnostics": "Diagnostiek nu versturen",
       "sendDiagnosticsHelp": "Verstuurt het recente actielog om een probleem te helpen oplossen.",
-      "subtitle": "Downloads, streamingkwaliteit en automodus op deze telefoon.",
-      "title": "Apparaat",
+      "subtitle": "Wat alleen op dit apparaat geldt: downloads, streamingkwaliteit, automodus.",
+      "title": "Dit apparaat",
       "wifiOnly": "Alleen wifi",
       "wifiOnlyHelp": "Wacht op wifi voordat er iets gedownload wordt.",
       "cacheLocationChoose": "Kies map…",
@@ -1979,8 +1977,8 @@
       "sortYearDesc": "Jaar (Nieuwste eerst)",
       "subsonicBitrate": "Subsonic Bitrate",
       "subsonicFormat": "Subsonic Formaat",
-      "subtitle": "Beheer de weergave en het gedrag van MuMa.",
-      "title": "Algemene Instellingen",
+      "subtitle": "Hoe MuMa eruitziet: taal, Home, lijsten en sorteringen.",
+      "title": "Weergave",
       "trackArtists": "Track Artiesten",
       "transcodingDefault": "Transcoding Standaard",
       "transcodingHelp": "Altijd transcoderen voor Subsonic clients?",
@@ -2006,7 +2004,7 @@
         "separateHistoryHelp": "Houdt een aparte snelkoppelingengeschiedenis bij voor nummers en voor sets."
       },
       "display": {
-        "title": "Weergave",
+        "title": "Lijsten en nummers",
         "showConfirmationDialog": "Bevestig downloaden van sets",
         "showTrackNumber": "Tracknummer tonen",
         "trackListLines": "Regels per nummerrij",
@@ -2030,10 +2028,33 @@
     "saved": "Instellingen succesvol opgeslagen!",
     "tabs": {
       "about": "Over",
-      "advanced": "Geavanceerd",
-      "device": "Apparaat",
-      "general": "Algemeen",
-      "help": "Handleiding"
+      "device": "Dit apparaat",
+      "general": "Weergave",
+      "help": "Handleiding",
+      "account": "Account"
+    },
+    "groups": {
+      "aboutHelp": "Over en hulp"
+    },
+    "account": {
+      "title": "Account",
+      "subtitle": "Wat bij jouw account hoort: wachtwoord, externe apps en je luistergeschiedenis.",
+      "import": {
+        "title": "Luistergeschiedenis importeren",
+        "help": "Haal je eerdere luisterbeurten op bij ListenBrainz. Ze tellen mee in je statistieken en je mixen.",
+        "lbUsername": "ListenBrainz-gebruikersnaam",
+        "start": "Importeren",
+        "running": "Bezig met importeren…",
+        "started": "Import gestart voor {name}.",
+        "failed": "De import kon niet starten.",
+        "status": {
+          "pending": "Wacht",
+          "running": "Bezig",
+          "completed": "Klaar",
+          "failed": "Mislukt",
+          "truncated": "Deels: start opnieuw voor de rest"
+        }
+      }
     }
   },
   "sidebar": {
@@ -2174,8 +2195,8 @@
   },
   "presetBuilder": {
     "kicker": "Geavanceerd zoeken",
-    "editKicker": "Snelkoppeling bewerken",
-    "title": "Zoek op alles, bewaar het als snelkoppeling",
+    "editKicker": "Slimme afspeellijst bewerken",
+    "title": "Zoek op alles, bewaar het als slimme afspeellijst",
     "intro": "Kies zoveel genres, artiesten, labels, festivals en jaren als je wilt — binnen één soort telt elk, ertussen moeten ze allemaal kloppen. De lijst eronder volgt je keuze. Opslaan zet het als tegel op je startscherm en in de auto onder Afspeellijsten.",
     "mode": "Nummers of sets",
     "genres": "Genres",
@@ -2191,31 +2212,31 @@
     "ratingMax": "tot",
     "size": "Aantal nummers",
     "name": "Naam",
-    "save": "Opslaan als snelkoppeling",
+    "save": "Opslaan als slimme afspeellijst",
     "saveChanges": "Wijzigingen opslaan",
     "signInToSave": "Log in bij MuMa om op te slaan.",
     "noFilterHint": "Zonder filter is dit gewoon je hele bibliotheek.",
     "preview": "Voorbeeld",
     "previewCount": "eerste {count}",
     "open": "Geavanceerd zoeken",
-    "new": "Nieuwe snelkoppeling",
+    "new": "Nieuwe slimme afspeellijst",
     "edit": "Bewerken"
   },
   "presets": {
-    "title": "Presets",
-    "one": "Preset",
+    "title": "Slimme afspeellijsten",
+    "one": "Slimme afspeellijst",
     "everything": "alles",
-    "empty": "Geen nummers voor deze preset.",
-    "save": "Opslaan als preset",
-    "namePrompt": "Naam voor de preset:",
-    "saved": "Preset opgeslagen",
-    "saveFailed": "Preset opslaan mislukt",
-    "delete": "Preset verwijderen",
-    "deleteConfirm": "Preset \"{name}\" verwijderen?",
-    "deleted": "Preset verwijderd",
-    "deleteFailed": "Preset verwijderen mislukt",
+    "empty": "Geen nummers voor deze slimme afspeellijst.",
+    "save": "Opslaan als slimme afspeellijst",
+    "namePrompt": "Naam voor de slimme afspeellijst:",
+    "saved": "Slimme afspeellijst opgeslagen",
+    "saveFailed": "Slimme afspeellijst opslaan mislukt",
+    "delete": "Slimme afspeellijst verwijderen",
+    "deleteConfirm": "Slimme afspeellijst \"{name}\" verwijderen?",
+    "deleted": "Slimme afspeellijst verwijderd",
+    "deleteFailed": "Slimme afspeellijst verwijderen mislukt",
     "recentWord": "Recente",
-    "notFound": "Deze preset bestaat niet (meer).",
+    "notFound": "Deze slimme afspeellijst bestaat niet (meer).",
     "randomWord": "Random"
   },
   "voice": {
@@ -2283,7 +2304,7 @@
       },
       "guide": {
         "title": "Zo, dat was het",
-        "body": "Alles wat je hier koos staat ook in Instellingen. De handleiding legt de rest uit: zoeken, presets, de dagelijkse mixen, memories, luisterstatistieken en wat er verder te vinden is.",
+        "body": "Alles wat je hier koos staat ook in Instellingen. De handleiding legt de rest uit: zoeken, slimme afspeellijsten, de dagelijkse mixen, memories, luisterstatistieken en wat er verder te vinden is.",
         "open": "Handleiding openen"
       }
     }
@@ -2300,7 +2321,7 @@
     },
     "home": {
       "title": "Home",
-      "body": "Home is je startpunt: tegels bovenaan voor de plekken waar je vaak komt, daaronder rijen met nummers. Welke secties je ziet en of ze een tegel of een rij zijn, bepaal je zelf onder Instellingen › Algemeen › Home.\n\nOp de website staan je presets (opgeslagen zoekopdrachten) ook op Home; op de telefoon hebben die een eigen tab, Favorieten."
+      "body": "Home is je startpunt: tegels bovenaan voor de plekken waar je vaak komt, daaronder rijen met nummers. Welke secties je ziet en of ze een tegel of een rij zijn, bepaal je zelf onder Instellingen › Weergave › Home.\n\nOp de website staan je slimme afspeellijsten ook op Home; op de telefoon hebben die een eigen tab, Favorieten."
     },
     "mode": {
       "title": "Nummers en sets",
@@ -2311,8 +2332,8 @@
       "body": "De bibliotheek is te doorbladeren op artiest, album, genre, label, podcast, festival, jaar, lineup en BPM (tempo). Op de website staan die in de zijbalk onder Bibliotheek; op de telefoon als tegels onder Bladeren. Beide lijsten zijn hetzelfde.\n\nEen genre- of labelpagina toont alles wat die tag draagt, met filters en sorteringen bovenaan. De zijbalk toont daarnaast je favoriete genres, of — zolang je er geen hebt gekozen — de grootste."
     },
     "search": {
-      "title": "Zoeken en presets",
-      "body": "Het zoekveld bovenin zoekt in titels, artiesten en albums. Wil je meer, dan is er geavanceerd zoeken: elk kenmerk (genre, label, jaar, rating, lengte, festival…) als lijst, te combineren.\n\nZo'n zoekopdracht kun je opslaan als preset. Een preset is een dynamische afspeellijst: hij vult zichzelf opnieuw op elk moment dat je hem opent, dus nieuwe nummers die aan de voorwaarden voldoen staan er vanzelf in."
+      "title": "Zoeken en slimme afspeellijsten",
+      "body": "Het zoekveld bovenin zoekt in titels, artiesten en albums. Wil je meer, dan is er geavanceerd zoeken: elk kenmerk (genre, label, jaar, rating, lengte, festival…) als lijst, te combineren.\n\nZo'n zoekopdracht bewaar je als slimme afspeellijst. Die vult zichzelf opnieuw elke keer dat je hem opent, dus nieuwe nummers die aan de voorwaarden voldoen staan er vanzelf in."
     },
     "favorites": {
       "title": "Favorieten en ratings",
@@ -2335,8 +2356,8 @@
       "body": "Een tik op een nummer speelt het en zet de lijst eromheen in de wachtrij. De wachtrij (de knop naast de speler) laat zien wat er komt; je kunt hem schudden, leegmaken of opslaan als afspeellijst.\n\nOp de telefoon opent een tik op de minispeler het volledige Now Playing-scherm, met songtekst als die er is. De equalizer zit in het speler-menu en onthoudt je instelling."
     },
     "downloads": {
-      "title": "Downloads en offline",
-      "body": "Nummers en sets die je downloadt blijven op je telefoon en zijn zonder verbinding te spelen; je vindt ze onder Downloads. Met 'alleen via wifi' aan wacht een download tot er wifi is.\n\nValt de verbinding weg, dan zie je alleen wat je gedownload hebt. Zoeken en bladeren op de server werken dan even niet."
+      "title": "Offline",
+      "body": "Nummers en sets die je downloadt blijven op je telefoon en zijn zonder verbinding te spelen; je vindt ze onder Offline. Met 'alleen via wifi' aan wacht een download tot er wifi is.\n\nValt de verbinding weg, dan zie je alleen wat je gedownload hebt. Zoeken en bladeren op de server werken dan even niet."
     },
     "car": {
       "title": "Carmodus",
@@ -2348,11 +2369,15 @@
     },
     "settings": {
       "title": "Instellingen",
-      "body": "Algemeen: taal, Home-secties, weergave en wat je bij je account bewaart. Geavanceerd: wachtwoord en welke sorteringen je ziet. Over: versies, wat er nieuw is en de updatecontrole. Apparaat (alleen op de telefoon): cache, bitrates, downloads, auto en diagnose.\n\nInstellingen worden bij je account bewaard, dus telefoon en website blijven gelijk."
+      "body": "Account: wachtwoord, externe apps en je luistergeschiedenis importeren. Weergave: taal, Home-secties, lijsten en welke sorteringen je ziet. Dit apparaat (op de telefoon): cache, bitrates, downloads, auto en diagnose. Over en hulp: versies, wat er nieuw is en deze handleiding.\n\nInstellingen gelden alleen voor jou. Wat voor iedereen geldt, staat in Beheer."
     },
     "management": {
       "title": "Beheer",
-      "body": "Als beheerder heb je onder Beheer (profielmenu) de serverkant: scannen, de tagger en curatie van artiesten, genres, labels en podcasts, de downloaders, radio en nieuws, gebruikers en hun verzoeken, gezondheid en het logboek. Deze handleiding gaat over luisteren; Beheer heeft per pagina zijn eigen uitleg."
+      "body": "Als beheerder heb je onder Beheer (profielmenu) de serverkant: scannen, de tagger en curatie van artiesten, genres, labels en podcasts, de bronnen (SoundCloud, YouTube, Telegram), radiokanalen en nieuws, gebruikers en hun verzoeken, gezondheid en het logboek. Wat je daar verandert, geldt voor iedereen; daarom heeft de bovenbalk in Beheer een oranje lijn.\n\nOp een gewone pagina zie je soms een potlood of een knop Beheren. Die brengen je naar de plek in Beheer waar je dat onderdeel instelt."
+    },
+    "carMode": {
+      "title": "Hoe de automodus aangaat",
+      "body": "De telefoon aansluiten op Android Auto opent het autoscherm helemaal zelf. De schakelaar \"Automodus\" op het tabblad Dit apparaat is alleen voor rijden zonder gekoppelde auto — die zet handmatig aan wat Android Auto anders zelf had aangezet."
     }
   },
   "curation": {
@@ -2974,9 +2999,9 @@
       "max_track_minutes": "Langste nummer (minuten)"
     },
     "outOfRange": "Een waarde ligt buiten het bereik",
-    "standard": "Standaard",
-    "standardValue": "Standaard: {value}",
-    "oldHitsNote": "De andere instellingen van Oude hitjes staan in Beheer > Config.",
+    "standard": "Serverstandaard",
+    "standardValue": "Serverstandaard: {value}",
+    "oldHitsNote": "De andere instellingen van Oude hitjes staan in Beheer > Configuratie.",
     "save": "Opslaan",
     "delete": "Mix verwijderen",
     "deleteQuestion": "Mix verwijderen?",
@@ -2991,6 +3016,7 @@
       "gone": "Deze mix bestaat niet meer",
       "invalid": "De server weigerde deze instellingen",
       "generic": "Opslaan is niet gelukt. Probeer het opnieuw."
-    }
+    },
+    "serverDefaults": "Serverstandaard instellen"
   }
 }

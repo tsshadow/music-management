@@ -269,15 +269,6 @@
     {/if}
 
     <section class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5">
-      <h2 class="text-xl font-bold mb-6 border-b border-white/10 pb-2">{$t('settings.about.howItWorksTitle')}</h2>
-
-      <div>
-        <h3 class="text-white font-bold mb-1">{$t('settings.about.howCarModeTitle')}</h3>
-        <p class="text-muma-spotify-text text-sm">{$t('settings.about.howCarModeBody')}</p>
-      </div>
-    </section>
-
-    <section class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5">
       <h2 class="text-xl font-bold mb-6 border-b border-white/10 pb-2">
         {isNative ? $t('settings.about.releaseNotesApp') : $t('settings.about.whatsNew')}
       </h2>

@@ -69,7 +69,7 @@
 
 <section class="space-y-8 animate-in slide-in-from-bottom-4 duration-500">
   <header>
-    <h2 class="text-4xl font-extrabold mb-2">📻 {$t('management.scrobble.title')}</h2>
+    <h2 class="text-4xl font-extrabold mb-2">{$t('management.scrobble.title')}</h2>
     <p class="text-muma-spotify-text">{$t('management.scrobble.subtitle')}</p>
   </header>
 

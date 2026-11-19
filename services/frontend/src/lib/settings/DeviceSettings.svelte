@@ -7,6 +7,10 @@
   import Modal from '../Modal.svelte';
   import FirstRunServer from '../FirstRunServer.svelte';
   import { useServerAddress, sameServer, switchServer } from '../serverAddress.js';
+  import DemoModeSetting from './DemoModeSetting.svelte';
+
+  // In a browser this tab has only demo mode: there is no Kotlin plugin to ask for the rest.
+  const native = platform.system.isNative;
 
   /**
    * `null` while `getSettings()` has not resolved yet. Once it has, every field
@@ -95,6 +99,10 @@
   }
 
   onMount(async () => {
+    if (!native) {
+      isLoading = false;
+      return;
+    }
     try {
       settings = await platform.system.getSettings();
     } catch (e) {
@@ -229,7 +237,9 @@
     <p class="text-muma-spotify-text">{$t('settings.device.subtitle')}</p>
   </header>
 
-  {#if isLoading}
+  {#if !native}
+    <DemoModeSetting />
+  {:else if isLoading}
     <p class="text-muma-spotify-text">{$t('settings.device.loading')}</p>
   {:else if !settings}
     <p class="text-red-400">{loadError}</p>
@@ -241,6 +251,8 @@
     {/if}
 
     <div class="flex flex-col gap-6">
+      <DemoModeSetting />
+
       <!-- Server: the address the first-run screen stored (issue #192). -->
       <section class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5" data-testid="device-server">
         <div class="flex items-center justify-between gap-4">

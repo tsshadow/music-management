@@ -153,7 +153,7 @@ describe("viewToPath", () => {
   });
 
   it("names the open settings tab in the path", () => {
-    expect(viewToPath(state("settings", { settingsTab: "advanced" }))).toBe("/settings/advanced");
+    expect(viewToPath(state("settings", { settingsTab: "account" }))).toBe("/settings/account");
   });
 
   it("names the open management tab in the path", () => {
@@ -251,9 +251,16 @@ describe("pathToState", () => {
   });
 
   it("reads the settings tab off the path", () => {
+    expect(pathToState("/settings/account")).toEqual({
+      view: "settings",
+      settingsTab: "account",
+    });
+  });
+
+  it("opens Account for the removed Geavanceerd tab, so an old bookmark still lands", () => {
     expect(pathToState("/settings/advanced")).toEqual({
       view: "settings",
-      settingsTab: "advanced",
+      settingsTab: "account",
     });
   });
 

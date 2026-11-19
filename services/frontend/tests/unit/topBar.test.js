@@ -43,6 +43,31 @@ describe("TopBar", () => {
     isMobile.set(false);
   });
 
+  it("marks Beheer with a badge and an amber line, so a curator knows they change it for everyone", () => {
+    activeView.set("management");
+
+    const { container } = render(TopBar, { greeting: "" });
+
+    expect(screen.getAllByTestId("management-badge")[0].textContent).toContain("Beheer");
+    expect(container.querySelector(".border-admin-marker")).toBeTruthy();
+  });
+
+  it("shows no Beheer marker on a normal page", () => {
+    const { container } = render(TopBar, { greeting: "" });
+
+    expect(screen.queryByTestId("management-badge")).toBeNull();
+    expect(container.querySelector(".border-admin-marker")).toBeNull();
+  });
+
+  it("marks Beheer on a phone too", () => {
+    isMobile.set(true);
+    activeView.set("management");
+
+    render(TopBar, { greeting: "" });
+
+    expect(screen.getAllByTestId("management-badge").length).toBeGreaterThan(0);
+  });
+
   it("shows the greeting on the home screen", () => {
     render(TopBar, { greeting: "Goedemiddag" });
 

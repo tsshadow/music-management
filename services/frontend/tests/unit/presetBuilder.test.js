@@ -149,7 +149,7 @@ describe("PresetBuilder", () => {
     await fireEvent.input(festivals, { target: { value: "Dominator" } });
     await fireEvent.keyDown(festivals, { key: "Enter" });
     await fireEvent.input(screen.getByLabelText("Naam"), { target: { value: "Dominator sets" } });
-    await fireEvent.click(screen.getByRole("button", { name: "Opslaan als snelkoppeling" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Opslaan als slimme afspeellijst" }));
 
     await waitFor(() => expect(onnavigate).toHaveBeenCalledWith("preset:42"));
     const post = globalThis.fetch.mock.calls.find(([, init]) => init?.method === "POST");
@@ -173,7 +173,7 @@ describe("PresetBuilder", () => {
     await vi.advanceTimersByTimeAsync(400);
     await waitFor(() => expect(String(songsCalls().at(-1)?.[0])).toContain("form=liveset"));
 
-    await fireEvent.click(screen.getByRole("button", { name: "Opslaan als snelkoppeling" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Opslaan als slimme afspeellijst" }));
     await waitFor(() => expect(onnavigate).toHaveBeenCalledWith("preset:42"));
     const post = globalThis.fetch.mock.calls.find(([, init]) => init?.method === "POST");
     expect(JSON.parse(JSON.parse(post[1].body).params)).toMatchObject({
@@ -219,7 +219,7 @@ describe("PresetBuilder", () => {
     render(PresetBuilder, { onnavigate: vi.fn() });
 
     await waitFor(() => expect(screen.getByText("Log in bij MuMa om op te slaan.")).toBeTruthy());
-    const save = screen.getByText("Opslaan als snelkoppeling").closest("button");
+    const save = screen.getByText("Opslaan als slimme afspeellijst").closest("button");
     expect(save).toBeDisabled();
   });
 });

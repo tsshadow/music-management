@@ -23,7 +23,7 @@
    * genres, artists, labels, festivals, years -- as lists that are OR'd within a kind and AND'd
    * across kinds, plus a rating range, a sort, songs-or-sets and -- for sets -- the Soort (track
    * form: sets & mixes, live sets, podcasts), which Android Auto also plays the preset with. The list underneath answers
-   * as the query changes, and "Opslaan als snelkoppeling" makes the query one of the user's
+   * as the query changes, and "Opslaan als slimme afspeellijst" makes the query one of the user's
    * presets: a tile on the home grid, and a row in Android Auto's Afspeellijsten on the next
    * browse, since the car reads the same list from the server.
    *

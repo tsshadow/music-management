@@ -1,8 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/svelte";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/svelte";
 import GeneralSettings from "../../src/lib/settings/GeneralSettings.svelte";
 import { get } from "svelte/store";
-import { credentials, DEFAULT_TRACK_PAGE_SIZE, trackPageSize } from "../../src/lib/store.js";
+import {
+  credentials,
+  DEFAULT_TRACK_PAGE_SIZE,
+  trackPageSize,
+  visibleSortOptions,
+} from "../../src/lib/store.js";
+
+const DEFAULT_SORT_OPTIONS = {
+  songs: ["recent", "added", "mostplayed", "recentlyplayed", "rating", "alpha", "random"],
+  albums: ["newest", "recent", "alphabeticalByName", "alphabeticalByArtist", "random", "starred"],
+  artists: ["alphabetical", "trackCount", "newest", "recent", "starred", "random"],
+};
+
+/** The sort option checkboxes, without the other switches on the page. */
+function sortBoxes() {
+  return within(screen.getByTestId("sort-options")).getAllByRole("checkbox");
+}
 
 function mockUser(user = {}) {
   return vi.fn(async () => ({
@@ -38,6 +54,7 @@ async function saveAndGetQuery() {
 describe("GeneralSettings", () => {
   beforeEach(() => {
     credentials.set({ url: "", username: "demo-user", password: "pw" });
+    visibleSortOptions.set(structuredClone(DEFAULT_SORT_OPTIONS));
     globalThis.fetch = mockUser();
   });
 
@@ -98,7 +115,10 @@ describe("GeneralSettings", () => {
       expect(query).not.toContain(dropped);
     }
     expect(query).toContain("uiArtistReleaseSortMethod=8");
-    expect(query).toContain("feedbackBackend=0");
+    // The account fields belong to the Account tab; LMS keeps what a request leaves out.
+    for (const accountField of ["feedbackBackend", "listenbrainzToken", "subsonicArtistListMode"]) {
+      expect(query).not.toContain(accountField);
+    }
   });
 
   it("keeps a stored sort method of 0 instead of substituting an invalid enum", async () => {
@@ -122,5 +142,39 @@ describe("GeneralSettings", () => {
 
     const query = await saveAndGetQuery();
     expect(query).toContain("uiArtistReleaseSortMethod=8");
+  });
+
+  it("ticks the sort options that are currently visible", () => {
+    render(GeneralSettings);
+
+    const checked = sortBoxes().filter((box) => box.checked);
+    const total = Object.values(DEFAULT_SORT_OPTIONS).reduce((sum, list) => sum + list.length, 0);
+    expect(checked).toHaveLength(total);
+  });
+
+  it("hides a sort option that is unticked", async () => {
+    render(GeneralSettings);
+
+    await fireEvent.click(sortBoxes()[0]);
+
+    expect(get(visibleSortOptions).songs).not.toContain("recent");
+  });
+
+  it("shows a sort option again when it is ticked", async () => {
+    visibleSortOptions.set({ ...structuredClone(DEFAULT_SORT_OPTIONS), songs: [] });
+    render(GeneralSettings);
+
+    await fireEvent.click(sortBoxes()[0]);
+
+    expect(get(visibleSortOptions).songs).toEqual(["recent"]);
+  });
+
+  it("groups the sort options per library section", () => {
+    render(GeneralSettings);
+
+    const section = within(screen.getByTestId("sort-options"));
+    expect(section.getByText("Nummers")).toBeTruthy();
+    expect(section.getByText("Albums")).toBeTruthy();
+    expect(section.getByText("Artiesten")).toBeTruthy();
   });
 });

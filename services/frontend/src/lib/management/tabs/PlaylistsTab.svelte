@@ -139,7 +139,7 @@
 <section class="space-y-8 animate-in slide-in-from-bottom-4 duration-500">
   <header class="flex justify-between items-end">
     <div>
-      <h2 class="text-4xl font-extrabold mb-2">🎵 Dynamic Playlists</h2>
+      <h2 class="text-4xl font-extrabold mb-2">{$t('management.tabs.playlists')}</h2>
       <div class="flex items-center gap-4">
         <p class="text-muma-spotify-text">{$t('management.playlists.subtitle')}</p>
         <select 

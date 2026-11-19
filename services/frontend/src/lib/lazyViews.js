@@ -16,7 +16,9 @@
 import { registerPagePreloader } from "./entitySeeds.js";
 import { DAILY_MIX, DAILY_MIXES, OLD_HITS, RELEASE_RADAR, isFeedSlug } from "./feeds.js";
 import { platform } from "./platform/index.js";
-import { SETTINGS_TABS } from "./router.js";
+import { SETTINGS_TABS, canonicalSettingsTab } from "./router.js";
+import { get } from "svelte/store";
+import { demoMode, isAdmin } from "./store.js";
 
 /**
  * Creates a registry over a table of loaders.
@@ -156,34 +158,46 @@ export const managementTabs = createLazyRegistry({
  * skeleton and preloads the next one in sidebar order on idle.
  */
 export const settingsTabs = createLazyRegistry({
+  account: () => import("./settings/AccountSettings.svelte"),
   general: () => import("./settings/GeneralSettings.svelte"),
-  advanced: () => import("./settings/Advanced.svelte"),
   about: () => import("./settings/About.svelte"),
   help: () => import("./settings/Help.svelte"),
   device: () => import("./settings/DeviceSettings.svelte"),
 });
 
 /**
- * The settings tabs this platform shows, in sidebar order: `device` only inside the Android
- * shell, where its Kotlin plugin exists.
+ * The settings tabs this platform shows, in sidebar order. `device` is there inside the
+ * Android shell, where its Kotlin plugin exists. In a browser it is there only for demo mode,
+ * the one setting of this device a browser has: so for an admin, or while demo mode is on.
  *
  * @param {boolean} [native] - Defaults to `platform.system.isNative`.
+ * @param {boolean} [deviceOnWeb] - Defaults to whether the viewer is an admin or in demo mode.
  * @returns {string[]}
  */
-export function visibleSettingsTabs(native = platform.system.isNative) {
-  return SETTINGS_TABS.filter((tab) => native || tab !== "device");
+export function visibleSettingsTabs(
+  native = platform.system.isNative,
+  deviceOnWeb = webDeviceTab(),
+) {
+  return SETTINGS_TABS.filter((tab) => native || deviceOnWeb || tab !== "device");
+}
+
+/** Whether a browser shows the device tab: only to an admin, or while demo mode is on. */
+function webDeviceTab() {
+  return get(isAdmin) === true || get(demoMode) === true;
 }
 
 /**
- * The tab `Settings.svelte` actually renders for a stored or routed tab name: an unknown name
- * (a removed admin tab, a typo) and `device` outside the shell both show General.
+ * The tab `Settings.svelte` actually renders for a stored or routed tab name: an old name
+ * (`advanced`) maps to its new tab, and an unknown name (a removed admin tab, a typo) and
+ * `device` where it is not offered both show Weergave (`general`).
  *
  * @param {string|undefined} tab
  * @param {boolean} [native] - Defaults to `platform.system.isNative`.
  * @returns {string} A name in `settingsTabs`.
  */
 export function settingsTabName(tab, native = platform.system.isNative) {
-  return visibleSettingsTabs(native).includes(tab) ? tab : "general";
+  const current = canonicalSettingsTab(tab);
+  return visibleSettingsTabs(native).includes(current) ? current : "general";
 }
 
 /**

@@ -10,6 +10,7 @@
   import { stationLogoUrl, stationSections, withFavoriteToggled } from './liveStation.js';
   import { describeFilter } from './management/radioChannels.js';
   import { leaveRadio, tuneChannel, tuneStation } from './radioCommands.js';
+  import ManageLink from './ManageLink.svelte';
 
   let channels = $state([]);
   let stations = $state([]);
@@ -79,7 +80,11 @@
 </script>
 
 <div data-testid="radio-view">
-  <h1 class="text-4xl md:text-6xl font-black mb-6">{$t('nav.radio')}</h1>
+  <div class="flex items-center justify-between gap-4 mb-6">
+    <h1 class="text-4xl md:text-6xl font-black m-0">{$t('nav.radio')}</h1>
+    <!-- Which channels and stations exist is a curator's choice for everyone: Beheer > Radiokanalen. -->
+    <ManageLink permission="radio.manage" tab="radio" />
+  </div>
 
   {#if failed}
     <p class="text-sm text-muma-spotify-text">{$t('radio.couldNotLoad')}</p>

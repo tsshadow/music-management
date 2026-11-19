@@ -31,7 +31,7 @@ describe("OfflineNotice", () => {
     render(OfflineNotice, { kind: "empty", onnavigate: vi.fn() });
 
     expect(screen.getByText("Hier is niets gedownload")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Downloads" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Offline" })).toBeTruthy();
   });
 
   // Issue #72: signed in without a Subsonic token nothing is requested; the notice says why.
@@ -91,20 +91,20 @@ describe("the Downloads entry in the navigation", () => {
     await fireEvent.click(screen.getByText("Bibliotheek"));
 
     expect(screen.getByText("Albums")).toBeTruthy();
-    expect(screen.queryByText("Downloads")).toBeNull();
+    expect(screen.queryByText("Offline")).toBeNull();
   });
 
   it("the phone's bottom bar has no tab of its own for it either", () => {
     render(MobileNav, { activeView: "home", onnavigate: vi.fn() });
 
     expect(screen.getByText("Favorieten")).toBeTruthy();
-    expect(screen.queryByText("Downloads")).toBeNull();
+    expect(screen.queryByText("Offline")).toBeNull();
   });
 
   it("is absent from the phone's browse grid in a browser", () => {
     render(BrowseGrid, { activeView: "playlists", onnavigate: vi.fn() });
 
     expect(screen.getByText("Albums")).toBeTruthy();
-    expect(screen.queryByText("Downloads")).toBeNull();
+    expect(screen.queryByText("Offline")).toBeNull();
   });
 });

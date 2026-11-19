@@ -217,9 +217,24 @@ export function phoneTabForView(view) {
  * `SettingsSidebar.svelte`, which is the one place that decides whether it is offered at
  * all -- but it stays in this list regardless of platform: the URL router has no notion of
  * "native", and a browser tab that lands on `/settings/device` anyway (a stale bookmark, a
- * link shared from the phone) falls back to General in `Settings.svelte` rather than here.
+ * link shared from the phone) falls back to Weergave in `Settings.svelte` rather than here.
+ * The id `general` is the Weergave tab: the id stayed when the tab was renamed, so old links
+ * keep working (docs/designs/admin-vs-personal-navigation/).
  */
-export const SETTINGS_TABS = ["general", "advanced", "about", "help", "device"];
+export const SETTINGS_TABS = ["account", "general", "device", "about", "help"];
+
+/** Settings tabs that were removed, and the tab that now holds what they had. */
+export const SETTINGS_TAB_ALIASES = { advanced: "account" };
+
+/**
+ * The current id for a settings tab name that may be an old one.
+ *
+ * @param {string|undefined} tab
+ * @returns {string|undefined}
+ */
+export function canonicalSettingsTab(tab) {
+  return SETTINGS_TAB_ALIASES[tab] ?? tab;
+}
 
 /** The management tabs, in sidebar order. */
 export const MANAGEMENT_TABS = [
@@ -415,7 +430,8 @@ function tabbedState(view, path, known, field) {
   if (path === `/${view}`) return { view };
   if (!path.startsWith(`/${view}/`)) return null;
 
-  const tab = path.slice(view.length + 2);
+  const raw = path.slice(view.length + 2);
+  const tab = view === "settings" ? canonicalSettingsTab(raw) : raw;
   return known.includes(tab) ? { view, [field]: tab } : { view };
 }
 

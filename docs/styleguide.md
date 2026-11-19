@@ -27,6 +27,9 @@
   - Warning: `#FFA726` (Amber)
   - Error: `#E53935` (Red)
   - Info: `#29B6F6` (Light Blue / Neutral Accent)
+- **Beheer marker**: `#F59E0B` (amber), the Tailwind token `admin-marker` (`bg-admin-marker/15`,
+  `text-admin-marker`, `border-admin-marker`). It marks Beheer only: the badge in the top bar and the line under
+  it. Do not use it for a warning or for a curator shortcut on a normal page.
 - **Text Colors**:
   - Primary (Headings, titles): `#FFFFFF` (White)
   - Secondary (Subtitles, metadata, inactive items): `#B3B3B3` (Light Gray)
@@ -53,6 +56,23 @@
     - Bottom navigation bar or hamburger menu for navigation.
     - Single-column lists or compact 2-column grids for track and album browsing due to limited screen width.
 - **Margins & Padding**: Generous spacing around major UI blocks to prevent clutter.
+
+## Where A Screen Lives
+
+One question picks the home of a screen: who notices when you change something here?
+
+- A normal page: you listen, browse or keep your own things (mixes, smart playlists, favorites).
+- Settings: the change affects only you (Account, Weergave) or only this device (Dit apparaat).
+- Beheer: the change affects every listener, because it changes the collection or the server.
+
+A listener screen and a Beheer screen never share a name: "Offline" is the files on the phone,
+"Bronnen" the server's downloaders, "Radio" the stations you listen to, "Radiokanalen" the ones a
+curator defines. A saved search that fills itself is a "slimme afspeellijst" everywhere.
+
+A curator action on a normal page stays on that page as a shortcut: the pencil on an artist, or a
+"Beheren" link (`ManageLink.svelte`) behind the matching permission. In Beheer the top bar shows the
+badge and the amber line, on the phone and on the desktop. See
+[docs/designs/admin-vs-personal-navigation/](designs/admin-vs-personal-navigation/functional.md).
 
 ## Components
 - **Buttons**:
@@ -161,7 +181,7 @@
   line per row when a suggestion needs context such as platform and track count). Suggestions are
   asked from the server 200 ms after the last keystroke. Once picked, the field shows the choice as
   one chip (`bg-white/10 rounded-full`) with an × to pick again; Enter never submits free text.
-  Used by the hand-link panel on Management > Downloaders > Links
+  Used by the hand-link panel on Management > Sources (Bronnen) > Links
   (`docs/designs/channel-links/`).
 - **Curation state badges** (Management > Curatie tables): a small uppercase label
   (`text-[10px] font-bold uppercase px-2 py-0.5 rounded`) under the name. Approved is brand

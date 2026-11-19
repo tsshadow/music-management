@@ -258,23 +258,30 @@ def _pair(
             paired[(listen.table, listen.id)] = found
             passes[name] += 1
 
+    def lone(listen: base.Listen, index: dict, name: str) -> None:
+        # A matched listen whose library title changed since, on the time of exactly one LMS listen
+        # that nothing else claimed. The time is to the second, so it alone is enough.
+        if (listen.table, listen.id) in paired or listen.table != base.LISTENS:
+            return
+        free = [li for li in index.get((listen.user, listen.at), []) if li.id not in pool.claimed]
+        if len(free) == 1:
+            pool.claimed.add(free[0].id)
+            paired[(listen.table, listen.id)] = free[0]
+            passes[name] += 1
+
     for name, index in (('on its LMS time', pool.by_at), ('on its stamp', pool.by_stamp)):
         for listen in targets:
             if (listen.table, listen.id) not in paired:
                 claim(listen, index.get((listen.user, listen.at), []), name)
+    # Before the track pass: a renamed listen the last run put on its LMS time stays there, or a
+    # second run pairs it with another play of its track (issue #268).
+    for listen in targets:
+        lone(listen, pool.by_at, 'on its LMS time, title changed')
     for listen in targets:
         if (listen.table, listen.id) not in paired:
             claim(listen, _by_track(listen, pool, titles), 'by track')
-    # Last: a matched listen whose library title changed since, on the stamp of exactly one LMS
-    # listen that nothing else claimed. The stamp is to the second, so the time alone is enough.
     for listen in targets:
-        if (listen.table, listen.id) in paired or listen.table != base.LISTENS:
-            continue
-        free = [li for li in pool.by_stamp.get((listen.user, listen.at), []) if li.id not in pool.claimed]
-        if len(free) == 1:
-            pool.claimed.add(free[0].id)
-            paired[(listen.table, listen.id)] = free[0]
-            passes['on its stamp, title changed'] += 1
+        lone(listen, pool.by_stamp, 'on its stamp, title changed')
     return paired, passes
 
 

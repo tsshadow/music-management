@@ -102,7 +102,7 @@ The system is split into specialized services, each handling a specific part of 
       (`releaseSortDateSQL`, [docs/designs/release-sort-date/](docs/designs/release-sort-date/technical.md)).
     - Cleanup of invalid characters (e.g., zero-width spaces).
     - Channel links: a SoundCloud/YouTube download whose channel a curator linked to a label or artist
-      (Beheer → Downloaders → Koppelingen, by proposal or by hand) gets that label as its publisher and
+      (Beheer → Bronnen → Koppelingen, by proposal or by hand) gets that label as its publisher and
       the linked artist in place of the channel name standing in for one (`ApplyChannelLinkRule`,
       [docs/designs/channel-links/](docs/designs/channel-links/functional.md)).
 - **Background Task**: Managed via a background thread in `music-manager`.

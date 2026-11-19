@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+## Global Version 7.24.3 (2026-11-19)
+
+- **The app's screens have clearer names, and Instellingen is ordered by who a setting is for.**
+  Bladeren > Downloads is now "Offline" (the music on this phone). Instellingen has Account,
+  Weergave, Dit apparaat and the group Over en hulp; demo mode and "Alleen via wifi downloaden"
+  are on Dit apparaat. Account can import your own ListenBrainz history. A saved search is a
+  "slimme afspeellijst" everywhere, and Beheer shows a badge and an amber line at the top.
+
 ## Global Version 7.24.2 (2026-11-19)
 
 On the phone, Bladeren has a "Dagelijkse mixen" tile that opens the page where you add and edit your mixes, instead of the edit controls on Bladeren itself.

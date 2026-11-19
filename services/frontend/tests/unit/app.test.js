@@ -407,9 +407,9 @@ describe("App", () => {
     await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
 
     activeView.set("settings");
-    activeSettingsTab.set("advanced");
+    activeSettingsTab.set("account");
 
-    await waitFor(() => expect(window.location.pathname).toBe("/settings/advanced"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/account"));
   });
 
   it("a settings tab in the URL is opened on arrival", async () => {

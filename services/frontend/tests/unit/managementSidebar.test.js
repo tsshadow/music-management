@@ -22,7 +22,7 @@ describe("ManagementSidebar", () => {
     render(ManagementSidebar, { onnavigate: vi.fn() });
 
     expect(screen.getByText("Overzicht")).toBeTruthy();
-    expect(screen.getByText("Downloaders")).toBeTruthy();
+    expect(screen.getByText("Bronnen")).toBeTruthy();
     expect(screen.getByText("Collectie")).toBeTruthy();
     expect(screen.getByText("Curatie")).toBeTruthy();
   });
@@ -65,7 +65,7 @@ describe("ManagementSidebar", () => {
   it("picking a tab switches to it", async () => {
     render(ManagementSidebar, { onnavigate: vi.fn() });
 
-    await fireEvent.click(screen.getByText("Downloaders"));
+    await fireEvent.click(screen.getByText("Bronnen"));
 
     expect(get(activeManagementTab)).toBe("downloaders");
   });
@@ -152,7 +152,7 @@ describe("ManagementSidebar", () => {
   it("renders a standalone entry as a page row, not a header", async () => {
     render(ManagementSidebar, { onnavigate: vi.fn() });
 
-    await fireEvent.click(screen.getByText("Downloaders"));
+    await fireEvent.click(screen.getByText("Bronnen"));
 
     expect(get(activeManagementTab)).toBe("downloaders");
   });

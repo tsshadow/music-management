@@ -2,19 +2,14 @@
   import "./density.css";
   import { t } from '../i18n/index.js';
   import { onMount } from 'svelte';
-  import { SvelteURLSearchParams } from 'svelte/reactivity';
-  import { setDemoMode } from '../demoMode.js';
   import {
-    demoMode,
-    isAdmin,
     deduplicateEnabled,
     memoriesOnHomeEnabled,
     wrappedOnHomeEnabled,
     trackPageSize,
     TRACK_PAGE_SIZES,
-    authParams,
-    credentials,
-    restUrl,
+    visibleSortOptions,
+    allSortOptions,
     homeShortcutCount,
     homeListCount,
     separateHomeHistory,
@@ -33,37 +28,12 @@
     genreTrackLimit,
     showConfirmationDialog
   } from '../store.js';
-  import { platform } from '../platform/index.js';
+  import { DISPLAY_FIELDS, defaultsFor, loadLmsUserSettings, saveLmsUserSettings } from './lmsUserSettings.js';
   import LanguageSetting from './LanguageSetting.svelte';
 
-  // Only where downloads exist. A browser has no files to keep, so a "wifi only"
-  // switch there would promise something nothing does; the row below never renders
-  // without this, which is also why it is the only place this setting lives -- there
-  // used to be a second, account-synced `downloadsWifiOnly` store for a browser that
-  // cannot get here, and nothing ever read it.
-  const downloadsSupported = platform.storage.supported;
-
-  // The one source of truth for this setting is the real Kotlin preference
-  // (`Settings.isWifiRequiredForDownload`, written through `wifiOnly`). The same row
-  // also lives on the device-settings tab (`DeviceSettings.svelte`); the two read the
-  // same underlying preference, they just do not share a live subscription, so a
-  // change on one only appears on the other after a reload of this page.
-  let nativeWifiOnly = $state(false);
-
-  // Server default for uiArtistReleaseSortMethod (ReleaseSortMethod::OriginalDateDesc).
-  const DEFAULT_SORT_METHOD = 8;
-
-  let settings = $state({
-    uiArtistReleaseSortMethod: DEFAULT_SORT_METHOD,
-    uiEnableInlineArtistRelationships: false,
-    uiInlineArtistRelationships: [2, 6], // Composer, Performer
-    feedbackBackend: 0,
-    listenbrainzToken: '',
-    subsonicEnableTranscodingByDefault: false,
-    subsonicDefaultTranscodeFormat: 2,
-    subsonicDefaultTranscodeBitrate: 128000,
-    subsonicArtistListMode: 0
-  });
+  // The account's artist-page settings, which LMS keeps. The external-app and service
+  // fields live on the Account tab, which saves them on its own (lmsUserSettings.js).
+  let settings = $state(defaultsFor(DISPLAY_FIELDS));
 
   let isLoading = $state(true);
   let isSaving = $state(false);
@@ -82,72 +52,13 @@
     { id: 10, labelKey: 'role.writer' }
   ];
 
-  /**
-   * Reads an integer attribute, falling back only when it is absent or
-   * unparseable -- a legitimate 0 must survive.
-   *
-   * @param {unknown} value
-   * @param {number} fallback
-   * @returns {number}
-   */
-  function toInt(value, fallback) {
-    const parsed = parseInt(value);
-    return Number.isNaN(parsed) ? fallback : parsed;
-  }
-
-  function toBool(value) {
-    return value === true || value === 'true';
-  }
-
-  onMount(async () => {
-    await fetchSettings();
-    if (downloadsSupported) await loadNativeWifiOnly();
-  });
-
-  async function loadNativeWifiOnly() {
-    try {
-      const device = await platform.system.getSettings();
-      nativeWifiOnly = device?.wifiOnly === true;
-    } catch (e) {
-      console.error("Failed to load the device's wifi-only setting", e);
-    }
-  }
-
-  /** Writes the real Kotlin setting; this row never renders without `downloadsSupported`. */
-  async function toggleWifiOnly() {
-    if (!downloadsSupported) return;
-    const next = !nativeWifiOnly;
-    nativeWifiOnly = next;
-    try {
-      await platform.system.setSetting({ key: 'wifiOnly', value: next });
-    } catch (e) {
-      nativeWifiOnly = !next;
-      console.error("Failed to save the device's wifi-only setting", e);
-    }
-  }
+  onMount(fetchSettings);
 
   async function fetchSettings() {
     isLoading = true;
     try {
-      const resp = await fetch(restUrl(`/rest/getUser?${$authParams}&username=${encodeURIComponent($credentials.username)}`));
-      const data = await resp.json();
-      const user = data['subsonic-response']?.user;
-      if (user) {
-        settings = {
-          uiArtistReleaseSortMethod: toInt(user.uiArtistReleaseSortMethod, DEFAULT_SORT_METHOD),
-          uiEnableInlineArtistRelationships: toBool(user.uiEnableInlineArtistRelationships),
-          uiInlineArtistRelationships: (user.uiInlineArtistRelationships || '')
-            .split(',')
-            .map((s) => parseInt(s))
-            .filter((n) => !isNaN(n)),
-          feedbackBackend: toInt(user.feedbackBackend, 0),
-          listenbrainzToken: user.listenbrainzToken || '',
-          subsonicEnableTranscodingByDefault: toBool(user.subsonicEnableTranscodingByDefault),
-          subsonicDefaultTranscodeFormat: toInt(user.subsonicDefaultTranscodeFormat, 2),
-          subsonicDefaultTranscodeBitrate: toInt(user.subsonicDefaultTranscodeBitrate, 128000),
-          subsonicArtistListMode: toInt(user.subsonicArtistListMode, 0)
-        };
-      }
+      const loaded = await loadLmsUserSettings(DISPLAY_FIELDS);
+      if (loaded) settings = loaded;
     } catch (e) {
       console.error('Failed to fetch user settings', e);
     } finally {
@@ -160,25 +71,13 @@
     message = '';
     isError = false;
     try {
-      const params = new SvelteURLSearchParams();
-      params.append('username', $credentials.username);
-
-      Object.entries(settings).forEach(([k, v]) => {
-        if (Array.isArray(v)) {
-          params.append(k, v.join(','));
-        } else {
-          params.append(k, v);
-        }
-      });
-
-      const resp = await fetch(restUrl(`/rest/updateUser?${$authParams}&${params.toString()}`));
-      const data = await resp.json();
-      if (data['subsonic-response']?.status === 'ok') {
+      const result = await saveLmsUserSettings(settings);
+      if (result.ok) {
         message = $t('settings.saved');
         setTimeout(() => (message = ''), 3000);
       } else {
         isError = true;
-        message = $t('settings.saveFailed', { message: data['subsonic-response']?.error?.message || $t('common.unknownError') });
+        message = $t('settings.saveFailed', { message: result.message || $t('common.unknownError') });
       }
     } catch (e) {
       isError = true;
@@ -189,13 +88,22 @@
     }
   }
 
-  function toggleDeduplicate() {
-    deduplicateEnabled.update((v) => !v);
+  /**
+   * Toggles the visibility of a specific sort option for a given type.
+   *
+   * @param {string} type - 'songs', 'albums' or 'artists'.
+   * @param {string} id - The sort option.
+   */
+  function toggleSortOption(type, id) {
+    visibleSortOptions.update(options => {
+      const current = options[type];
+      options[type] = current.includes(id) ? current.filter(i => i !== id) : [...current, id];
+      return options;
+    });
   }
 
-  /** Switches demo mode (made-up names and covers, for screenshots); the page reloads. */
-  function toggleDemoMode() {
-    setDemoMode(!$demoMode);
+  function toggleDeduplicate() {
+    deduplicateEnabled.update((v) => !v);
   }
 
   /** Shows or hides the memories row on the home screen. */
@@ -274,19 +182,6 @@
             <div class="w-11 h-6 bg-muma-spotify-hover peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
           </label>
         </div>
-
-        {#if $isAdmin || $demoMode}
-          <div class="flex items-center justify-between">
-            <div class="flex flex-col gap-1">
-              <h3 class="text-lg font-bold">{$t('settings.general.demoMode')}</h3>
-              <p class="text-sm text-muma-spotify-text">{$t('settings.general.demoModeHelp')}</p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" class="sr-only peer" checked={$demoMode} onchange={toggleDemoMode}>
-              <div class="w-11 h-6 bg-muma-spotify-hover peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
-            </label>
-          </div>
-        {/if}
 
         <div class="flex items-center justify-between">
           <div class="flex flex-col gap-1">
@@ -601,106 +496,32 @@
       </div>
     </section>
 
-    {#if downloadsSupported}
-      <!-- Downloads Section -->
-      <section class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5">
-        <h2 class="text-xl font-bold mb-6 border-b border-white/10 pb-2">{$t('settings.general.downloads')}</h2>
+    <!-- Sort Options -->
+    <section class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5" data-testid="sort-options">
+      <h2 class="text-xl font-bold mb-6 border-b border-white/10 pb-2">{$t('settings.advanced.sortOptions')}</h2>
+      <p class="text-muma-spotify-text mb-8 text-sm">{$t('settings.advanced.sortOptionsHelp')}</p>
 
-        <div class="flex items-center justify-between">
-          <div class="flex flex-col gap-1">
-            <h3 class="text-lg font-bold">{$t('settings.general.wifiOnly')}</h3>
-            <p class="text-sm text-muma-spotify-text">{$t('settings.general.wifiOnlyHelp')}</p>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" class="sr-only peer" checked={nativeWifiOnly} onchange={toggleWifiOnly} aria-label={$t('settings.general.wifiOnly')}>
-            <div class="w-11 h-6 bg-muma-spotify-hover peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
-          </label>
-        </div>
-      </section>
-    {/if}
-
-    <!-- Subsonic Section -->
-    <section class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5">
-      <h2 class="text-xl font-bold mb-6 border-b border-white/10 pb-2">{$t('settings.general.externalClients')}</h2>
-
-      <p class="text-xs text-muma-spotify-text mb-6">
-        {$t('settings.general.apiKeyHelp')}
-      </p>
-
-      <div class="flex flex-col gap-6">
-        <div class="grid grid-cols-2 gap-8">
-            <div class="flex flex-col gap-2">
-                <h3 class="font-bold">{$t('settings.general.artistListMode')}</h3>
-                <p class="text-xs text-muma-spotify-text mb-2">{$t('settings.general.artistListModeHelp')}</p>
-                <select bind:value={settings.subsonicArtistListMode} aria-label={$t('settings.general.artistListMode')} class="bg-muma-spotify-light text-white px-4 py-2 rounded border border-white/10 outline-none focus:border-brand">
-                    <option value={0}>{$t('settings.general.allArtists')}</option>
-                    <option value={1}>{$t('settings.general.releaseArtists')}</option>
-                    <option value={2}>{$t('settings.general.trackArtists')}</option>
-                </select>
-            </div>
-
-            <div class="flex items-center justify-between">
-                <div class="flex flex-col gap-1">
-                    <h3 class="font-bold">{$t('settings.general.transcodingDefault')}</h3>
-                    <p class="text-xs text-muma-spotify-text">{$t('settings.general.transcodingHelp')}</p>
-                </div>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" class="sr-only peer" bind:checked={settings.subsonicEnableTranscodingByDefault}>
-                    <div class="w-11 h-6 bg-muma-spotify-hover peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
+      <div class="flex flex-col gap-8">
+        {#each Object.entries(allSortOptions) as [type, options] (type)}
+          <div>
+            <h4 class="text-sm font-bold text-muma-spotify-text uppercase tracking-wider mb-4">
+              {type === 'songs' ? $t('settings.advanced.sortTracks') : type === 'albums' ? $t('settings.advanced.sortAlbums') : $t('settings.advanced.sortArtists')}
+            </h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {#each options as option (option.id)}
+                <label class="flex items-center gap-3 p-3 bg-muma-spotify-light rounded-md border border-transparent hover:border-muma-spotify-highlight cursor-pointer transition-colors">
+                  <input
+                    type="checkbox"
+                    class="w-5 h-5 accent-brand"
+                    checked={$visibleSortOptions[type].includes(option.id)}
+                    onchange={() => toggleSortOption(type, option.id)}
+                  />
+                  <span class="text-white font-medium">{$t(option.labelKey)}</span>
                 </label>
+              {/each}
             </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-8">
-            <div class="flex flex-col gap-2">
-                <h3 class="font-bold">{$t('settings.general.subsonicFormat')}</h3>
-                <select bind:value={settings.subsonicDefaultTranscodeFormat} aria-label={$t('settings.general.subsonicFormat')} class="bg-muma-spotify-light text-white px-4 py-2 rounded border border-white/10 outline-none focus:border-brand">
-                    <option value={1}>MP3</option>
-                    <option value={2}>OGG Opus</option>
-                    <option value={3}>OGG Vorbis</option>
-                </select>
-            </div>
-            <div class="flex flex-col gap-2">
-                <h3 class="font-bold">{$t('settings.general.subsonicBitrate')}</h3>
-                <select bind:value={settings.subsonicDefaultTranscodeBitrate} aria-label={$t('settings.general.subsonicBitrate')} class="bg-muma-spotify-light text-white px-4 py-2 rounded border border-white/10 outline-none focus:border-brand">
-                    <option value={64000}>64 kbps</option>
-                    <option value={96000}>96 kbps</option>
-                    <option value={128000}>128 kbps</option>
-                    <option value={192000}>192 kbps</option>
-                    <option value={256000}>256 kbps</option>
-                    <option value={320000}>320 kbps</option>
-                </select>
-            </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Services Section -->
-    <section class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5">
-      <h2 class="text-xl font-bold mb-6 border-b border-white/10 pb-2">{$t('settings.general.externalServices')}</h2>
-
-      <div class="flex flex-col gap-6">
-        <div class="flex flex-col gap-2">
-          <h3 class="font-bold">{$t('settings.general.feedbackSystem')}</h3>
-          <select bind:value={settings.feedbackBackend} aria-label={$t('settings.general.feedbackSystem')} class="bg-muma-spotify-light text-white px-4 py-2 rounded border border-white/10 outline-none focus:border-brand">
-            <option value={0}>{$t('settings.general.internal')}</option>
-            <option value={1}>ListenBrainz</option>
-            <option value={2}>Muma Rating Service</option>
-          </select>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <h3 class="font-bold">{$t('settings.general.listenBrainzToken')}</h3>
-          <p class="text-xs text-muma-spotify-text mb-2">
-            {$t('settings.general.listenBrainzHelp')}
-          </p>
-          <input
-            type="password"
-            bind:value={settings.listenbrainzToken}
-            placeholder={$t('settings.general.listenBrainzPlaceholder')}
-            class="bg-muma-spotify-light text-white px-4 py-2 rounded border border-white/10 outline-none focus:border-brand w-full"
-          />
-        </div>
+          </div>
+        {/each}
       </div>
     </section>
   </div>

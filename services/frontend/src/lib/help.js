@@ -29,6 +29,8 @@ export const HELP_SECTIONS = [
   { id: "queue" },
   { id: "downloads", view: "downloads", native: true },
   { id: "car", view: "car", native: true },
+  // How car mode turns on. Not phone-only: Android Auto is mentioned nowhere else on the web.
+  { id: "carMode" },
   { id: "voice", view: "voice", native: true },
   { id: "settings" },
   { id: "management", view: "management", admin: true },

@@ -18,10 +18,11 @@
    * @property {function(string): void} onnavigate - Opens a view, here a mix's feed page.
    * @property {'h1'|'h2'} [headingTag] - The heading level of the section title.
    * @property {string} [headingClass] - Tailwind classes of the section title.
+   * @property {import('svelte').Snippet} [actions] - Drawn at the end of the heading row.
    */
 
   /** @type {Props} */
-  const { onnavigate, headingTag = 'h2', headingClass = 'text-xl font-bold m-0' } = $props();
+  const { onnavigate, headingTag = 'h2', headingClass = 'text-xl font-bold m-0', actions } = $props();
 
   let cards = $state([]);
   let limit = $state(MIX_LIMIT);
@@ -52,13 +53,16 @@
 </script>
 
 <section class="flex flex-col gap-3" aria-label={$t('nav.dailyMixes')}>
-  <div class="flex items-baseline justify-between gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
     <svelte:element this={headingTag} class={headingClass}>{$t('nav.dailyMixes')}</svelte:element>
-    {#if loaded && atLimit}
-      <span class="text-sm text-muma-spotify-text" data-testid="mix-count">
-        {$t('mixEditor.count', { count: cards.length, limit })}
-      </span>
-    {/if}
+    <div class="flex items-center gap-3">
+      {#if loaded && atLimit}
+        <span class="text-sm text-muma-spotify-text" data-testid="mix-count">
+          {$t('mixEditor.count', { count: cards.length, limit })}
+        </span>
+      {/if}
+      {@render actions?.()}
+    </div>
   </div>
   {#if !loaded}
     <!-- Card-shaped placeholders in the same grid, so nothing moves when the cards land. -->

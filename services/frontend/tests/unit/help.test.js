@@ -54,6 +54,13 @@ describe("Help page", () => {
     expect(screen.queryByRole("heading", { name: "Beheer" })).toBeNull();
   });
 
+  it("explains how car mode turns on, since Android Auto is mentioned nowhere else on the web", () => {
+    render(Help, { onnavigate: vi.fn() });
+
+    expect(screen.getByRole("heading", { name: "Hoe de automodus aangaat" })).toBeTruthy();
+    expect(screen.getByText(/Android Auto opent/)).toBeTruthy();
+  });
+
   it("adds the phone and admin sections when they apply", () => {
     platform.system.isNative = true;
     mumaUser.set({ is_admin: true });

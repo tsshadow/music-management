@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/svelte";
 import DeviceSettings from "../../src/lib/settings/DeviceSettings.svelte";
 import { platform } from "../../src/lib/platform/index.js";
+import { mumaUser } from "../../src/lib/store.js";
 
 /**
  * `platform` resolves to the browser implementation in this test environment, so every
@@ -44,6 +45,7 @@ function baseSettings(overrides = {}) {
 
 describe("DeviceSettings", () => {
   beforeEach(() => {
+    platform.system.isNative = true;
     platform.system.getSettings = vi.fn(async () => baseSettings());
     platform.system.setSetting = vi.fn(async () => {});
     platform.system.listBondedDevices = vi.fn(async () => ({
@@ -58,6 +60,7 @@ describe("DeviceSettings", () => {
   });
 
   afterEach(() => {
+    platform.system.isNative = false;
     vi.restoreAllMocks();
   });
 
@@ -251,5 +254,19 @@ describe("DeviceSettings", () => {
     await waitFor(() =>
       expect(screen.getByText("Kon de apparaatinstellingen niet laden.")).toBeInTheDocument(),
     );
+  });
+
+  it("shows only demo mode in a browser, and never asks the native bridge", async () => {
+    platform.system.isNative = false;
+    mumaUser.set({ username: "admin", is_admin: true });
+    try {
+      render(DeviceSettings);
+
+      expect(screen.getByTestId("demo-mode-setting")).toBeInTheDocument();
+      expect(platform.system.getSettings).not.toHaveBeenCalled();
+      expect(screen.queryByText("Kon de apparaatinstellingen niet laden.")).not.toBeInTheDocument();
+    } finally {
+      mumaUser.set(null);
+    }
   });
 });

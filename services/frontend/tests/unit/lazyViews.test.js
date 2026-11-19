@@ -103,18 +103,28 @@ describe("the app's lazy views", () => {
   });
 
   it("resolves the settings tab Settings renders, and the one likely opened next", () => {
-    expect(visibleSettingsTabs(false)).toEqual(["general", "advanced", "about", "help"]);
-    expect(visibleSettingsTabs(true)).toEqual(["general", "advanced", "about", "help", "device"]);
+    expect(visibleSettingsTabs(false, false)).toEqual(["account", "general", "about", "help"]);
+    expect(visibleSettingsTabs(true, false)).toEqual([
+      "account",
+      "general",
+      "device",
+      "about",
+      "help",
+    ]);
+    // A browser shows the device tab, with only demo mode on it, to an admin.
+    expect(visibleSettingsTabs(false, true)).toContain("device");
     expect(settingsTabName("about", false)).toBe("about");
-    // `device` outside the shell, and a removed admin tab, show General.
+    // The removed Geavanceerd tab opens Account.
+    expect(settingsTabName("advanced", false)).toBe("account");
+    // `device` outside the shell, and a removed admin tab, show Weergave.
     expect(settingsTabName("device", false)).toBe("general");
     expect(settingsTabName("device", true)).toBe("device");
     expect(settingsTabName("scanner", true)).toBe("general");
     expect(settingsTabName(undefined, false)).toBe("general");
-    expect(nextSettingsTab("general", false)).toBe("advanced");
-    expect(nextSettingsTab("help", false)).toBe("general");
-    expect(nextSettingsTab("help", true)).toBe("device");
-    expect(nextSettingsTab("device", true)).toBe("general");
+    expect(nextSettingsTab("account", false)).toBe("general");
+    expect(nextSettingsTab("general", true)).toBe("device");
+    expect(nextSettingsTab("help", false)).toBe("account");
+    expect(nextSettingsTab("device", true)).toBe("about");
   });
 
   it("every loader resolves to a component", async () => {

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import Settings from "../../src/lib/Settings.svelte";
 import SettingsSidebar from "../../src/lib/SettingsSidebar.svelte";
-import { activeSettingsTab, credentials } from "../../src/lib/store.js";
+import { activeSettingsTab, credentials, mumaUser } from "../../src/lib/store.js";
 import { platform } from "../../src/lib/platform/index.js";
 import { t } from "../../src/lib/i18n/index.js";
 import { settingsTabs } from "../../src/lib/lazyViews.js";
@@ -48,23 +48,33 @@ describe("player settings navigation", () => {
   it("only offers the personal tabs -- server administration lives in the management view", () => {
     render(SettingsSidebar, { onnavigate: () => {} });
 
-    expect(screen.getByText("Algemeen")).toBeTruthy();
-    expect(screen.getByText("Geavanceerd")).toBeTruthy();
-    expect(screen.getByText("Over")).toBeTruthy();
-    expect(screen.getByText("Handleiding")).toBeTruthy();
+    const labels = screen.getAllByRole("button").map((button) => button.textContent.trim());
+    expect(labels).toEqual(["Account", "Weergave", "Over", "Handleiding"]);
+    // Over and Handleiding sit under one heading, apart from the account's own settings.
+    expect(screen.getByRole("heading", { name: "Over en hulp" })).toBeTruthy();
 
     for (const gone of ["Bibliotheken", "Scan Instellingen", "Scanner", "Gebruikers"]) {
       expect(screen.queryByText(gone)).toBeNull();
     }
   });
 
-  // The whitelist behind it is a Kotlin plugin; there is nothing for the tab to open in
-  // a browser tab, so it stays off `platform.system.isNative` the same way the Downloads
-  // screen stays off `platform.storage.supported`.
-  it("hides the device tab outside a native shell", () => {
+  // The device settings are a Kotlin plugin; a browser has nothing for the tab to show but
+  // demo mode, and only an admin may switch that on.
+  it("hides the device tab from a listener outside a native shell", () => {
     render(SettingsSidebar, { onnavigate: () => {} });
 
-    expect(screen.queryByText("Apparaat")).toBeNull();
+    expect(screen.queryByText("Dit apparaat")).toBeNull();
+  });
+
+  it("offers the device tab to an admin in a browser, for demo mode", () => {
+    mumaUser.set({ username: "demo-user", is_admin: true });
+    try {
+      render(SettingsSidebar, { onnavigate: () => {} });
+
+      expect(screen.getByText("Dit apparaat")).toBeTruthy();
+    } finally {
+      mumaUser.set(null);
+    }
   });
 
   it("offers the device tab inside a native shell", () => {
@@ -72,7 +82,7 @@ describe("player settings navigation", () => {
     try {
       render(SettingsSidebar, { onnavigate: () => {} });
 
-      expect(screen.getByText("Apparaat")).toBeTruthy();
+      expect(screen.getByText("Dit apparaat")).toBeTruthy();
     } finally {
       platform.system.isNative = false;
     }
@@ -86,31 +96,41 @@ describe("player settings navigation", () => {
 
     await waitFor(() => expect(get(activeSettingsTab)).toBe("general"));
     // General is loaded up front (beforeAll), so it is on screen as soon as the tab is.
-    expect(screen.getByText("Algemene Instellingen")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: get(t)("settings.general.title") }),
+    ).toBeTruthy();
+  });
+
+  it("opens Account when the removed Geavanceerd tab is still persisted", async () => {
+    activeSettingsTab.set("advanced");
+
+    render(Settings);
+
+    await waitFor(() => expect(get(activeSettingsTab)).toBe("account"));
   });
 
   describe("each tab is its own chunk (issue #119)", () => {
     it("shows a form-shaped skeleton while the tab loads, then the tab", async () => {
-      const Advanced = await settingsTabs.load("advanced");
+      const Account = await settingsTabs.load("account");
       const held = deferred();
       const peek = settingsTabs.peek.bind(settingsTabs);
       const load = settingsTabs.load.bind(settingsTabs);
       vi.spyOn(settingsTabs, "peek").mockImplementation((name) =>
-        name === "advanced" ? null : peek(name),
+        name === "account" ? null : peek(name),
       );
       vi.spyOn(settingsTabs, "load").mockImplementation((name) =>
-        name === "advanced" ? held.promise : load(name),
+        name === "account" ? held.promise : load(name),
       );
-      activeSettingsTab.set("advanced");
+      activeSettingsTab.set("account");
 
       render(Settings);
 
       expect(screen.getByTestId("settings-tab-loading")).toBeTruthy();
-      expect(screen.queryByText(get(t)("settings.advanced.title"))).toBeNull();
+      expect(screen.queryByText(get(t)("settings.account.title"))).toBeNull();
 
-      held.resolve(Advanced);
+      held.resolve(Account);
 
-      expect(await screen.findByText(get(t)("settings.advanced.title"))).toBeTruthy();
+      expect(await screen.findByText(get(t)("settings.account.title"))).toBeTruthy();
       expect(screen.queryByTestId("settings-tab-loading")).toBeNull();
     });
 
@@ -118,23 +138,25 @@ describe("player settings navigation", () => {
       render(Settings);
 
       expect(screen.queryByTestId("settings-tab-loading")).toBeNull();
-      expect(screen.getByText("Algemene Instellingen")).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { level: 1, name: get(t)("settings.general.title") }),
+      ).toBeTruthy();
     });
 
     it("fetches the next tab in the sidebar once the page is idle", async () => {
       const idle = vi.fn((cb) => setTimeout(cb, 0));
       vi.stubGlobal("requestIdleCallback", idle);
-      // Advanced may already be in from an earlier test; the preload only runs for a tab that
+      // Over may already be in from an earlier test; the preload only runs for a tab that
       // is not, so report it as missing.
       const peek = settingsTabs.peek.bind(settingsTabs);
       vi.spyOn(settingsTabs, "peek").mockImplementation((name) =>
-        name === "advanced" ? null : peek(name),
+        name === "about" ? null : peek(name),
       );
       const loadSpy = vi.spyOn(settingsTabs, "load");
       try {
         render(Settings);
 
-        await waitFor(() => expect(loadSpy).toHaveBeenCalledWith("advanced"), lazyWait);
+        await waitFor(() => expect(loadSpy).toHaveBeenCalledWith("about"), lazyWait);
         expect(idle).toHaveBeenCalled();
       } finally {
         vi.unstubAllGlobals();

@@ -19,6 +19,7 @@ vi.mock("../../src/lib/serverAddress.js", async (importOriginal) => ({
 describe("DeviceSettings server row", () => {
   beforeEach(() => {
     credentials.set({ url: "https://music.example.org", username: "demo-user" });
+    platform.system.isNative = true;
     platform.system.getSettings = vi.fn(async () => ({ carModeDevices: [] }));
     platform.system.suggestedServerAddress = vi.fn(async () => "");
     platform.system.setServerAddress = vi.fn(async () => {});
@@ -32,6 +33,7 @@ describe("DeviceSettings server row", () => {
 
   afterEach(() => {
     delete platform.system.loadServerUrl;
+    platform.system.isNative = false;
     vi.restoreAllMocks();
   });
 

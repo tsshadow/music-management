@@ -5,7 +5,7 @@ Implements [`functional.md`](functional.md). Issue #213.
 ## Stream Addresses
 
 The repository holds no stream address. A new installation starts with no stations, and a curator adds
-them in Beheer > Radio. The addresses of an installation are rows in its own database.
+them in Beheer > Radiokanalen. The addresses of an installation are rows in its own database.
 
 A station must send its stream over `https` with an `Access-Control-Allow-Origin` header.
 `Player.svelte` sets `crossorigin` on its one audio element, so the web player cannot play a stream

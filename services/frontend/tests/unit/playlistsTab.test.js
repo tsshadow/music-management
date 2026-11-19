@@ -111,7 +111,7 @@ describe("PlaylistsTab", () => {
   it("says so when the user has no playlists", () => {
     render(PlaylistsTab, props({ playlists: [] }));
 
-    expect(screen.getByText("Geen dynamic playlists gevonden.")).toBeTruthy();
+    expect(screen.getByText("Geen slimme afspeellijsten gevonden.")).toBeTruthy();
   });
 
   it("picking another user reloads their playlists", async () => {
@@ -133,7 +133,7 @@ describe("PlaylistsTab", () => {
 
     await fireEvent.click(screen.getByText("NIEUWE PLAYLIST"));
 
-    expect(screen.getByText("Nieuwe Dynamic Playlist")).toBeTruthy();
+    expect(screen.getByText("Nieuwe slimme afspeellijst")).toBeTruthy();
     expect(screen.getByLabelText("Playlist Naam").value).toBe("");
   });
 

@@ -181,7 +181,9 @@ describe("PresetView", () => {
 
     render(PresetView, { preset: RECENT, onnavigate: vi.fn() });
 
-    await waitFor(() => expect(screen.getByText("Geen nummers voor deze preset.")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("Geen nummers voor deze slimme afspeellijst.")).toBeTruthy(),
+    );
     expect(screen.queryByTitle("Alles afspelen")).toBeNull();
   });
 
@@ -202,7 +204,9 @@ describe("PresetView", () => {
     await waitFor(() => expect(screen.getByText("Raise Your Fist")).toBeTruthy());
 
     await fireEvent.click(screen.getByLabelText("Meer"));
-    await fireEvent.click(screen.getByRole("menuitem", { name: "Preset verwijderen" }));
+    await fireEvent.click(
+      screen.getByRole("menuitem", { name: "Slimme afspeellijst verwijderen" }),
+    );
 
     await waitFor(() => expect(onnavigate).toHaveBeenCalledWith("home"));
     const remove = globalThis.fetch.mock.calls.find(([, options]) => options?.method === "DELETE");
@@ -217,7 +221,9 @@ describe("PresetView", () => {
     await waitFor(() => expect(screen.getByText("Raise Your Fist")).toBeTruthy());
 
     await fireEvent.click(screen.getByLabelText("Meer"));
-    await fireEvent.click(screen.getByRole("menuitem", { name: "Preset verwijderen" }));
+    await fireEvent.click(
+      screen.getByRole("menuitem", { name: "Slimme afspeellijst verwijderen" }),
+    );
 
     expect(globalThis.fetch.mock.calls.some(([, options]) => options?.method === "DELETE")).toBe(
       false,

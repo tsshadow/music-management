@@ -3,6 +3,8 @@
 @theme {
   --color-brand-green: #1db954;
   --color-brand-blue: #2d5afc;
+  /* Beheer: the badge and the line in the top bar while you change things for everyone. */
+  --color-admin-marker: #f59e0b;
   --color-brand: var(--brand-color, #1db954);
   --color-muma-spotify-black: #191414;
   --color-muma-spotify-dark: #121212;

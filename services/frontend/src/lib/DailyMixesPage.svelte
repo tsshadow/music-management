@@ -14,8 +14,9 @@
 </script>
 
 <div class="flex flex-col gap-6 pb-12">
-  <div class="flex justify-end">
-    <ManageLink permission="config.manage" tab="config" labelKey="mixEditor.serverDefaults" />
-  </div>
-  <DailyMixTiles {onnavigate} headingTag="h1" headingClass="text-3xl font-black m-0" />
+  <DailyMixTiles {onnavigate} headingTag="h1" headingClass="text-3xl font-black m-0">
+    {#snippet actions()}
+      <ManageLink permission="config.manage" tab="config" labelKey="mixEditor.serverDefaults" />
+    {/snippet}
+  </DailyMixTiles>
 </div>

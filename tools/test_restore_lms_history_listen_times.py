@@ -117,6 +117,21 @@ class PairTest(unittest.TestCase):
         after = result.after()
         self.assertEqual(tool.plan(after, lms_rows, {}, ZONE)[0].changes, [])
 
+    def test_a_second_run_leaves_a_renamed_listen_on_its_lms_time(self):
+        # Listen 2 is a duplicate of a live listen and goes; its LMS listen of track 77 is then
+        # free, and must not draw renamed listen 1 off the time the first run gave it.
+        day = 86400
+        rows = [
+            matched(1, REAL - 7200, track_id=77),
+            matched(2, REAL + day - 7200, track_id=77),
+            matched(3, REAL + day, track_id=77, source='listenbrainz'),
+        ]
+        lms_rows = [lms(9, REAL, track_id=78), lms(10, REAL + day, track_id=77)]
+        titles = {77: 'renamed'}
+        result, _ = tool.plan(rows, lms_rows, titles, ZONE)
+        self.assertEqual([(c.id, c.action) for c in result.changes], [(1, 'restore'), (2, 'duplicate')])
+        self.assertEqual(tool.plan(result.after(), lms_rows, titles, ZONE)[0].changes, [])
+
 
 class DuplicateTest(unittest.TestCase):
     def test_the_same_play_from_the_live_relay_makes_it_a_duplicate(self):

@@ -167,7 +167,8 @@ hours apart, the copies did not look like the same play, and Wrapped counted the
 (`lms_20260723_155726.db`) and pairs each `lms-history-import-lms` listen with one LMS listen of
 the same user:
 
-1. A listen already on its LMS time stays, so a second run finds nothing to do.
+1. A listen already on its LMS time stays. So does a matched listen whose title changed since,
+   when that time holds only one unclaimed LMS listen.
 2. A listen on the stamp of an LMS listen (the time the import made of it) gets the LMS time.
 3. Any other listen gets the first unclaimed LMS listen of the same track. For an unmatched
    listen that is the same artist and title. For a matched listen it is the same library track
@@ -182,3 +183,9 @@ production (dry run, 2026-11-19) the tool pairs 11,032 of the 11,114 listens and
 duplicates. Almost all of those are copies of ListenBrainz listens. It restores 823 times, and
 2026-07-23 is no longer among the busiest days. The 82 listens it cannot pair stay as they are.
 Backup, apply and rollback are those of the redistribute tool, which this tool imports.
+
+The apply ran on 2026-11-19 and wrote exactly the dry run. It runs once. The import copy of a
+play ListenBrainz holds is deleted, which frees its LMS listen. A second run pairs one of the
+listens the first run left alone with that freed LMS listen, and calls it a duplicate: on
+production that was 15 listens of a different play, such as a listen on 2025-09-13 paired with a
+play on 2025-12-06. The operator script therefore stops when an earlier apply's backup exists.

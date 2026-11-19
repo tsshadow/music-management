@@ -11,6 +11,10 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.102.2 (2026-11-19)
+
+On the phone, Bladeren has a "Dagelijkse mixen" tile that opens the page where you add and edit your mixes, instead of the edit controls on Bladeren itself.
+
 ## Global Version 0.102.1 (2026-11-18)
 
 - **Op de computer vind je je dagelijkse mixen nu in de zijbalk en via "Alles tonen" op Home.**

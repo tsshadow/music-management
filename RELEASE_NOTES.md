@@ -11,6 +11,14 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.102.3 (2026-11-19)
+
+- Schermen hebben duidelijkere namen: Offline (je telefoon), Bronnen en Radiokanalen (Beheer),
+  slimme afspeellijst (was snelkoppeling).
+- Instellingen: Account (wachtwoord, externe apps, je ListenBrainz-import), Weergave, Dit apparaat,
+  Over en hulp.
+- Beheer heeft een badge en een amberkleurige lijn bovenin.
+
 ## Global Version 0.102.2 (2026-11-19)
 
 On the phone, Bladeren has a "Dagelijkse mixen" tile that opens the page where you add and edit your mixes, instead of the edit controls on Bladeren itself.

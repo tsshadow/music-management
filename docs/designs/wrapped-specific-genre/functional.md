@@ -33,11 +33,11 @@ the same rule.
 
 1. In "Top genres" and "Seasons", no genre gets a listen from a track that also has one of its
    subgenres.
-2. A listen of a track with two unrelated genres still counts for both. The note under
-   "Top genres" says so.
-3. "New genres" is unchanged: a genre heard for the first time is new, whether or not it is a
+2. A listen of a track with two unrelated genres still counts for both.
+3. The Stats page (Luisterstatistieken) is unchanged: it still counts a listen for every genre.
+4. "New genres" is unchanged: a genre heard for the first time is new, whether or not it is a
    parent.
-4. The first time a stored Wrapped tab is opened after the release, it is computed again, also
+5. The first time a stored Wrapped tab is opened after the release, it is computed again, also
    for closed periods.
 
 ## Open Questions / Not Yet Decided

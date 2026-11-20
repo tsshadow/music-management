@@ -27,8 +27,9 @@ breaking change.
 
 ## Cross-App Impact
 
-The web page shows the cards as before. Only the text of `wrapped.genresNote` (en, nl) changes.
-The app shows the same web page.
+None. The page shows the cards as before, and their texts do not describe the count. The app
+shows the same page. The Stats page has its own genre query and its note (`genresNote`) still
+describes it.
 
 ## Technical Acceptance Criteria
 

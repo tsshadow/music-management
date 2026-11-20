@@ -17,6 +17,8 @@ from datetime import UTC, date, datetime
 
 from services.common.Helpers.FestivalHelper import Festival, FestivalHelper
 from services.common.Helpers.PodcastHelper import PodcastHelper, Show
+from services.music_manager.feeds.hierarchy import deepest
+from services.music_manager.feeds.queries import hierarchy_query
 from services.music_manager.routers.listening import ListeningScope, release_year_sql
 
 
@@ -67,12 +69,24 @@ class PeriodData:
     scope: ListeningScope
     listens: list[Listen]
     genres: dict[int, list[str]] = field(default_factory=dict)
+    #: The subgenre graph, lowercase: subgenre -> its parent genres.
+    genre_parents: dict[str, set[str]] = field(default_factory=dict)
     labels: dict[int, list[tuple[int, str]]] = field(default_factory=dict)
     channels: dict[int, list[dict]] = field(default_factory=dict)
     bpm: dict[int, tuple[float, str]] = field(default_factory=dict)
     remixers: dict[int, list[str]] = field(default_factory=dict)
     remixer_credits: bool = False
     library_scope: bool = False
+
+    def specific_genres(self, track_id: int) -> list[str]:
+        """The track's genres without any that is a parent of another one on it.
+
+        Uptempo Hardcore is a subgenre of Hardcore, so an uptempo track has both tags; counting
+        both lets the parent win every time (docs/designs/wrapped-specific-genre/).
+        """
+        names = self.genres.get(track_id) or []
+        kept = deepest({name.lower() for name in names}, self.genre_parents)
+        return sorted({name for name in names if name.lower() in kept})
 
     @property
     def linked(self) -> list[Listen]:
@@ -259,6 +273,8 @@ def load_period(cursor, scope: ListeningScope, library_scope: bool = False) -> P
 
     for row in _fetch(cursor, GENRES_SQL.replace('{where}', where), params):
         data.genres.setdefault(row['track_id'], []).append(row['name'])
+    for row in _fetch(cursor, hierarchy_query(), []):
+        data.genre_parents.setdefault(row['subgenre'].lower(), set()).add(row['genre'].lower())
     for row in _fetch(cursor, LABELS_SQL.replace('{where}', where), [*params, *params]):
         data.labels.setdefault(row['track_id'], []).append((row['label_id'], row['name']))
     for row in _fetch(cursor, CHANNELS_SQL.replace('{where}', where), params):

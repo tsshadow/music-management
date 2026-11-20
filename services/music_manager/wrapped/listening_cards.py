@@ -168,14 +168,17 @@ def top_artist_id(data: PeriodData) -> int | None:
 
 
 def card_top_genres(data: PeriodData) -> dict:
-    """The five most played genres. A listen counts once in each genre of its track, so they overlap."""
+    """The five most played genres, each listen in the most specific genres of its track.
+
+    A listen of a track with two unrelated genres counts for both, so the genres overlap.
+    """
     counts: Counter = Counter()
     untagged = 0
     for listen in data.linked:
-        genres = data.genres.get(listen.tid) or []
+        genres = data.specific_genres(listen.tid)
         if not genres:
             untagged += 1
-        for genre in set(genres):
+        for genre in genres:
             counts[genre] += 1
 
     def build():
@@ -187,11 +190,11 @@ def card_top_genres(data: PeriodData) -> dict:
 
 
 def card_seasons(data: PeriodData) -> dict:
-    """The leading genre of each season with at least 20 tagged listens."""
+    """The leading genre of each season with at least 20 tagged listens, most specific genres only."""
     per_season: dict[str, Counter] = defaultdict(Counter)
     tagged: Counter = Counter()
     for listen in data.linked:
-        genres = set(data.genres.get(listen.tid) or [])
+        genres = data.specific_genres(listen.tid)
         if not genres:
             continue
         season = _SEASON_OF_MONTH[listen.local.month]

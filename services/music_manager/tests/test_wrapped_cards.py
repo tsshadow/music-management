@@ -303,6 +303,36 @@ class ArrivalTest:
 
 
 class UserCardsTest:
+    def test_genres_count_the_subgenre_not_its_parent(self):
+        parents = {'uptempo hardcore': {'hardcore'}, 'bouncy uptempo': {'uptempo hardcore'}}
+        genres = {1: ['Hardcore', 'Uptempo Hardcore'], 2: ['Hardcore', 'Bouncy Uptempo'], 3: ['Hardcore']}
+        data = period(spread([1, 2, 3, 1]), genres=genres, genre_parents=parents)
+        card = lc.card_top_genres(data)['data']
+        assert card['genres'] == [
+            {'genre': 'Uptempo Hardcore', 'listens': 2},
+            {'genre': 'Bouncy Uptempo', 'listens': 1},
+            {'genre': 'Hardcore', 'listens': 1},
+        ]
+
+    def test_unrelated_genres_both_count(self):
+        data = period(spread([1]), genres={1: ['Hardstyle', 'Techno']}, genre_parents={'raw hardstyle': {'hardstyle'}})
+        assert data.specific_genres(1) == ['Hardstyle', 'Techno']
+
+    def test_a_season_goes_to_the_subgenre(self):
+        winter = spread([1, 1, 2] * 7, start=datetime(2026, 1, 5))
+        summer = spread([2] * 20, start=datetime(2026, 7, 5))
+        genres = {1: ['Hardcore', 'Uptempo Hardcore'], 2: ['Hardcore']}
+        data = period([*winter, *summer], genres=genres, genre_parents={'uptempo hardcore': {'hardcore'}})
+        seasons = lc.card_seasons(data)['data']['seasons']
+        assert [(s['season'], s['genre']) for s in seasons] == [('winter', 'Uptempo Hardcore'), ('summer', 'Hardcore')]
+
+    def test_new_genres_still_count_the_parent(self):
+        data = period(
+            spread([1]), genres={1: ['Hardcore', 'Uptempo Hardcore']}, genre_parents={'uptempo hardcore': {'hardcore'}}
+        )
+        card = lc.card_new_genres(data, UserHistory(prior_genres=set()))['data']
+        assert {g['genre'] for g in card['genres']} == {'Hardcore', 'Uptempo Hardcore'}
+
     def test_new_genres_skip_genres_heard_before(self):
         data = period(spread([1, 2]), genres={1: ['Old'], 2: ['New']})
         card = lc.card_new_genres(data, UserHistory(prior_genres={'Old'}))['data']

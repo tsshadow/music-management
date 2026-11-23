@@ -145,6 +145,25 @@ C	feeds_snapshot	params_key	varchar(64)	NO	<none>		utf8mb4_general_ci
 C	feeds_snapshot	payload	longtext	NO	<none>		utf8mb4_general_ci
 C	feeds_snapshot	slug	varchar(64)	NO	<none>		utf8mb4_general_ci
 C	feeds_snapshot	username	varchar(255)	NO	<none>		utf8mb4_general_ci
+C	feeds_user_mixes	created_at	timestamp	YES	current_timestamp()		<none>
+C	feeds_user_mixes	id	int(10) unsigned	NO	<none>	auto_increment	<none>
+C	feeds_user_mixes	kind	enum('band','artist','label','old-hits')	NO	<none>		utf8mb4_general_ci
+C	feeds_user_mixes	name	varchar(60)	NO	<none>		utf8mb4_general_ci
+C	feeds_user_mixes	params	text	NO	<none>		utf8mb4_general_ci
+C	feeds_user_mixes	position	smallint(5) unsigned	NO	<none>		<none>
+C	feeds_user_mixes	slug	varchar(64)	NO	<none>		utf8mb4_general_ci
+C	feeds_user_mixes	updated_at	timestamp	YES	current_timestamp()	on update current_timestamp()	<none>
+C	feeds_user_mixes	username	varchar(255)	NO	<none>		utf8mb4_general_ci
+C	feeds_user_mixes_seeded	seeded_at	timestamp	YES	current_timestamp()		<none>
+C	feeds_user_mixes_seeded	username	varchar(255)	NO	<none>		utf8mb4_general_ci
+C	getsongbpm_lookups	artist	varchar(255)	NO	<none>		utf8mb4_general_ci
+C	getsongbpm_lookups	bpm	decimal(5,2)	YES	NULL		<none>
+C	getsongbpm_lookups	fetched_at	datetime	NO	<none>		<none>
+C	getsongbpm_lookups	lookup_key	char(64)	NO	<none>		utf8mb4_general_ci
+C	getsongbpm_lookups	song_id	varchar(64)	YES	NULL		utf8mb4_general_ci
+C	getsongbpm_lookups	song_url	varchar(512)	YES	NULL		utf8mb4_general_ci
+C	getsongbpm_lookups	status	enum('ok','not_found')	NO	<none>		utf8mb4_general_ci
+C	getsongbpm_lookups	title	varchar(255)	NO	<none>		utf8mb4_general_ci
 C	importer_conflicts	fingerprint	char(64)	YES	NULL		utf8mb4_general_ci
 C	importer_conflicts	first_seen	timestamp	YES	current_timestamp()		<none>
 C	importer_conflicts	last_seen	timestamp	YES	current_timestamp()		<none>
@@ -281,6 +300,7 @@ C	library_track_bpm	bpm	decimal(5,2)	YES	NULL		<none>
 C	library_track_bpm	confidence	decimal(4,3)	YES	NULL		<none>
 C	library_track_bpm	double_score	float	YES	NULL		<none>
 C	library_track_bpm	error	varchar(255)	YES	NULL		utf8mb4_general_ci
+C	library_track_bpm	external_bpm	decimal(5,2)	YES	NULL		<none>
 C	library_track_bpm	file_mtime	double	YES	NULL		<none>
 C	library_track_bpm	file_size	bigint(20)	YES	NULL		<none>
 C	library_track_bpm	fold_evidence	varchar(16)	YES	NULL		utf8mb4_general_ci
@@ -331,6 +351,8 @@ C	library_track_ml_predictions	predicted_genre	varchar(100)	YES	NULL		utf8mb4_ge
 C	library_track_ml_predictions	predicted_subgenre	varchar(100)	YES	NULL		utf8mb4_general_ci
 C	library_track_ml_predictions	predictions_json	longtext	YES	NULL		utf8mb4_bin
 C	library_track_ml_predictions	track_id	varchar(255)	NO	<none>		utf8mb4_general_ci
+C	library_tracks	arrived_at	datetime	YES	NULL		<none>
+C	library_tracks	arrived_source	varchar(16)	YES	NULL		utf8mb4_general_ci
 C	library_tracks	created_at	timestamp	NO	current_timestamp()		<none>
 C	library_tracks	display_artist	varchar(512)	YES	NULL		utf8mb4_general_ci
 C	library_tracks	duration_secs	float	YES	NULL		<none>
@@ -387,6 +409,13 @@ C	radio_channels	genre	varchar(128)	YES	NULL		utf8mb4_general_ci
 C	radio_channels	id	int(11)	NO	<none>	auto_increment	<none>
 C	radio_channels	name	varchar(128)	NO	<none>		utf8mb4_general_ci
 C	radio_channels	slug	varchar(64)	NO	<none>		utf8mb4_general_ci
+C	radio_stations	created_at	timestamp	NO	current_timestamp()		<none>
+C	radio_stations	enabled	tinyint(1)	NO	1		<none>
+C	radio_stations	id	int(11)	NO	<none>	auto_increment	<none>
+C	radio_stations	name	varchar(128)	NO	<none>		utf8mb4_general_ci
+C	radio_stations	slug	varchar(64)	NO	<none>		utf8mb4_general_ci
+C	radio_stations	sort_order	int(11)	NO	0		<none>
+C	radio_stations	stream_url	varchar(1024)	NO	<none>		utf8mb4_general_ci
 C	radio_timeline	album	varchar(512)	YES	NULL		utf8mb4_general_ci
 C	radio_timeline	artist	varchar(512)	YES	NULL		utf8mb4_general_ci
 C	radio_timeline	channel_id	int(11)	NO	<none>		<none>
@@ -644,6 +673,15 @@ C	users	role_id	int(11)	YES	NULL		<none>
 C	users	server_user_id	varchar(255)	YES	NULL		utf8mb4_general_ci
 C	users	updated_at	timestamp	NO	current_timestamp()	on update current_timestamp()	<none>
 C	users	username	varchar(255)	NO	<none>		utf8mb4_general_ci
+C	wrapped_snapshots	closed	tinyint(1)	NO	0		<none>
+C	wrapped_snapshots	data_until	datetime	NO	<none>		<none>
+C	wrapped_snapshots	format	smallint(6)	NO	<none>		<none>
+C	wrapped_snapshots	generated_at	datetime	NO	<none>		<none>
+C	wrapped_snapshots	payload	longtext	NO	<none>		utf8mb4_general_ci
+C	wrapped_snapshots	period_key	varchar(32)	NO	<none>		utf8mb4_general_ci
+C	wrapped_snapshots	scope	enum('user','library')	NO	<none>		utf8mb4_general_ci
+C	wrapped_snapshots	tz	varchar(64)	NO	<none>		utf8mb4_general_ci
+C	wrapped_snapshots	username	varchar(255)	NO	<none>		utf8mb4_general_ci
 F	channel_link_proposals	channel_id	channels	id	CASCADE	RESTRICT
 F	channels	artist_id	library_artists	id	SET NULL	RESTRICT
 F	channels	label_id	library_labels	id	SET NULL	RESTRICT
@@ -722,6 +760,11 @@ I	events	idx_level_created	0	level,created_at	BTREE
 I	events	idx_source_created	0	source,created_at	BTREE
 I	feeds_profile_exclusions	PRIMARY	1	username,entity_type,entity_name	BTREE
 I	feeds_snapshot	PRIMARY	1	username,slug,feed_date	BTREE
+I	feeds_user_mixes	PRIMARY	1	id	BTREE
+I	feeds_user_mixes	idx_user_position	0	username,position	BTREE
+I	feeds_user_mixes	uq_user_slug	1	username,slug	BTREE
+I	feeds_user_mixes_seeded	PRIMARY	1	username	BTREE
+I	getsongbpm_lookups	PRIMARY	1	lookup_key	BTREE
 I	importer_conflicts	PRIMARY	1	pair_key	BTREE
 I	importer_conflicts	step	0	step	BTREE
 I	label_external_ids	PRIMARY	1	id	BTREE
@@ -772,6 +815,7 @@ I	library_track_ml_predictions	PRIMARY	1	id	BTREE
 I	library_track_ml_predictions	track_id	0	track_id	BTREE
 I	library_tracks	PRIMARY	1	id	BTREE
 I	library_tracks	idx_created_at	0	created_at	BTREE
+I	library_tracks	idx_tracks_arrived_at	0	arrived_at	BTREE
 I	library_tracks	idx_tracks_form	0	form	BTREE
 I	library_tracks	idx_tracks_normalized_base_title	0	normalized_base_title	BTREE
 I	library_tracks	idx_tracks_normalized_title	0	normalized_title	BTREE
@@ -789,6 +833,8 @@ I	permissions	PRIMARY	1	id	BTREE
 I	permissions	name	1	name	BTREE
 I	radio_channels	PRIMARY	1	id	BTREE
 I	radio_channels	slug	1	slug	BTREE
+I	radio_stations	PRIMARY	1	id	BTREE
+I	radio_stations	slug	1	slug	BTREE
 I	radio_timeline	PRIMARY	1	id	BTREE
 I	radio_timeline	idx_channel_ends	0	channel_id,ends_at	BTREE
 I	radio_timeline	idx_channel_started	0	channel_id,started_at	BTREE
@@ -880,6 +926,8 @@ I	user_requests	google_subject	1	google_subject	BTREE
 I	user_requests	reviewed_by_user_id	0	reviewed_by_user_id	BTREE
 I	users	PRIMARY	1	id	BTREE
 I	users	username	1	username	BTREE
+I	wrapped_snapshots	PRIMARY	1	scope,username,period_key,tz	BTREE
+I	wrapped_snapshots	idx_wrapped_generated	0	generated_at	BTREE
 K	events	context	json_valid(`context`)
 K	library_track_ml_predictions	predictions_json	json_valid(`predictions_json`)
 K	scrobble_unmatched_listens	data	json_valid(`data`)
@@ -902,6 +950,9 @@ T	dynamic_playlists	InnoDB	utf8mb4_general_ci
 T	events	InnoDB	utf8mb4_general_ci
 T	feeds_profile_exclusions	InnoDB	utf8mb4_general_ci
 T	feeds_snapshot	InnoDB	utf8mb4_general_ci
+T	feeds_user_mixes	InnoDB	utf8mb4_general_ci
+T	feeds_user_mixes_seeded	InnoDB	utf8mb4_general_ci
+T	getsongbpm_lookups	InnoDB	utf8mb4_general_ci
 T	importer_conflicts	InnoDB	utf8mb4_general_ci
 T	label_external_ids	InnoDB	utf8mb4_general_ci
 T	library_artist_aliases	InnoDB	utf8mb4_general_ci
@@ -927,6 +978,7 @@ T	news_bulletins	InnoDB	utf8mb4_general_ci
 T	news_sources	InnoDB	utf8mb4_general_ci
 T	permissions	InnoDB	utf8mb4_general_ci
 T	radio_channels	InnoDB	utf8mb4_general_ci
+T	radio_stations	InnoDB	utf8mb4_general_ci
 T	radio_timeline	InnoDB	utf8mb4_general_ci
 T	rating_tracks	InnoDB	utf8mb4_general_ci
 T	release_store_lookups	InnoDB	utf8mb4_general_ci
@@ -967,5 +1019,6 @@ T	user_listenbrainz_accounts	InnoDB	utf8mb4_general_ci
 T	user_refresh_tokens	InnoDB	utf8mb4_general_ci
 T	user_requests	InnoDB	utf8mb4_general_ci
 T	users	InnoDB	utf8mb4_general_ci
+T	wrapped_snapshots	InnoDB	utf8mb4_general_ci
 V	rules_artist_genre
 V	rules_label_genre

@@ -35,67 +35,7 @@ ONLY_ON_PRODUCTION: dict[str, str] = {}
 
 # Lines a fresh database has and production does not, each with its reason: a declaration the
 # next deploy's reconcile adds, or one a script in tools/ adds.
-_NEW_STATIONS_TABLE = 'radio_stations is new (issue #213): the reconcile adds it at the next release'
-_NEW_GETSONGBPM = 'the GetSongBPM prior is new (issue #152): the reconcile adds it at the next release'
-_NEW_WRAPPED = (
-    'the Wrapped snapshots and arrival dates are new (issue #60): the reconcile adds them at the next release'
-)
-_NEW_USER_MIXES = 'custom daily mixes are new (issue #273): the reconcile adds them at the next release'
-ONLY_ON_FRESH: dict[str, str] = {
-    "C\tfeeds_user_mixes\tcreated_at\ttimestamp\tYES\tcurrent_timestamp()\t\t<none>": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes\tid\tint(10) unsigned\tNO\t<none>\tauto_increment\t<none>": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes\tkind\tenum('band','artist','label','old-hits')\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes\tname\tvarchar(60)\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes\tparams\ttext\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes\tposition\tsmallint(5) unsigned\tNO\t<none>\t\t<none>": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes\tslug\tvarchar(64)\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes\tupdated_at\ttimestamp\tYES\tcurrent_timestamp()\ton update current_timestamp()\t<none>": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes\tusername\tvarchar(255)\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes_seeded\tseeded_at\ttimestamp\tYES\tcurrent_timestamp()\t\t<none>": _NEW_USER_MIXES,
-    "C\tfeeds_user_mixes_seeded\tusername\tvarchar(255)\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_USER_MIXES,
-    "I\tfeeds_user_mixes\tPRIMARY\t1\tid\tBTREE": _NEW_USER_MIXES,
-    "I\tfeeds_user_mixes\tidx_user_position\t0\tusername,position\tBTREE": _NEW_USER_MIXES,
-    "I\tfeeds_user_mixes\tuq_user_slug\t1\tusername,slug\tBTREE": _NEW_USER_MIXES,
-    "I\tfeeds_user_mixes_seeded\tPRIMARY\t1\tusername\tBTREE": _NEW_USER_MIXES,
-    "T\tfeeds_user_mixes\tInnoDB\tutf8mb4_general_ci": _NEW_USER_MIXES,
-    "T\tfeeds_user_mixes_seeded\tInnoDB\tutf8mb4_general_ci": _NEW_USER_MIXES,
-    'C\tlibrary_tracks\tarrived_at\tdatetime\tYES\tNULL\t\t<none>': _NEW_WRAPPED,
-    'C\tlibrary_tracks\tarrived_source\tvarchar(16)\tYES\tNULL\t\tutf8mb4_general_ci': _NEW_WRAPPED,
-    'I\tlibrary_tracks\tidx_tracks_arrived_at\t0\tarrived_at\tBTREE': _NEW_WRAPPED,
-    'C\twrapped_snapshots\tclosed\ttinyint(1)\tNO\t0\t\t<none>': _NEW_WRAPPED,
-    'C\twrapped_snapshots\tdata_until\tdatetime\tNO\t<none>\t\t<none>': _NEW_WRAPPED,
-    'C\twrapped_snapshots\tformat\tsmallint(6)\tNO\t<none>\t\t<none>': _NEW_WRAPPED,
-    'C\twrapped_snapshots\tgenerated_at\tdatetime\tNO\t<none>\t\t<none>': _NEW_WRAPPED,
-    'C\twrapped_snapshots\tpayload\tlongtext\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_WRAPPED,
-    'C\twrapped_snapshots\tperiod_key\tvarchar(32)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_WRAPPED,
-    "C\twrapped_snapshots\tscope\tenum('user','library')\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_WRAPPED,
-    'C\twrapped_snapshots\ttz\tvarchar(64)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_WRAPPED,
-    'C\twrapped_snapshots\tusername\tvarchar(255)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_WRAPPED,
-    'I\twrapped_snapshots\tPRIMARY\t1\tscope,username,period_key,tz\tBTREE': _NEW_WRAPPED,
-    'I\twrapped_snapshots\tidx_wrapped_generated\t0\tgenerated_at\tBTREE': _NEW_WRAPPED,
-    'T\twrapped_snapshots\tInnoDB\tutf8mb4_general_ci': _NEW_WRAPPED,
-    'C\tgetsongbpm_lookups\tartist\tvarchar(255)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_GETSONGBPM,
-    'C\tgetsongbpm_lookups\tbpm\tdecimal(5,2)\tYES\tNULL\t\t<none>': _NEW_GETSONGBPM,
-    'C\tgetsongbpm_lookups\tfetched_at\tdatetime\tNO\t<none>\t\t<none>': _NEW_GETSONGBPM,
-    'C\tgetsongbpm_lookups\tlookup_key\tchar(64)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_GETSONGBPM,
-    'C\tgetsongbpm_lookups\tsong_id\tvarchar(64)\tYES\tNULL\t\tutf8mb4_general_ci': _NEW_GETSONGBPM,
-    'C\tgetsongbpm_lookups\tsong_url\tvarchar(512)\tYES\tNULL\t\tutf8mb4_general_ci': _NEW_GETSONGBPM,
-    "C\tgetsongbpm_lookups\tstatus\tenum('ok','not_found')\tNO\t<none>\t\tutf8mb4_general_ci": _NEW_GETSONGBPM,
-    'C\tgetsongbpm_lookups\ttitle\tvarchar(255)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_GETSONGBPM,
-    'I\tgetsongbpm_lookups\tPRIMARY\t1\tlookup_key\tBTREE': _NEW_GETSONGBPM,
-    'T\tgetsongbpm_lookups\tInnoDB\tutf8mb4_general_ci': _NEW_GETSONGBPM,
-    'C\tlibrary_track_bpm\texternal_bpm\tdecimal(5,2)\tYES\tNULL\t\t<none>': _NEW_GETSONGBPM,
-    'C\tradio_stations\tcreated_at\ttimestamp\tNO\tcurrent_timestamp()\t\t<none>': _NEW_STATIONS_TABLE,
-    'C\tradio_stations\tenabled\ttinyint(1)\tNO\t1\t\t<none>': _NEW_STATIONS_TABLE,
-    'C\tradio_stations\tid\tint(11)\tNO\t<none>\tauto_increment\t<none>': _NEW_STATIONS_TABLE,
-    'C\tradio_stations\tname\tvarchar(128)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_STATIONS_TABLE,
-    'C\tradio_stations\tslug\tvarchar(64)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_STATIONS_TABLE,
-    'C\tradio_stations\tsort_order\tint(11)\tNO\t0\t\t<none>': _NEW_STATIONS_TABLE,
-    'C\tradio_stations\tstream_url\tvarchar(1024)\tNO\t<none>\t\tutf8mb4_general_ci': _NEW_STATIONS_TABLE,
-    'I\tradio_stations\tPRIMARY\t1\tid\tBTREE': _NEW_STATIONS_TABLE,
-    'I\tradio_stations\tslug\t1\tslug\tBTREE': _NEW_STATIONS_TABLE,
-    'T\tradio_stations\tInnoDB\tutf8mb4_general_ci': _NEW_STATIONS_TABLE,
-}
+ONLY_ON_FRESH: dict[str, str] = {}
 
 
 def _production_lines() -> set[str]:

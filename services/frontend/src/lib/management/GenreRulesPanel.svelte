@@ -13,11 +13,13 @@
   import { onDestroy, onMount } from 'svelte';
   import { RefreshCw, Search, Trash2, Plus, Pencil } from '@lucide/svelte';
   import { activeView } from '../store.js';
+  import { sortGenresByName } from './genreCuration.js';
   import { RULE_KINDS, RULE_SORTS, buildRule, describeRule, filterRules, sortRules, subjectOf } from './genreRules.js';
 
   let { API_BASE, getHeaders, onMessage, onError, kind = 'artist', whiteGenres = [], onchange } = $props();
 
   const spec = $derived(RULE_KINDS[kind]);
+  const genreOptions = $derived(sortGenresByName(whiteGenres));
 
   let rows = $state([]);
   let loading = $state(false);
@@ -162,7 +164,7 @@
         class="w-full bg-muma-spotify-dark border border-muma-spotify-panel rounded-md p-3 text-sm focus:outline-none focus:border-brand"
       >
         <option value="">{$t('management.tagger.select')}</option>
-        {#each whiteGenres as genre (genre.id)}
+        {#each genreOptions as genre (genre.id)}
           <option value={String(genre.id)}>{genre.name}</option>
         {/each}
       </select>

@@ -257,7 +257,8 @@ class MediaLibraryDataProvider(
      *
      * Cached for a few minutes because several browse levels ask for the same list back to back
      * and the car re-requests a level on every scroll. A failed fetch answers the empty list
-     * rather than throwing: the folder is empty, the rest of the tree stays. [length] narrows to
+     * rather than throwing: the folder is empty, the rest of the tree stays. That answer is not
+     * cached, so the next browse asks again. [length] narrows to
      * the tiles saved under that length ("short"/"long").
      */
     private val presetCache = TimeLimitedCache<List<TileInfo>>(PRESET_CACHE_MINUTES, TimeUnit.MINUTES)
@@ -266,7 +267,7 @@ class MediaLibraryDataProvider(
         val all = presetCache.get() ?: run {
             val tiles = callWithErrorHandling { musicService.getMumaTiles() }
                 ?.mapNotNull { it.toTileInfo() }
-                ?: emptyList()
+                ?: return emptyList()
             presetCache.set(tiles)
             tiles
         }

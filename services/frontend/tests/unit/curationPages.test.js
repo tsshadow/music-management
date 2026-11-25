@@ -110,6 +110,40 @@ describe("the artist edit page", () => {
   });
 });
 
+describe("the genre picker on the artist edit page", () => {
+  it("lists the approved genres by name, without the ones that already have a rule", async () => {
+    const base = subsonicFetch({
+      name: "Angerfist",
+      artist_id: 7,
+      mbid: null,
+      in_library: true,
+      external_ids: [],
+      aliases: [],
+      genre_rules: [{ genre_id: 2, name: "Gabber" }],
+      track_count: 143,
+    });
+    globalThis.fetch = vi.fn(async (url, init) =>
+      url.includes("/api/rules/genres")
+        ? {
+            ok: true,
+            json: async () => [
+              { id: 1, name: "Uptempo" },
+              { id: 2, name: "Gabber" },
+              { id: 3, name: "acid" },
+              { id: 4, name: "Hardcore" },
+            ],
+          }
+        : base(url, init),
+    );
+
+    render(ArtistEdit, { artistId: "artist-1", onback: vi.fn() });
+
+    const options = () =>
+      [...screen.getByLabelText("Genre kiezen").options].slice(1).map((o) => o.textContent);
+    await waitFor(() => expect(options()).toEqual(["acid", "Hardcore", "Uptempo"]));
+  });
+});
+
 describe("the genre edit page", () => {
   const genre = (over = {}) => ({
     name: "Industrial Hardcore",

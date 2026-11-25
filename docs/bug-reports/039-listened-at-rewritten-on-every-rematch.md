@@ -154,3 +154,38 @@ JSON-lines file with every old time and every deleted row in full, and `--rollba
 them back. Apply and rollback both delete the stored Wrapped tabs of the users they touched and
 the Library tab. Run it in the music-manager container; the operator script in the operations
 repository does the dry run, the confirmation, the backup and the apply.
+
+## LMS history import listens (2026-11, issue #268)
+The repair above left the LMS history import listens on their own day, and that day was wrong
+for more of them than bug 039 explains. `scripts/migrate_lms_history.py` read LMS's
+`listen.date_time`, which is UTC without a zone, as local time. Every imported listen landed one
+hour (winter) or two hours (summer) before its real time. LMS had also scrobbled to ListenBrainz
+since 2025, so the ListenBrainz imports already held most of those plays at the right time. Two
+hours apart, the copies did not look like the same play, and Wrapped counted them twice.
+
+`tools/restore_lms_history_listen_times.py` reads the LMS backup the import read
+(`lms_20260723_155726.db`) and pairs each `lms-history-import-lms` listen with one LMS listen of
+the same user:
+
+1. A listen already on its LMS time stays. So does a matched listen whose title changed since,
+   when that time holds only one unclaimed LMS listen.
+2. A listen on the stamp of an LMS listen (the time the import made of it) gets the LMS time.
+3. Any other listen gets the first unclaimed LMS listen of the same track. For an unmatched
+   listen that is the same artist and title. For a matched listen it is the same library track
+   (by file path) or the same title.
+4. A matched listen whose title changed since gets the LMS listen it sits on, when that stamp
+   holds only one unclaimed LMS listen.
+
+A paired listen that would land within 5 seconds of another listen of the same user and track
+is a duplicate and is deleted. When the imported copy is matched to a library track and the
+other copy is not, the imported copy keeps the play and the other copy is deleted. On
+production (dry run, 2026-11-19) the tool pairs 11,032 of the 11,114 listens and finds 10,254
+duplicates. Almost all of those are copies of ListenBrainz listens. It restores 823 times, and
+2026-07-23 is no longer among the busiest days. The 82 listens it cannot pair stay as they are.
+Backup, apply and rollback are those of the redistribute tool, which this tool imports.
+
+The apply ran on 2026-11-19 and wrote exactly the dry run. It runs once. The import copy of a
+play ListenBrainz holds is deleted, which frees its LMS listen. A second run pairs one of the
+listens the first run left alone with that freed LMS listen, and calls it a duplicate: on
+production that was 15 listens of a different play, such as a listen on 2025-09-13 paired with a
+play on 2025-12-06. The operator script therefore stops when an earlier apply's backup exists.

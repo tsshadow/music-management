@@ -29,7 +29,8 @@ LIBRARY = 'library'
 
 #: The version of the payload's shape. A stored snapshot of another version is recomputed.
 #: 2: every track also has `library_path`, the path the page hands LMS to play it.
-WRAPPED_FORMAT = 2
+#: 3: top genres and seasons count the most specific genres only (docs/designs/wrapped-specific-genre/).
+WRAPPED_FORMAT = 3
 
 
 def _period_block(period: Period, zone: ZoneInfo, now: datetime) -> dict[str, Any]:

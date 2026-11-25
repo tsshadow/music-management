@@ -10,6 +10,7 @@
   import { Plus, X, Play } from '@lucide/svelte';
 
   import { t } from '../i18n/index.js';
+  import { sortGenresByName } from '../management/genreCuration.js';
   import { affectedLabel } from './curation.js';
 
   let {
@@ -25,7 +26,9 @@
   let selected = $state('');
 
   const available = $derived(
-    whiteGenres.filter((genre) => !rules.some((rule) => String(rule.genre_id) === String(genre.id)))
+    sortGenresByName(
+      whiteGenres.filter((genre) => !rules.some((rule) => String(rule.genre_id) === String(genre.id)))
+    )
   );
 </script>
 

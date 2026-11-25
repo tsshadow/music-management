@@ -10,6 +10,7 @@ import {
   describeDecision,
   buildDecision,
   correctionTargets,
+  sortGenresByName,
   describeProposal,
   decisionFromProposal,
   planFromProposals,
@@ -161,6 +162,15 @@ describe("buildDecision", () => {
     const decision = buildDecision({ genreId: 5, state: BLACK, canonicalIds: ["5"] });
     expect(decision.valid).toBe(false);
     expect(decision.error).toContain("zichzelf");
+  });
+});
+
+describe("sortGenresByName", () => {
+  it("orders by name whatever the case, and leaves the input alone", () => {
+    const rows = [row({ name: "Uptempo" }), row({ name: "acid" }), row({ name: "Hardcore" })];
+
+    expect(sortGenresByName(rows).map((g) => g.name)).toEqual(["acid", "Hardcore", "Uptempo"]);
+    expect(rows[0].name).toBe("Uptempo");
   });
 });
 

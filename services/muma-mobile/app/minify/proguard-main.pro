@@ -33,3 +33,8 @@
 ## stored model still does, and the next one added will too.
 -keep class nl.teunschriks.mumamobile.home.HomeCard { *; }
 -keep class nl.teunschriks.mumamobile.home.HomeCardType { *; }
+
+## The presets in the car. Nothing constructs a TileInfo except Gson, so full mode made the class
+## abstract and dropped its constructor and fields: every preset failed to parse and the folder was
+## always empty (bug report 164). tests/ci/test_gson_models_kept.py checks this list.
+-keep class nl.teunschriks.mumamobile.home.TileInfo { *; }

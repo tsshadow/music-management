@@ -511,6 +511,16 @@ class MediaLibraryBrowseTabsTest {
         childIds(base.MEDIA_FAVORITE_PLAYLISTS_ID) `should be equal to` emptyList()
     }
 
+    @Test
+    fun `a failed presets fetch is asked again on the next browse`() {
+        every { musicService.getMumaTiles() } throws java.io.IOException("offline") andThen listOf(
+            serverPreset("1", "My song mix", """{"length":"short","sortMethod":"AddedDesc","genre":["Hardstyle"]}""")
+        )
+
+        childIds(base.MEDIA_FAVORITE_PLAYLISTS_ID) `should be equal to` emptyList()
+        childIds(base.MEDIA_FAVORITE_PLAYLISTS_ID) `should be equal to` listOf("${base.MEDIA_PRESET}|1")
+    }
+
     // --- round trips ----------------------------------------------------------------------
 
     @Test

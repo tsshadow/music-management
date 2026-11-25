@@ -111,7 +111,26 @@ export function buildDecision({ genreId, state, canonicalIds = [] }) {
 export function correctionTargets(rows, genreId) {
   return rows
     .filter((row) => row.state === WHITE && Number(row.id) !== Number(genreId))
-    .sort((a, b) => a.name.localeCompare(b.name, "nl"));
+    .sort(byGenreName);
+}
+
+/** Orders two genre rows by name, ignoring case, for a list a person picks from. */
+function byGenreName(a, b) {
+  return a.name.localeCompare(b.name, "nl");
+}
+
+/**
+ * The genres in alphabetical order, as a copy.
+ *
+ * `/api/rules/genres` answers in curation order (most tracks first), which is useless in a
+ * picker of a few hundred names.
+ *
+ * @template {{name: string}} T
+ * @param {T[]} genres
+ * @returns {T[]}
+ */
+export function sortGenresByName(genres) {
+  return [...genres].sort(byGenreName);
 }
 
 /** Human-readable provenance line for a decided genre. */

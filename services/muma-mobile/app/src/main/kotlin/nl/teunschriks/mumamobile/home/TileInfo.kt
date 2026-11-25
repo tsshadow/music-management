@@ -5,6 +5,7 @@ import com.google.gson.Gson
 import nl.teunschriks.mumamobile.R
 import nl.teunschriks.mumamobile.api.subsonic.models.QualityTier
 import nl.teunschriks.mumamobile.util.Settings.maxSongs
+import timber.log.Timber
 
 val tileInfoColors = listOf(
     "#000000", "#00008B", "#8B0000", "#006400", "#4B0082",
@@ -116,6 +117,7 @@ fun nl.teunschriks.mumamobile.domain.Playlist.toTileInfo(): TileInfo? {
         }
         tile
     } catch (e: Exception) {
+        Timber.w(e, "Preset %s cannot be read", id)
         null
     }
 }
@@ -129,6 +131,7 @@ fun nl.teunschriks.mumamobile.domain.MumaTile.toTileInfo(): TileInfo? {
         }
         tile
     } catch (e: Exception) {
+        Timber.w(e, "Preset %s cannot be read", id)
         null
     }
 }

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## Global Version 7.24.4 (2026-11-25)
+
+- The Presets folder in Android Auto shows your presets again.
+
 ## Global Version 7.24.3 (2026-11-19)
 
 - **The app's screens have clearer names, and Instellingen is ordered by who a setting is for.**

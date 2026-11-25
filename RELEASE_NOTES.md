@@ -11,6 +11,15 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.102.4 (2026-11-25)
+
+- The list of genres you can give an artist or a label is in alphabetical order.
+
+- Listens from the old LMS history import are no longer counted twice, and 2026-07-23 is no
+  longer a very busy day in Wrapped, once the repair tool has run.
+
+- Wrapped shows your subgenre, such as Uptempo Hardcore, where it used to say Hardcore.
+
 ## Global Version 0.102.3 (2026-11-19)
 
 - Schermen hebben duidelijkere namen: Offline (je telefoon), Bronnen en Radiokanalen (Beheer),

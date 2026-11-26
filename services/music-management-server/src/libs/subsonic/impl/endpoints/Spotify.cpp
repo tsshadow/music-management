@@ -371,8 +371,8 @@ namespace lms::api::subsonic
 
         // A festival lineup is a text file of artist names under
         // /music/metadata/festival-lineups; the same source handleGetSongs already uses for
-        // its festivalLineup parameter. The match is on the whole artist display name, so a
-        // collaboration is only matched when the lineup names it verbatim.
+        // its festivalLineup parameter. A track matches on its whole display name or on one
+        // of its own artists, so a collaboration shows on the lineup of each member.
         if (auto lineup = getParameterAs<std::string>(ctx.getParameters(), "lineup"))
         {
             params.setAllowedArtists(FestivalLineupRepository::getArtistsForFestival(*lineup));

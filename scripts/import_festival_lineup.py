@@ -5,9 +5,9 @@ phone's lineup browse both work and show nothing. A lineup is typed out by hand 
 own bill -- Partyflock, named in the design as the preferred source, forbids scrapers in its terms
 of use (article 5) and reuse of its data without permission (article 6).
 
-The reason this is a script and not just a text editor is the match. `getSpotifyTracks` filters a
-lineup with `LOWER(artist_display_name) IN (...)`, comparing the *whole* display name, so a line
-this library spells differently silently contributes nothing. This reads the bill, checks every
+The reason this is a script and not just a text editor is the match. `getSpotifyTracks` keeps a
+track when its whole display name or one of its own artists is on the lineup, case-insensitively,
+so a line this library spells differently silently contributes nothing. This reads the bill, checks every
 line against the artist names LMS actually holds, and reports which lines match, which do not, and
 what the closest names in the library are -- before writing anything.
 
@@ -41,13 +41,16 @@ from services.common.Helpers.FestivalLineupBuilder import (  # noqa: E402
 DEFAULT_DB = '/var/lms/lms.db'
 DEFAULT_OUT = '/music/metadata/festival-lineups'
 
-# The display name is the field the filter compares against, so it is the field to check against
-# too -- not `artist.name`, which is the split-out artist and matches something else.
-KNOWN_ARTISTS = 'SELECT DISTINCT artist_display_name FROM track WHERE artist_display_name IS NOT NULL'
+# The filter compares the whole display name and the name of every artist linked to a track as one
+# of its artists (type 0), so those are the names to check against. A remixer does not count.
+KNOWN_ARTISTS = (
+    'SELECT artist_display_name FROM track WHERE artist_display_name IS NOT NULL '
+    'UNION SELECT a.name FROM artist a JOIN track_artist_link l ON l.artist_id = a.id WHERE l.type = 0'
+)
 
 
 def read_known_artists(database: str) -> list[str]:
-    """Every artist display name the library holds. Read-only: this never writes to LMS."""
+    """Every name the lineup filter can match. Read-only: this never writes to LMS."""
     connection = sqlite3.connect(f'file:{database}?mode=ro', uri=True)
     try:
         return [row[0] for row in connection.execute(KNOWN_ARTISTS)]

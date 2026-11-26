@@ -990,13 +990,23 @@ namespace lms::db
             // The same two conditions createQuery adds, so find and find_advanced cannot disagree
             // about what a form or a year filter means.
             appendFormAndYear(baseQuery, bindFuncs, params);
+            // A lineup names artists. A track matches on its whole credit (a lineup line that
+            // names a collaboration) or on one of its own artists, so a collaboration shows on
+            // the lineup of each member. EXISTS keeps one row per track. Remixers stay out: a
+            // remix belongs to its main artists. docs/designs/lineup-per-artist/.
             if (!params.allowedArtists.empty())
             {
-                baseQuery += " AND LOWER(t.artist_display_name) IN (" + utils::createPlaceholders(params.allowedArtists.size()) + ")";
+                const std::string placeholders{ utils::createPlaceholders(params.allowedArtists.size()) };
+                baseQuery += " AND (LOWER(t.artist_display_name) IN (" + placeholders + ")"
+                             " OR EXISTS (SELECT 1 FROM track_artist_link l_al"
+                             " JOIN artist a_al ON a_al.id = l_al.artist_id"
+                             " WHERE l_al.track_id = t.id AND l_al.type = ?"
+                             " AND LOWER(a_al.name) IN (" + placeholders + ")))";
                 for (const auto& artist : params.allowedArtists)
-                {
                     bindFuncs.emplace_back([artist](auto& q) { q.bind(core::stringUtils::stringToLower(artist)); });
-                }
+                bindFuncs.emplace_back([](auto& q) { q.bind(TrackArtistLinkType::Artist); });
+                for (const auto& artist : params.allowedArtists)
+                    bindFuncs.emplace_back([artist](auto& q) { q.bind(core::stringUtils::stringToLower(artist)); });
             }
             if (params.minRating.has_value() && params.maxRating.has_value())
             {

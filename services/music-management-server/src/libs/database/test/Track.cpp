@@ -1262,15 +1262,28 @@ namespace lms::db::tests
 
     TEST_F(DatabaseFixture, Track_findAdvanced_byAllowedArtistNames)
     {
+        ScopedArtist angerfist{ session, "Angerfist" };
+        ScopedArtist outsiders{ session, "Outsiders" };
+        ScopedArtist wildstylez{ session, "Wildstylez" };
+
         ScopedTrack solo{ session };
         ScopedTrack collab{ session };
         ScopedTrack other{ session };
+        ScopedTrack remix{ session };
 
         {
             auto transaction{ session.createWriteTransaction() };
             solo.get().modify()->setArtistDisplayName("Angerfist");
             collab.get().modify()->setArtistDisplayName("Angerfist & Outsiders");
             other.get().modify()->setArtistDisplayName("Wildstylez");
+            remix.get().modify()->setArtistDisplayName("Wildstylez");
+
+            session.create<TrackArtistLink>(solo.get(), angerfist.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(collab.get(), angerfist.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(collab.get(), outsiders.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(other.get(), wildstylez.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(remix.get(), wildstylez.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(remix.get(), outsiders.get(), TrackArtistLinkType::Remixer);
         }
 
         auto findIds{ [&](const std::set<std::string>& artists) {
@@ -1281,32 +1294,33 @@ namespace lms::db::tests
             Track::find_advanced(session, params, {}, [&](const Track::pointer& t) {
                 foundIds.push_back(t->getId());
             });
+            std::sort(foundIds.begin(), foundIds.end());
+            EXPECT_EQ(Track::countAdvanced(session, params, {}), foundIds.size());
             return foundIds;
+        } };
+        auto sorted{ [](std::vector<TrackId> ids) {
+            std::sort(ids.begin(), ids.end());
+            return ids;
         } };
 
         {
             auto transaction{ session.createReadTransaction() };
 
-            // The match is on the whole display name, case-insensitively.
-            {
-                const auto foundIds{ findIds({ "angerfist" }) };
-                ASSERT_EQ(foundIds.size(), 1);
-                EXPECT_EQ(foundIds[0], solo.getId());
-            }
+            // One member of a collaboration finds the collaboration, case-insensitively.
+            EXPECT_EQ(findIds({ "angerfist" }), sorted({ solo.getId(), collab.getId() }));
+            EXPECT_EQ(findIds({ "OUTSIDERS" }), sorted({ collab.getId() }));
 
-            // A collaboration is a different display name and is therefore NOT matched by
-            // one of its members. This is the behaviour a lineup page inherits, and the
-            // reason a lineup can look thinner than the festival page beside it.
-            {
-                const auto foundIds{ findIds({ "angerfist", "wildstylez" }) };
-                ASSERT_EQ(foundIds.size(), 2);
-                EXPECT_EQ(std::find(foundIds.begin(), foundIds.end(), collab.getId()), foundIds.end());
-            }
+            // Two members on the same lineup still find the collaboration once.
+            EXPECT_EQ(findIds({ "Angerfist", "Outsiders" }), sorted({ solo.getId(), collab.getId() }));
+
+            // A lineup line that names the whole credit keeps working.
+            EXPECT_EQ(findIds({ "Angerfist & Outsiders" }), sorted({ collab.getId() }));
+
+            // A remix belongs to its main artists, not to its remixer.
+            EXPECT_EQ(findIds({ "Wildstylez" }), sorted({ other.getId(), remix.getId() }));
 
             // An empty allowed set is "no restriction", not "match nothing".
-            {
-                EXPECT_EQ(findIds({}).size(), 3);
-            }
+            EXPECT_EQ(findIds({}).size(), 4);
         }
     }
 

@@ -1,5 +1,6 @@
 """Coverage for /api/rules/lineups: the lineup files, and the match report before a write."""
 
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -146,6 +147,32 @@ class DeleteTest(LineupTestCase):
 
     def test_a_missing_file_is_a_404(self):
         self.assertEqual(self.client.delete('/api/rules/lineups/Nope', headers=self.headers).status_code, 404)
+
+
+class KnownArtistsFromLmsTest(unittest.TestCase):
+    """The names the check offers are the names the LMS filter matches: credits and track artists."""
+
+    def test_lists_whole_credits_and_each_track_artist_but_not_a_remixer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = f'{tmp}/lms.db'
+            connection = sqlite3.connect(db_path)
+            connection.executescript(
+                """
+                CREATE TABLE track (id INTEGER PRIMARY KEY, artist_display_name TEXT);
+                CREATE TABLE artist (id INTEGER PRIMARY KEY, name TEXT);
+                CREATE TABLE track_artist_link (track_id INTEGER, artist_id INTEGER, type INTEGER);
+                INSERT INTO track VALUES (1, 'Invaderz, Cardination, MC Pez'), (2, NULL);
+                INSERT INTO artist VALUES (1, 'Invaderz'), (2, 'Cardination'), (3, 'MC Pez'), (4, 'Remixer X');
+                INSERT INTO track_artist_link VALUES (1, 1, 0), (1, 2, 0), (1, 3, 0), (1, 4, 9);
+                """
+            )
+            connection.commit()
+            connection.close()
+
+            with patch.dict('os.environ', {'MUMA_SERVER_DB_PATH': db_path}):
+                names = lineups.known_artists()
+
+        self.assertEqual(sorted(names), ['Cardination', 'Invaderz', 'Invaderz, Cardination, MC Pez', 'MC Pez'])
 
 
 if __name__ == '__main__':

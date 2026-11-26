@@ -1,11 +1,11 @@
 """Helpers for writing a festival lineup by hand, and for seeing what it will actually match.
 
 `FestivalLineupRepository` (music-management-server) reads
-`/music/metadata/festival-lineups/<name>.txt`, one artist per line, and `getSpotifyTracks` filters
-on it with `LOWER(artist_display_name) IN (...)`. That match is the whole point and the whole trap:
-it compares the *entire* display name, lowercased, so `Angerfist` matches a track by `Angerfist`
-and never one by `Angerfist & Outsiders`, and a spelling the library stores differently
-(`D-Block & S-te-Fan` vs `D-Block and S-te-fan`) matches nothing at all.
+`/music/metadata/festival-lineups/<name>.txt`, one artist per line, and `getSpotifyTracks` keeps a
+track when its whole display name or one of its own artists (not a remixer) is on it, lowercased.
+`Angerfist` therefore matches a track by `Angerfist` and one by `Angerfist & Outsiders`. The trap is
+the spelling: a name the library stores differently (`D-Block & S-te-Fan` vs `D-Block and
+S-te-fan`) matches nothing at all.
 
 A lineup is therefore typed out by hand from the festival's own bill, and the only question worth
 answering before writing the file is which of those lines this library can actually match. That is
@@ -63,8 +63,9 @@ def parse_lineup(text: str) -> list[str]:
 def match_lineup(names, known_artists) -> dict:
     """Which of `names` the library can match, and what the others were probably meant to be.
 
-    `known_artists` are display names exactly as the library stores them -- the same field the
-    filter compares against, so a name reported as matched here will match there.
+    `known_artists` are the names exactly as the library stores them -- whole display names and
+    linked artist names, the fields the filter compares against -- so a name reported as matched
+    here will match there.
     """
     by_lower = {artist.lower(): artist for artist in known_artists if artist}
 

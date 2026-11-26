@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.25.0] - 2026-11-26
+
+### Added
+- Export to Spotify: the playlist page and the lineup lists get a Spotify button that turns the
+  list into a playlist in your own Spotify account, with a match report before anything is
+  written. Connect Spotify once under account settings.
+
 ## [7.24.5] - 2026-11-26
 
 ### Changed

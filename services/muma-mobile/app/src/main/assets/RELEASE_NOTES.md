@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## Global Version 7.25.0 (2026-11-26)
+
+- Export to Spotify: the playlist page and the lineup lists get a Spotify button that turns the
+  list into a playlist in your own Spotify account, with a match report before anything is
+  written. Connect Spotify once under account settings.
+
 ## Global Version 7.24.5 (2026-11-26)
 
 - On a tablet wide enough for the sidebar, it has three items: Home, Nummers (or Sets) and

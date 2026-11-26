@@ -220,6 +220,21 @@ The system is split into specialized services, each handling a specific part of 
   (`services/common/arrival.py`). Rows from before the columns existed are NULL until the operator
   runs `tools/backfill_arrival_dates.py`; the arrival cards report them as unknown.
 
+### 9. Spotify playlist export (`services/music_manager/spotify/`, `routers/spotify.py`)
+- **Purpose**: copies a MuMa list into the listener's own Spotify account: an LMS playlist, a
+  dynamic playlist (as a snapshot), or a song list of the web player such as a lineup with its
+  filters (a dynamic list over an artist array; its definition is stored and run again on each
+  export). A repeat of the same list refills the same Spotify playlist.
+- **Sign-in**: Authorization Code with PKCE, no client secret (`spotify_client_id`,
+  `spotify_redirect_uri` = `https://<domain>/muma/api/spotify/callback`). The refresh token is in
+  `user_spotify_accounts` and never leaves the process. The app is in Spotify's development mode:
+  every listener must be on the app's user list, or the callback gives `spotify=not_allowed`.
+- **Matching**: ISRC from the file's tag, then search; the same cut as in MuMa first, else the best
+  version ranking (`song_versions.KIND_ORDER`). Sets and podcasts are never searched. Results are
+  cached per `track_uid` in `spotify_track_matches` for every user; a person's decision
+  (accept, pick, link, reject) is kept until the track's tags change. Three requests a second for
+  the whole process ([docs/designs/spotify-playlist-export/](docs/designs/spotify-playlist-export/technical.md)).
+
 ### 5. `ml-analyzer` (`services/ml-analyzer`)
 - **Deprecated — see [services/ml-analyzer/DEPRECATED.md](services/ml-analyzer/DEPRECATED.md).**
   Disabled since 2026-09-25 with the code kept: it was never deployed, has no owner time, and

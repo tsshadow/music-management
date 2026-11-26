@@ -545,6 +545,29 @@ Broadcasters a device plays directly. The server never opens a `stream_url`. See
 - `stream_url` must be `https://` with a host: Android refuses cleartext and a browser blocks it as
   mixed content.
 
+### 🟢 Spotify playlist export (`/api/spotify`)
+Copies a list into the signed-in user's own Spotify account. Every route except the callback needs
+the user's own API key; the system key gets 403. See
+[designs/spotify-playlist-export/technical.md](designs/spotify-playlist-export/technical.md).
+- **GET `/account`**: `{configured, connected, display_name, spotify_user_id}`.
+- **POST `/connect`** `{return_to}` (a path on this site): `{authorize_url}`. 400 for another
+  address, 503 when `spotify_client_id` or `spotify_redirect_uri` is empty.
+- **GET `/callback`**: Spotify's redirect. 302 to `return_to` with `spotify=connected`,
+  `cancelled`, `not_allowed`, `expired` or `failed`.
+- **DELETE `/account`**: 204. Spotify keeps its playlists.
+- **GET `/exports/last?source=&ref=`**: the earlier export of this list
+  (`spotify_playlist_url`, `public`, `total`, `added`, `exported_at`, `source_name`), 404 if none.
+  For a `list`, `ref` is the definition as JSON or its SHA-256.
+- **POST `/exports`** `{source: "lms"|"dynamic", ref}` or `{source: "list", definition, name,
+  lms_track_ids}`: 202 `{job_id}`. A running job of the user gives its own id. 403, 404, 400 (no ids
+  or over 10,000), 409 `spotify_not_connected`.
+- **GET `/jobs/current`**, **GET `/jobs/{job_id}`**: `phase` (`matching`, `waiting`, `ready`,
+  `writing`, `done`, `failed`), `progress`, `total`, `message`, and the `report` from `ready` on.
+- **PUT `/matches/{track_uid}`** `{action: "accept"|"pick"|"link"|"reject", spotify_track_id?,
+  url?}`: the updated report row. Kept for every later export.
+- **POST `/jobs/{job_id}/write`** `{name, public}`: 202. 409 when the report is not ready, 400 on a
+  name of 0 or over 100 characters.
+
 ### 📻 News bulletins
 See [news-mode.md](news-mode.md).
 - **GET `/api/news/sources`**, **GET `/api/news/bulletins?source=&limit=`** (limit 1–100),

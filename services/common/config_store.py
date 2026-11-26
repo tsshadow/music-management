@@ -805,6 +805,15 @@ def _config_fields() -> list[ConfigField]:
             description='Spotify client secret for artist lookup.',
         ),
         ConfigField(
+            key='spotify_redirect_uri',
+            type='string',
+            default='',
+            env='SPOTIFY_REDIRECT_URI',
+            group='3rd Party APIs',
+            description='Where Spotify sends a listener back after signing in for the playlist export: '
+            'https://<domain>/muma/api/spotify/callback. Must be registered in the Spotify app. Empty turns the export off.',
+        ),
+        ConfigField(
             key='notify_url',
             type='string',
             default='',

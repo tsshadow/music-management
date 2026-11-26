@@ -125,8 +125,11 @@ describe("PlaylistView", () => {
     render(PlaylistView, { onnavigate: vi.fn() });
 
     await waitFor(() => expect(screen.getByText("Raise Your Fist")).toBeTruthy());
-    expect(globalThis.fetch.mock.calls[0][0]).toContain("/rest/getPlaylist?");
-    expect(globalThis.fetch.mock.calls[0][0]).toContain("id=pl-1");
+    // The Spotify button asks for the account state as well; the playlist call is the one here.
+    const playlistCall = globalThis.fetch.mock.calls.find(([url]) =>
+      String(url).includes("/rest/getPlaylist?"),
+    );
+    expect(playlistCall?.[0]).toContain("id=pl-1");
   });
 
   it("copes with a playlist holding a single track", async () => {

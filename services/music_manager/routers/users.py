@@ -663,6 +663,61 @@ def delete_dynamic_playlist(user_id: int, playlist_id: int, auth: dict = Depends
         conn.close()
 
 
+def dynamic_playlist_tracks(cursor, user_id: int, playlist_id: int, username: str) -> list:
+    """The tracks a dynamic playlist selects now, with `username`'s rating; LookupError when it is gone.
+
+    Shared by the playlist's own page and the Spotify export, so both see the same list.
+    """
+    cursor.execute('SELECT params FROM dynamic_playlists WHERE id = %s AND user_id = %s', (playlist_id, user_id))
+    row = cursor.fetchone()
+    if not row:
+        raise LookupError(playlist_id)
+    params = read_params(row['params'])
+    genres = params['genres']
+    rating_range = params['rating_range']
+    size = params['size']
+    sort_method = params['sort_method']
+    song_type = params['song_type']
+    rules = params['rules']
+    query = "\n                SELECT DISTINCT t.id, t.title, COALESCE(a.name, 'Unknown Artist') as artist, \n                       CAST(t.created_at AS CHAR) as created_at, t.duration_secs,\n                       rt.rating\n                FROM library_tracks t\n                LEFT JOIN library_artists a ON t.primary_artist_id = a.id\n                LEFT JOIN rating_tracks rt ON rt.entity_id = t.track_uid AND rt.username = %s\n                WHERE 1=1\n            "
+    q_params = [username]
+    if genres:
+        genre_placeholders = ', '.join(['%s'] * len(genres))
+        query += f' AND (\n                    EXISTS (SELECT 1 FROM library_track_genres tg JOIN rules_genres rg ON tg.genre_id = rg.id \n                            WHERE tg.track_id = t.id AND rg.name IN ({genre_placeholders}))\n                    OR EXISTS (SELECT 1 FROM library_track_ml_labels ml \n                               WHERE ml.track_id = t.track_uid AND ml.ml_genre IN ({genre_placeholders}))\n                )'
+        q_params.extend(genres)
+        q_params.extend(genres)
+    for rule in rules:
+        col = rule.get('column')
+        val = rule.get('value')
+        if col == 'genre' and val not in genres:
+            query += ' AND (\n                        EXISTS (SELECT 1 FROM library_track_genres tg JOIN rules_genres rg ON tg.genre_id = rg.id WHERE tg.track_id = t.id AND rg.name = %s)\n                        OR EXISTS (SELECT 1 FROM library_track_ml_labels ml WHERE ml.track_id = t.track_uid AND ml.ml_genre = %s)\n                    )'
+            q_params.extend([val, val])
+    # A range covering the whole scale is the UI's way of saying "no filter", and has to
+    # build no clause at all: rating_tracks arrives by LEFT JOIN, so an unrated track has a
+    # NULL rating and fails every comparison. Comparing against [0, 100] therefore dropped
+    # every unrated track -- 301.340 of 302.561 of them -- and a seeded playlist came back
+    # with a handful of rows instead of 500.
+    if rating_range and not (rating_range[0] <= 0 and rating_range[1] >= 100):
+        query += ' AND (rt.rating >= %s AND rt.rating <= %s)'
+        q_params.extend([rating_range[0], rating_range[1]])
+    if song_type == 'track':
+        query += ' AND t.duration_secs < 600'
+    elif song_type == 'set':
+        query += ' AND t.duration_secs >= 600'
+    if sort_method == 'random':
+        query += ' ORDER BY RAND()'
+    elif sort_method == 'highest_rated':
+        query += ' ORDER BY rt.rating DESC, t.created_at DESC'
+    elif sort_method == 'oldest':
+        query += ' ORDER BY t.created_at ASC'
+    else:
+        query += ' ORDER BY t.created_at DESC'
+    query += ' LIMIT %s'
+    q_params.append(size)
+    cursor.execute(query, tuple(q_params))
+    return cursor.fetchall()
+
+
 @router.get('/{user_id}/dynamic-playlists/{playlist_id}/tracks')
 def get_playlist_tracks(user_id: int, playlist_id: int, auth: dict = Depends(verify_api_key)):
     """Returns the tracks a dynamic playlist selects now, with their rating by this account.
@@ -680,56 +735,10 @@ def get_playlist_tracks(user_id: int, playlist_id: int, auth: dict = Depends(ver
             cursor.execute('SELECT username FROM users WHERE id = %s', (user_id,))
             user_row = cursor.fetchone()
             username = user_row['username'] if user_row else 'unknown'
-            cursor.execute(
-                'SELECT params FROM dynamic_playlists WHERE id = %s AND user_id = %s', (playlist_id, user_id)
-            )
-            row = cursor.fetchone()
-            if not row:
-                raise HTTPException(status_code=404)
-            params = read_params(row['params'])
-            genres = params['genres']
-            rating_range = params['rating_range']
-            size = params['size']
-            sort_method = params['sort_method']
-            song_type = params['song_type']
-            rules = params['rules']
-            query = "\n                SELECT DISTINCT t.id, t.title, COALESCE(a.name, 'Unknown Artist') as artist, \n                       CAST(t.created_at AS CHAR) as created_at, t.duration_secs,\n                       rt.rating\n                FROM library_tracks t\n                LEFT JOIN library_artists a ON t.primary_artist_id = a.id\n                LEFT JOIN rating_tracks rt ON rt.entity_id = t.track_uid AND rt.username = %s\n                WHERE 1=1\n            "
-            q_params = [username]
-            if genres:
-                genre_placeholders = ', '.join(['%s'] * len(genres))
-                query += f' AND (\n                    EXISTS (SELECT 1 FROM library_track_genres tg JOIN rules_genres rg ON tg.genre_id = rg.id \n                            WHERE tg.track_id = t.id AND rg.name IN ({genre_placeholders}))\n                    OR EXISTS (SELECT 1 FROM library_track_ml_labels ml \n                               WHERE ml.track_id = t.track_uid AND ml.ml_genre IN ({genre_placeholders}))\n                )'
-                q_params.extend(genres)
-                q_params.extend(genres)
-            for rule in rules:
-                col = rule.get('column')
-                val = rule.get('value')
-                if col == 'genre' and val not in genres:
-                    query += ' AND (\n                        EXISTS (SELECT 1 FROM library_track_genres tg JOIN rules_genres rg ON tg.genre_id = rg.id WHERE tg.track_id = t.id AND rg.name = %s)\n                        OR EXISTS (SELECT 1 FROM library_track_ml_labels ml WHERE ml.track_id = t.track_uid AND ml.ml_genre = %s)\n                    )'
-                    q_params.extend([val, val])
-            # A range covering the whole scale is the UI's way of saying "no filter", and has to
-            # build no clause at all: rating_tracks arrives by LEFT JOIN, so an unrated track has a
-            # NULL rating and fails every comparison. Comparing against [0, 100] therefore dropped
-            # every unrated track -- 301.340 of 302.561 of them -- and a seeded playlist came back
-            # with a handful of rows instead of 500.
-            if rating_range and not (rating_range[0] <= 0 and rating_range[1] >= 100):
-                query += ' AND (rt.rating >= %s AND rt.rating <= %s)'
-                q_params.extend([rating_range[0], rating_range[1]])
-            if song_type == 'track':
-                query += ' AND t.duration_secs < 600'
-            elif song_type == 'set':
-                query += ' AND t.duration_secs >= 600'
-            if sort_method == 'random':
-                query += ' ORDER BY RAND()'
-            elif sort_method == 'highest_rated':
-                query += ' ORDER BY rt.rating DESC, t.created_at DESC'
-            elif sort_method == 'oldest':
-                query += ' ORDER BY t.created_at ASC'
-            else:
-                query += ' ORDER BY t.created_at DESC'
-            query += ' LIMIT %s'
-            q_params.append(size)
-            cursor.execute(query, tuple(q_params))
-            return cursor.fetchall()
+            try:
+                return dynamic_playlist_tracks(cursor, user_id, playlist_id, username)
+            except LookupError as exc:
+                raise HTTPException(status_code=404) from exc
     finally:
         conn.close()
 

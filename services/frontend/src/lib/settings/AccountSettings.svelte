@@ -10,6 +10,7 @@
   import { authParams, credentials, restUrl } from '../store.js';
   import { ACCOUNT_FIELDS, defaultsFor, loadLmsUserSettings, saveLmsUserSettings } from './lmsUserSettings.js';
   import ListenBrainzImport from './ListenBrainzImport.svelte';
+  import SpotifyAccountSettings from './SpotifyAccountSettings.svelte';
 
   let settings = $state(defaultsFor(ACCOUNT_FIELDS));
   let isLoading = $state(true);
@@ -243,6 +244,8 @@
     </section>
 
     <ListenBrainzImport />
+
+    <SpotifyAccountSettings />
   </div>
 </div>
 

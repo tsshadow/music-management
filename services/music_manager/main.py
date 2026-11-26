@@ -60,6 +60,7 @@ from services.music_manager.routers import (
     scanner,
     scrobbler,
     songs,
+    spotify,
     stats,
     tagger,
     user_requests,
@@ -117,6 +118,7 @@ app.include_router(lineups.router, prefix="/api/rules/lineups")
 app.include_router(songs.router, prefix="/api/songs")
 app.include_router(feeds.router, prefix="/api/feeds")
 app.include_router(channel_links.router, prefix="/api/channel-links")
+app.include_router(spotify.router, prefix="/api/spotify")
 
 
 def background_workers_enabled() -> bool:

@@ -8,8 +8,12 @@ find. The library itself does not change, and Spotify gets only the search terms
 Spotify tracks.
 
 The export is a copy at one moment. Export the same MuMa playlist again and its Spotify playlist
-gets the new contents. Nothing runs in the background between two exports. A dynamic playlist is
-exported as the tracks it holds when you press the button.
+gets the new contents. Nothing runs in the background between two exports.
+
+Three kinds of list can be exported: a playlist, a dynamic playlist, and a song list with its
+filters, such as a festival lineup ("Friction/2026/Bound by Noise"), a genre, a label or a year. A
+dynamic playlist and a filtered list are exported as the tracks they show when you press the
+button.
 
 Expect gaps. The collection is mostly hardstyle and hardcore, and a large part of it is SoundCloud
 and YouTube downloads: edits, bootlegs, premieres and live sets that are not on Spotify. Label
@@ -51,6 +55,7 @@ this is built.
 | Situation | Observable outcome |
 |---|---|
 | You open a playlist, or a dynamic playlist in Beheer > Playlists | A "Spotify" button sits next to the play button. |
+| You open a song list: a lineup, genre, label, festival or year, with or without filters | A "Spotify" button sits in the filter bar. The default name is the list's title, for example "Friction/2026/Bound by Noise". |
 | You press it | A dialog opens with the name (the MuMa name, which you can change) and a "Privé / Openbaar" choice. Private is the default. |
 | You press "Zoeken op Spotify" | A progress bar shows "Track 37 van 120". Tracks MuMa looked up before come from memory and take no time. You can close the dialog: the search continues, and the dialog shows the result when you open it again. |
 | The search is done | A summary: "98 van 120 gevonden, 4 om na te kijken, 18 niet gevonden". |
@@ -59,6 +64,8 @@ this is built.
 | A track is a live set, DJ set, podcast, interview or preview | Not looked up. It shows under "Niet gezocht: set of liveset". |
 | A track is not on Spotify | It shows under "Niet gevonden", with artist, title and where it came from (label, SoundCloud, YouTube). "Kopieer lijst" copies the list as text. |
 | A dynamic playlist | Exported as the tracks it holds now. A later change to its rules does not change the Spotify playlist until you export again. |
+| A song list with filters (rating 2+, unrated included, sorted by release date) | Exported as the tracks the list shows with those filters, in that order, all pages and not only the ones loaded on screen. Versions folded together on the page are folded in the export too. |
+| The same lineup exported again with other filters | A separate Spotify playlist: the list and its filters together are what "the same list" means. |
 | You export a playlist that you exported before | The dialog says "Eerder geëxporteerd op 12 november" with the link. Writing replaces the contents of that same Spotify playlist, and the private/public choice and the name are applied again. |
 | You deleted that Spotify playlist on Spotify | The export makes a new one. |
 | Spotify is busy (too many requests) | The search waits as long as Spotify asks and continues. The progress bar says "Spotify vraagt om even te wachten". |
@@ -107,6 +114,8 @@ this is built.
 11. The summary count ("N van M gevonden") equals the number of tracks in the Spotify playlist.
 12. The export of a 200-track playlist that was exported before finishes within 10 seconds.
 13. A dynamic playlist exports the tracks it shows at that moment.
+14. The lineup "Friction/2026/Bound by Noise" with "2+ sterren" and "Zonder rating" exports the
+    tracks the page lists with those filters, in the page's order.
 
 ## Expected Match Rate
 
@@ -120,10 +129,11 @@ No number is measured yet. The expectation, by where a track came from:
 - Live sets, DJ sets, podcasts: never looked up.
 
 Before the build starts, a read-only measurement on production gives the real numbers, decided on
-2026-11-26. The sample is the playlist "Friction/2026/Bound by Noise". On 2026-11-26 the library held
-13 files with "Bound By Noise" in the name: 12 DJ contest sets from SoundCloud (form `set`, 28 to 33
-minutes) and one track, ALBINO's "Bound By Noise (Official Friction OST)". So the sample tests the
-skip rule for sets more than the search itself.
+2026-11-26. The sample is the lineup list "Friction/2026/Bound by Noise" with the filters Teun uses
+on it (2+ stars, unrated included, sorted by release date). It is a good mix for the measurement:
+label releases ("Kut Uptempo (Extended Mix)", "Summoning Ritual (Original Mix)"), SoundCloud
+downloads, and SoundCloud bootlegs ("THE DEVIL (ijgenweis Bootleg)") that are probably not on
+Spotify.
 
 The measurement searches Spotify with the existing app credentials, reads the ISRC tags of the
 sample files, and prints found, doubtful and not found per source. It writes nothing to the
@@ -133,5 +143,5 @@ has the steps. The thresholds in the technical design are set from its result.
 ## Open Questions / Not Yet Decided
 
 None. The five decisions this design needed were made on 2026-11-26: a one-off export that can be
-repeated, dynamic playlists as a snapshot, the same cut as in MuMa first, private or public per
+repeated, dynamic playlists and filtered song lists as a snapshot, the same cut as in MuMa first, private or public per
 export, and the measurement on production with the sample above.

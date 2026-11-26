@@ -2,6 +2,8 @@
   import { t } from '../../i18n/index.js';
   import { notify } from '../../notifications.js';
   import { List, LayoutTemplate, Plus, Trash2, Music } from '@lucide/svelte';
+  import { mumaUser } from '../../store.js';
+  import SpotifyExportButton from '../../SpotifyExportButton.svelte';
   
   export let API_BASE;
   export let apiKey;
@@ -215,6 +217,10 @@
             </td>
             <td class="p-4 text-right">
               <div class="flex items-center justify-end gap-2">
+                {#if selectedUser && $mumaUser && selectedUser.id === $mumaUser.id}
+                  <!-- An export belongs to the signed-in user, so only their own playlists offer it. -->
+                  <SpotifyExportButton source="dynamic" ref={String(playlist.id)} name={playlist.name} />
+                {/if}
                 <button 
                   on:click={() => fetchPlaylistTracks(playlist)}
                   class="p-2 text-muma-spotify-text hover:text-brand transition-colors"

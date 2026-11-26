@@ -3623,3 +3623,62 @@ class WrappedTest:
         assert run_sql(db, 'SELECT COUNT(*) AS n FROM wrapped_snapshots')[0]['n'] == 1
         refreshed = api.post('/api/wrapped/refresh', headers=headers, json={'scope': 'user', 'year': year})
         assert refreshed.status_code == 202, refreshed.text
+
+
+class SpotifyExportSqlTest:
+    """The Spotify export's tables and queries, against the real schema."""
+
+    def _plain_account_key(self, api, headers):
+        api.post('/api/auth/setup', json={'username': 'root', 'password': 'hunter2'})
+        created = api.post('/api/users', headers=headers, json={'username': 'user', 'password': 'hunter2-user'})
+        assert created.status_code == 200, created.text
+        login = api.post('/api/auth/login', json={'username': 'user', 'password': 'hunter2-user'})
+        assert login.status_code == 200, login.text
+        return created.json()['id'], {'x-api-key': login.json()['api_key']}
+
+    def test_the_account_reads_and_disconnects(self, api, headers, db):
+        user_id, own = self._plain_account_key(api, headers)
+        assert api.get('/api/spotify/account', headers=own).json()['connected'] is False
+        run_sql(
+            db,
+            'INSERT INTO user_spotify_accounts (user_id, spotify_user_id, display_name, refresh_token, scopes) '
+            "VALUES (%s, 'sp', 'Name', 'secret', 'playlist-modify-private')",
+            (user_id,),
+        )
+        body = api.get('/api/spotify/account', headers=own).json()
+        assert (body['connected'], body['display_name']) == (True, 'Name')
+        assert 'secret' not in json.dumps(body)
+        assert api.delete('/api/spotify/account', headers=own).status_code == 204
+        assert not run_sql(db, 'SELECT user_id FROM user_spotify_accounts')
+
+    def test_an_export_is_recorded_and_found_again(self, api, headers, db):
+        from services.music_manager.spotify import export
+
+        user_id, own = self._plain_account_key(api, headers)
+        assert api.get('/api/spotify/exports/last?source=lms&ref=3', headers=own).status_code == 404
+        conn = _connect()
+        with conn.cursor() as cursor:
+            export.save_export(cursor, user_id, 'lms', '3', 'Mine', None, 'p' * 22, True, 10, 8)
+            export.save_export(cursor, user_id, 'lms', '3', 'Mine 2', None, 'p' * 22, False, 11, 9)
+        conn.commit()
+        conn.close()
+        body = api.get('/api/spotify/exports/last?source=lms&ref=3', headers=own).json()
+        assert (body['source_name'], body['public'], body['added']) == ('Mine 2', False, 9)
+
+    def test_a_match_row_round_trips(self, db):
+        from services.music_manager.spotify import matching, sources
+
+        track = {'track_uid': 'u1', 'title': 'Song (Extended Mix)', 'artists': ['A'], 'duration_secs': 300}
+        best = {'id': 'a' * 22, 'title': 'Song', 'artists': ['A'], 'duration_ms': 1, 'same_cut': False}
+        row = matching.row_for(track, 'review', 'search', best, 0.7, [{**best, 'confidence': 0.7}])
+        conn = _connect()
+        with conn.cursor() as cursor:
+            matching.save_row(cursor, row)
+            loaded = matching.load_rows(cursor, ['u1', 'u2'])['u1']
+            assert sources.tracks_by_paths(cursor, ['/music/none.flac'], None) == [
+                {'missing': True, 'path': '/music/none.flac'}
+            ]
+            assert sources.tracks_by_ids(cursor, [999], None) == [{'missing': True, 'path': None}]
+        conn.close()
+        assert (loaded['status'], loaded['other_version'], loaded['confidence']) == ('review', True, 0.7)
+        assert loaded['candidates'][0]['id'] == 'a' * 22

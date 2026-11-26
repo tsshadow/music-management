@@ -12,8 +12,10 @@ gets the new contents. Nothing runs in the background between two exports.
 
 Three kinds of list can be exported: a playlist, a dynamic playlist, and a song list with its
 filters, such as a festival lineup ("Friction/2026/Bound by Noise"), a genre, a label or a year. A
-dynamic playlist and a filtered list are exported as the tracks they show when you press the
-button.
+lineup is a dynamic list over an array of artists: the names on the bill, with the filters you set
+on the page. A dynamic playlist and a filtered list are exported as the tracks they show when you
+press the button. MuMa remembers the list's definition with the export, so the next export of the
+same lineup with the same filters updates the same Spotify playlist.
 
 Expect gaps. The collection is mostly hardstyle and hardcore, and a large part of it is SoundCloud
 and YouTube downloads: edits, bootlegs, premieres and live sets that are not on Spotify. Label
@@ -128,20 +130,16 @@ No number is measured yet. The expectation, by where a track came from:
   artist and title.
 - Live sets, DJ sets, podcasts: never looked up.
 
-Before the build starts, a read-only measurement on production gives the real numbers, decided on
-2026-11-26. The sample is the lineup list "Friction/2026/Bound by Noise" with the filters Teun uses
-on it (2+ stars, unrated included, sorted by release date). It is a good mix for the measurement:
-label releases ("Kut Uptempo (Extended Mix)", "Summoning Ritual (Original Mix)"), SoundCloud
-downloads, and SoundCloud bootlegs ("THE DEVIL (ijgenweis Bootleg)") that are probably not on
-Spotify.
-
-The measurement searches Spotify with the existing app credentials, reads the ISRC tags of the
-sample files, and prints found, doubtful and not found per source. It writes nothing to the
-database, to the files or to Spotify. The [technical design](technical.md#measurement-before-the-build)
-has the steps. The thresholds in the technical design are set from its result.
+The measurement was decided on 2026-11-26: read-only, on production, with the lineup list
+"Friction/2026/Bound by Noise" (2+ stars, unrated included, sorted by release date). Its first
+rows mix label releases ("Kut Uptempo (Extended Mix)", "Summoning Ritual (Original Mix)"),
+SoundCloud downloads and a SoundCloud bootleg ("THE DEVIL (ijgenweis Bootleg)"). Teun asked to build
+and release at once, so the first export of that list after the release is the measurement. Its
+report gives the counts per source, and they set the thresholds in the technical design.
 
 ## Open Questions / Not Yet Decided
 
 None. The five decisions this design needed were made on 2026-11-26: a one-off export that can be
 repeated, dynamic playlists and filtered song lists as a snapshot, the same cut as in MuMa first, private or public per
-export, and the measurement on production with the sample above.
+export, and the measurement on production with the sample above. Lineups are dynamic lists over an
+artist array.

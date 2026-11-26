@@ -1142,6 +1142,71 @@ CREATE TABLE IF NOT EXISTS `dynamic_playlists` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
 """,
     ),
+    # The Spotify playlist export (docs/designs/spotify-playlist-export/). One Spotify sign-in per
+    # user; the refresh token never leaves the process.
+    (
+        'user_spotify_accounts',
+        """
+CREATE TABLE IF NOT EXISTS `user_spotify_accounts` (
+  `user_id` int(11) NOT NULL,
+  `spotify_user_id` varchar(255) NOT NULL,
+  `display_name` varchar(255) DEFAULT NULL,
+  `refresh_token` text NOT NULL,
+  `scopes` varchar(255) NOT NULL,
+  `connected_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `user_spotify_accounts_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    # What Spotify has for a library track, shared by every user. Keyed on track_uid, which survives
+    # a library rebuild; `basis` says which tags the row was looked up with.
+    (
+        'spotify_track_matches',
+        """
+CREATE TABLE IF NOT EXISTS `spotify_track_matches` (
+  `track_uid` varchar(255) NOT NULL,
+  `status` enum('matched','review','not_found','skipped','rejected') NOT NULL,
+  `method` enum('isrc','search','manual') DEFAULT NULL,
+  `spotify_track_id` char(22) DEFAULT NULL,
+  `spotify_title` varchar(512) DEFAULT NULL,
+  `spotify_artists` varchar(512) DEFAULT NULL,
+  `spotify_duration_ms` int(11) DEFAULT NULL,
+  `confidence` decimal(3,2) DEFAULT NULL,
+  `other_version` tinyint(1) NOT NULL DEFAULT 0,
+  `candidates` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`candidates`)),
+  `basis` char(64) NOT NULL,
+  `decided_by` int(11) DEFAULT NULL,
+  `looked_up_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`track_uid`),
+  KEY `status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    # Each list a user exported, so a repeat refills the same Spotify playlist. A `list` (a lineup
+    # with its filters) keeps its definition; source_ref is its SHA-256.
+    (
+        'spotify_playlist_exports',
+        """
+CREATE TABLE IF NOT EXISTS `spotify_playlist_exports` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `source` enum('lms','dynamic','list') NOT NULL,
+  `source_ref` varchar(64) NOT NULL,
+  `source_name` varchar(255) DEFAULT NULL,
+  `definition` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`definition`)),
+  `spotify_playlist_id` char(22) NOT NULL,
+  `public` tinyint(1) NOT NULL DEFAULT 0,
+  `total` int(11) NOT NULL DEFAULT 0,
+  `added` int(11) NOT NULL DEFAULT 0,
+  `exported_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_user_source_ref` (`user_id`,`source`,`source_ref`),
+  CONSTRAINT `spotify_playlist_exports_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
     # Mirrors artist_external_ids rather than sharing one polymorphic table with it: a table keyed by
     # (entity_type, entity_id) cannot carry a real foreign key, and artist_external_ids is already
     # written to by the image fetcher.

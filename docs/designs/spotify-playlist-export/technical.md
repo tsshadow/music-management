@@ -77,14 +77,15 @@ made in one export holds for every export.
 |---|---|---|
 | `id` | INT PK AUTO_INCREMENT | |
 | `user_id` | INT, FK `users.id` ON DELETE CASCADE | |
-| `source` | ENUM('lms','dynamic','view') | |
-| `source_playlist_id` | VARCHAR(64) | LMS `tracklist.id`, `dynamic_playlists.id`, or for a `view` the SHA-256 of its `view_key`. |
-| `source_name` | VARCHAR(255) NULL | The list's title when it was exported, for a `view` the only readable name. |
+| `source` | ENUM('lms','dynamic','list') | |
+| `source_ref` | VARCHAR(64) | LMS `tracklist.id`, `dynamic_playlists.id`, or for a `list` the SHA-256 of its definition. |
+| `source_name` | VARCHAR(255) NULL | The MuMa title when it was exported. |
+| `definition` | JSON NULL | For a `list`: the query that defines it, see [Reading a playlist](#reading-a-playlist). |
 | `spotify_playlist_id` | CHAR(22) | |
 | `public` | BOOLEAN | |
 | `total`, `added` | INT | The last export's counts. |
 | `exported_at` | DATETIME | |
-| | UNIQUE (`user_id`, `source`, `source_playlist_id`) | One Spotify playlist per MuMa playlist and user. |
+| | UNIQUE (`user_id`, `source`, `source_ref`) | One Spotify playlist per MuMa playlist and user. |
 
 ### The OAuth `state`
 
@@ -105,14 +106,19 @@ file path).
   readable when its `user_id` is the requester's `users.server_user_id`, or when its visibility is
   public. An entry whose file has no `library_media_files` row is reported as "niet in de
   bibliotheek" and not searched.
-- **`view`**: a song list of the web player: a lineup, genre, label, festival, year or search,
-  with its filters and sort. LMS builds these lists (`getSpotifyTracks`, the MuMa list endpoint,
-  which has nothing to do with Spotify), and music-manager cannot rebuild their filters without
-  copying LMS's logic. So the frontend sends the list: it pages through the same query the page
-  shows (`fetchSpotifyTracksPage` in `trackPages.js`, with the page's version folding) up to 10,000
-  tracks, and posts the LMS track ids in order. The backend reads `track.absolute_file_path` for
-  each id from `lms.db` and maps it as for `lms`. The `view_key` is the query without `offset` and
-  `count`, keys sorted, as JSON: the same lineup with other filters is another list.
+- **`list`**: a song list of the web player, such as a festival lineup. A lineup is a dynamic list
+  over an artist array: the names in its file (and in every file below a directory lineup), plus
+  the page's filters and sort. Its `definition` is that query as the page sends it to LMS
+  (`trackQueryParams()` in `Dashboard.svelte`: `lineup`, `genre`, `label`, `festival`, `year`,
+  `query`, `minRating`, `includeUnrated`, `minQuality`, `form`, `sort`, `seed`, `deduplicate`,
+  `minDuration`/`maxDuration`), without `offset` and `count`, keys sorted. LMS resolves the artist
+  array and the filters (`getSpotifyTracks`, the MuMa list endpoint, which has nothing to do with
+  Spotify), with the listener's own ratings. So the frontend runs the query for each export: it
+  pages through it with `fetchSpotifyTracksPage` (version folding as on the page) up to 10,000
+  tracks and posts the definition with the LMS track ids in order. The backend stores the
+  definition with the export and reads `track.absolute_file_path` for each id from `lms.db`, mapped
+  as for `lms`. Every export takes the tracks the definition gives at that moment; the same lineup
+  with other filters is another definition and another Spotify playlist.
 - **`dynamic`**: the SQL of `get_playlist_tracks` (`routers/users.py`) moves into a function that
   the endpoint and the export both call, so a dynamic playlist exports exactly the tracks its page
   shows. The export reads it once, at the start of the job.
@@ -172,13 +178,12 @@ provider) and sets its status text to "Spotify vraagt om even te wachten". A fir
 to three searches per track: about 3 minutes for 200 tracks. A repeat costs no search for tracks in
 the cache, only the playlist writes (one per 100 tracks).
 
-### Shared code with the artist image provider
+### Spotify client
 
-`services/music_manager/spotify/client.py` holds the HTTP part both use: the bearer request with
-one renewal on a 401, the 429 handling through `parse_retry_after`, the User-Agent from
-`build_user_agent`. `SpotifyArtistImageProvider` keeps its client-credentials token and moves to
-this client for its requests, with no change in behavior. The export uses the user's token for
-search and writes, so one Spotify quota counts against one sign-in.
+`services/music_manager/spotify/client.py`: the bearer request with one token renewal on a 401, the
+pace, and the 429 handling through `parse_retry_after` (from the artist image provider's
+`providers/base.py`). The artist image provider keeps its own client-credentials code. The export
+uses the user's token for search and writes.
 
 ## Jobs
 
@@ -211,21 +216,22 @@ only. The system key gets 403: an export belongs to a person.
 
 | Endpoint | Request | Response | Error cases |
 |---|---|---|---|
-| `GET /api/spotify/account` | | `{connected, display_name, spotify_user_id}` | 503 when `spotify_client_id` is empty. |
+| `GET /api/spotify/account` | | `{configured, connected, display_name, spotify_user_id}` | |
 | `POST /api/spotify/connect` | `{return_to}` (a frontend path) | `{authorize_url}` | 503 when `spotify_client_id` or `spotify_redirect_uri` is empty. 400 when `return_to` is not a path on this site. |
-| `GET /api/spotify/callback` | `code`, `state`, or `error` (query, from Spotify) | 302 to `return_to` with `?spotify=connected`, `cancelled`, `not_allowed`, `expired` or `failed` | No API key: the `state` names the user. An unknown or expired state gives `expired`. Spotify's `access_denied` gives `cancelled`. A token exchange answered 403 (account not on the app's user list) gives `not_allowed`. |
-| `DELETE /api/spotify/account` | | 204 | Deletes the row; Spotify offers no revoke call, so the dialog tells the user where to remove the access on Spotify too. |
-| `GET /api/spotify/exports` | `source`, `playlist_id` (for `view`: `view_key`) | The `spotify_playlist_exports` row, or 404 | 400 on an unknown `source`. |
-| `POST /api/spotify/exports` | `{source, playlist_id}`, or for `view`: `{source: "view", view_key, name, lms_track_ids: [...]}` | 202 `{job_id}` | 403 when the playlist is not readable for the user. 404 on an unknown playlist. 400 on a `view` with no ids or over 10,000. 409 `spotify_not_connected`. |
+| `GET /api/spotify/callback` | `code`, `state`, or `error` (query, from Spotify) | 302 to `return_to` with `spotify=connected`, `cancelled`, `not_allowed`, `expired` or `failed` added | No API key: the `state` names the user. An unknown or expired state gives `expired`. Spotify's `access_denied` gives `cancelled`. A 403 from `GET /v1/me` (account not on the app's user list) gives `not_allowed`. |
+| `DELETE /api/spotify/account` | | 204 | Spotify offers no revoke call, so the dialog says where to remove the access on Spotify too. |
+| `GET /api/spotify/exports/last` | `source`, `ref` (for `list`: `definition` as JSON) | `{spotify_playlist_url, public, total, added, exported_at, source_name}`, or 404 | 400 on an unknown `source`. |
+| `POST /api/spotify/exports` | `{source: "lms" \| "dynamic", ref}` or `{source: "list", definition, name, lms_track_ids}` | 202 `{job_id}` | 403 when the playlist is not readable for the user. 404 on an unknown playlist. 400 on a `list` with no ids or over 10,000. 409 `spotify_not_connected`. A running job of the user: 202 with that job's id. |
+| `GET /api/spotify/jobs/current` | | The user's running or last job, or 404 | |
 | `GET /api/spotify/jobs/{job_id}` | | The job state | 404 on an unknown job, or a job of another user. |
-| `PUT /api/spotify/matches/{track_uid}` | `{action: "accept"}`, `{action: "pick", spotify_track_id}`, `{action: "link", url}` or `{action: "reject"}` | The updated row | 400 on a link that is not `open.spotify.com/track/<id>` or `spotify:track:<id>`. 404 when Spotify does not know the id (`link` and `pick` look the track up once). |
+| `PUT /api/spotify/matches/{track_uid}` | `{action: "accept"}`, `{action: "pick", spotify_track_id}`, `{action: "link", url}` or `{action: "reject"}` | The updated report row | 400 on a link that is not `open.spotify.com/track/<id>` or `spotify:track:<id>`. 404 when Spotify does not know the id. 409 `spotify_not_connected` for `link` and `pick`. |
 | `POST /api/spotify/jobs/{job_id}/write` | `{name, public}` | 202; the job goes `writing`, then `done` with `spotify_playlist_url` | 409 when the job is not `ready`. 400 on an empty name or a name over 100 characters. |
 
-A `PUT /matches` during a `ready` job updates that job's report as well, so the dialog needs no
-new search. `write` takes the report's `matched` tracks, `manual` included, in playlist order. It
-uses the stored `spotify_playlist_id` when there is one: `PUT /v1/playlists/{id}` for name and
-visibility, then the item replace. A 403 or 404 on that playlist (deleted, or no longer owned)
-creates a new one and updates the row.
+A `PUT /matches` updates the user's `ready` job's report as well, so the dialog needs no new
+search. `write` takes the report's `matched` tracks in playlist order. It uses the stored
+`spotify_playlist_id` when there is one: `PUT /v1/playlists/{id}` for name and visibility, then the
+item replace. A 403 or 404 on that playlist (deleted, or no longer owned) creates a new one and
+updates the row.
 
 New config fields in `config_store.py`, group "3rd Party APIs": `spotify_redirect_uri` (string,
 env `SPOTIFY_REDIRECT_URI`). The client id is the existing `spotify_client_id`. PKCE needs no
@@ -244,8 +250,8 @@ through `$t` in `src/lib/i18n/locales/*.json` (Dutch and English), dates through
   503 and the playlist is the user's own or public.
 - `management/tabs/PlaylistsTab.svelte`: the same button on each dynamic playlist row.
 - `Dashboard.svelte`, the song list with its filter bar (lineups, genres, labels, festivals, years,
-  search): the same button at the end of the filter bar. It collects the whole list before the
-  dialog starts the job, and the dialog says "Lijst ophalen: 400 van 1.200" while it does.
+  search): the same button at the end of the filter bar. It runs the list's query to the end before
+  it starts the job, and the dialog says "Lijst ophalen: 400" while it does.
 - New `SpotifyExportDialog.svelte`: the states of the functional flows (connect, name and
   visibility, progress, summary, review rows, not-found list with "Kopieer lijst", link to the
   result). It polls `GET /api/spotify/jobs/{id}` every second while the job runs, and finds a
@@ -263,22 +269,13 @@ music-manager (router, tables, matching) and the frontend (dialog and buttons) c
 one merge request. LMS and the Android app's native code do not change. The Android app gets the
 frontend change through its bundled web build, which needs a `versionCode` bump to reach phones.
 
-## Measurement Before The Build
+## Measurement
 
-Decided on 2026-11-26: on production, read-only, sample: the lineup list "Friction/2026/Bound by
-Noise" with 2+ stars, unrated included, sorted by release date.
-
-A script `tools/spotify_match_sample.py` (written as the first step of the build, kept for later
-tuning) takes a file of library paths, one per line, and runs [Matching](#matching) steps 1 and 3 to 6 with the
-client-credentials token of the artist image provider. It reads `lms.db`, the database and the files,
-and writes nothing: no cache rows, no tags, no Spotify playlist. It prints per track the rung that
-decided, the confidence and the best guess, and per source the counts found / review / not found /
-skipped, plus how many files had an ISRC tag.
-
-The sample's path list comes from a read-only `getSpotifyTracks` call with the page's query
-(`lineup`, rating 2+ with unrated, sort by release date), mapped to library paths through `lms.db`. Its first rows already mix label releases
-with an extended or original mix, SoundCloud downloads and a SoundCloud bootleg, so one run gives
-numbers per source. They set `MATCH_MIN` and `REVIEW_MIN`.
+Decided on 2026-11-26: on production, read-only, with the lineup list "Friction/2026/Bound by
+Noise" (2+ stars, unrated included, sorted by release date). Teun then asked to build and release
+at once, so the measurement is the first export of that list after the release: the report's counts
+per source (`label`, `soundcloud`, `youtube`) set `MATCH_MIN` and `REVIEW_MIN`. Until then they keep
+their first values.
 
 ## Technical Acceptance Criteria
 
@@ -309,11 +306,10 @@ numbers per source. They set `MATCH_MIN` and `REVIEW_MIN`.
 14. An LMS playlist of another user with private visibility gives 403 on `POST /exports`.
 15. The dynamic playlist endpoint and the export return the same track list for the same playlist
     (one shared function, one test).
-16. A `view` export keeps the posted order and duplicates; an LMS id with no library file is
-    reported as "niet in de bibliotheek"; two `view_key`s that differ only in key order are the same
+16. A `list` export keeps the posted order and duplicates; an LMS id with no library file is
+    reported as "niet in de bibliotheek"; two definitions that differ only in key order are the same
     export row.
-17. The artist image provider's tests pass unchanged after it moves to the shared client.
-18. Every new endpoint that reads the database is in `tests/integration/test_router_sql.py`.
+17. Every new endpoint that reads the database is in `tests/integration/test_router_sql.py`.
 
 ## Related Docs
 

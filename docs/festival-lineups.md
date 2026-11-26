@@ -31,10 +31,11 @@ called `# generated`.
 
 ## Why the names have to be right
 
-`getSpotifyTracks` filters with `LOWER(artist_display_name) IN (...)`, comparing the *whole*
-display name. `Angerfist` matches a track by `Angerfist` and never one by `Angerfist & Outsiders`,
-and a spelling this library stores differently (`D-Block & S-te-Fan` against
-`D-Block and S-te-fan`) matches nothing at all and says so nowhere.
+`getSongs` and `getSpotifyTracks` keep a track when its whole display name or one of its own
+artists is on the lineup, case-insensitively. `Angerfist` matches a track by `Angerfist` and one by
+`Angerfist & Outsiders`. A remixer does not count: a remix belongs to the lineup of its main
+artists (docs/designs/lineup-per-artist/). A spelling this library stores differently
+(`D-Block & S-te-Fan` against `D-Block and S-te-fan`) matches nothing at all and says so nowhere.
 
 That is what `scripts/import_festival_lineup.py` is for: it checks every line against the artist
 names LMS actually holds and reports what will match, what will not, and the closest names in the
@@ -94,10 +95,8 @@ REGELS PER NAAM
   "D-Block & S-te-Fan", "Sub Zero Project", "Da Tweekaz".
 - Haal set-decoratie weg: "(live)", "LIVE", "presents ...", "closing set",
   "hosted by", tijden, podiumnummers.
-- b2b of samenwerking: zet zowel de gecombineerde naam zoals hij op de bill staat
-  ("Angerfist & Outsiders") als elke artiest apart in de lijst. Beide, want het
-  filter matcht op de hele artiestnaam.
-- Schrijf "b2b" als "&" in de gecombineerde naam.
+- b2b of samenwerking: zet elke artiest apart in de lijst. Het filter vindt een
+  samenwerking via elk van zijn artiesten.
 - Alleen artiesten; MC's en hosts overslaan als de bill die apart zet.
 - Volgorde van de bill aanhouden, duplicaten binnen één object weglaten.
 

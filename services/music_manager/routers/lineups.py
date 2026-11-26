@@ -39,10 +39,15 @@ WRITE = Depends(require_permission('rules.manage'))
 #: Where LMS reads lineups from, seen from this container's mount of the same share.
 LINEUP_DIR = os.getenv('MUMA_LINEUP_DIR') or f'{MUMA_MUSIC_ROOT}/metadata/festival-lineups'
 
-#: The field the lineup filter compares against, read straight from LMS when its database
-#: is mounted (`MUMA_SERVER_DB_PATH`, the same knob users.py uses). Without it the page
-#: matches against muma's own artist names, which is a close but not identical list.
-KNOWN_ARTISTS_LMS = 'SELECT DISTINCT artist_display_name FROM track WHERE artist_display_name IS NOT NULL'
+#: The names the lineup filter compares against, read straight from LMS when its database
+#: is mounted (`MUMA_SERVER_DB_PATH`, the same knob users.py uses): every whole credit, and every
+#: artist linked to a track as one of its artists (type 0), so a member of a collaboration counts.
+#: Without it the page matches against muma's own artist names, which is a close but not
+#: identical list. docs/designs/lineup-per-artist/.
+KNOWN_ARTISTS_LMS = (
+    'SELECT artist_display_name FROM track WHERE artist_display_name IS NOT NULL '
+    'UNION SELECT a.name FROM artist a JOIN track_artist_link l ON l.artist_id = a.id WHERE l.type = 0'
+)
 
 
 class LineupRequest(BaseModel):
@@ -84,7 +89,7 @@ def list_lineup_ids(root: Path) -> list[str]:
 
 
 def known_artists() -> list[str]:
-    """Display names the lineup filter can match, from LMS when reachable, else from muma."""
+    """Names the lineup filter can match, from LMS when reachable, else from muma."""
     lms_db = os.getenv('MUMA_SERVER_DB_PATH') or os.getenv('LMS_DB_PATH')
     if lms_db and os.path.exists(lms_db):
         try:

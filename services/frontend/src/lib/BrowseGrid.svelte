@@ -6,16 +6,18 @@
   import { TILE_COLORS } from './browseColors.js';
 
   /**
-   * The phone's "browse everything" grid, shown on the Browse tab before a
-   * query is typed: one coloured tile per section the desktop sidebar lists,
-   * so nothing that lives only in that sidebar is unreachable on a phone. The
-   * list itself is `browseSections` in `navigation.js`, the same one the
-   * sidebar renders, so the two cannot drift apart again; it already leaves
+   * The "browse everything" grid: one coloured tile per library page. The
+   * phone shows it on the Bladeren tab before a query is typed, the desktop on
+   * its Bibliotheek page, which is the sidebar's way into all of these. The
+   * list itself is `browseSections` in `navigation.js`, so the two screens
+   * cannot drift apart; it already leaves
    * out what this shell (Downloads) or this mode (Labels, Lineups, Podcasts,
-   * Festivals) cannot answer. Tapping a tile navigates exactly like its
-   * sidebar entry does; the routes themselves do not change.
+   * Festivals) cannot answer. Tapping a tile navigates to that page's own
+   * route.
    */
-  const { onnavigate, platform = defaultPlatform } = $props();
+  // `label` names the grid for assistive tech; the desktop page passes its own, so the
+  // phone's grid and the desktop's are two different landmarks on the browse view.
+  const { onnavigate, platform = defaultPlatform, label = null } = $props();
 
   const tiles = $derived(browseSections($viewMode, platform));
 
@@ -24,7 +26,7 @@
   }
 </script>
 
-<div class="grid grid-cols-2 gap-3" aria-label={$t('mobile.browseAll')}>
+<div class="grid grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3" aria-label={label ?? $t('mobile.browseAll')}>
   {#each tiles as tile (tile.id)}
     <button
       type="button"

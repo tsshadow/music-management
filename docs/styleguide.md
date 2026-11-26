@@ -124,6 +124,11 @@ badge and the amber line, on the phone and on the desktop. See
   Confirmation dialog's two pills, because a second overlay on top of a sheet would close both on
   Escape.
 - **Navigation**: Persistent sidebar on Web, Bottom Navigation / Drawer on Android. Active items highlighted with white text and/or green accent.
+  - **Web sidebar**: three items under the Nummers/Sets switch -- Home, the mode's own list
+    (Nummers or Sets) and Bibliotheek -- then the genre list. Bibliotheek opens one page of tiles,
+    the same grid as the phone's Bladeren tab (`browseSections` in `navigation.js`); every other
+    page starts there, and Bibliotheek stays lit on each of them. A new page gets a tile, not a
+    sidebar item ([docs/designs/compact-sidebar/](designs/compact-sidebar/functional.md)).
 - **Load more**: a list that continues past what it shows ends in one centred, outlined pill under
   the list (`bg-transparent border border-muma-spotify-muted text-white px-8 py-2 rounded-[24px]
   font-bold`, hover `border-white` and `scale-[1.04]`), labelled `common.loadMore` ("Meer laden")
@@ -227,8 +232,9 @@ badge and the amber line, on the phone and on the desktop. See
 - **Memories placement**: on the home screens (web and Android) memories are one horizontally
   scrolling carousel above the existing rows, capped at ten cards, and hideable from settings. The
   full Memories screen shows one section per year, newest year first, each section holding that
-  year's tracks and its own play action. The carousel is a teaser; the permanent way in is the web
-  sidebar entry and the Android Library tab, neither of which the setting affects.
+  year's tracks and its own play action. The carousel is a teaser; the permanent way in is the
+  Memories tile on the web's Bibliotheek page and the Android Library tab, neither of which the
+  setting affects.
 - **Wrapped card** (`src/lib/wrapped/`): one card holds one small uppercase label, one headline,
   one sentence and at most one chart or list. Phone width: each card is at least `min-h-[100dvh]`
   and the card run scrolls with `scroll-snap-type: y mandatory`, `snap-start` per card. From `md`:

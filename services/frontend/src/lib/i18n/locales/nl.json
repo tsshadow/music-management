@@ -2329,7 +2329,7 @@
     },
     "browse": {
       "title": "Bladeren",
-      "body": "De bibliotheek is te doorbladeren op artiest, album, genre, label, podcast, festival, jaar, lineup en BPM (tempo). Op de website staan die in de zijbalk onder Bibliotheek; op de telefoon als tegels onder Bladeren. Beide lijsten zijn hetzelfde.\n\nEen genre- of labelpagina toont alles wat die tag draagt, met filters en sorteringen bovenaan. De zijbalk toont daarnaast je favoriete genres, of — zolang je er geen hebt gekozen — de grootste."
+      "body": "De bibliotheek is te doorbladeren op artiest, album, genre, label, podcast, festival, jaar, lineup en BPM (tempo). Op de website opent Bibliotheek in de zijbalk een pagina met een tegel per ingang; op de telefoon staan dezelfde tegels onder Bladeren. Ook afspeellijsten, favorieten, geschiedenis, de dagelijkse mixen, memories, luisterstatistieken en Wrapped hebben daar hun tegel.\n\nEen genre- of labelpagina toont alles wat die tag draagt, met filters en sorteringen bovenaan. De zijbalk toont daarnaast je favoriete genres, of — zolang je er geen hebt gekozen — de grootste."
     },
     "search": {
       "title": "Zoeken en slimme afspeellijsten",

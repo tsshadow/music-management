@@ -33,6 +33,16 @@ export const MODE_SECTIONS = {
   },
 };
 
+/**
+ * The desktop sidebar's way into everything else: the `browse` view, which on a
+ * wide screen is the same grid of tiles the phone's Bladeren tab shows.
+ */
+export const LIBRARY_PAGE_SECTION = {
+  id: "browse",
+  labelKey: "sidebar.library",
+  icon: "M4 4h2v16H4V4zm4 0h2v16H8V4zm4.3.6 1.9-.6 4.9 15.2-1.9.6-4.9-15.2z",
+};
+
 /** Playlists sit beside the mode entry rather than inside the library group. */
 export const PLAYLISTS_SECTION = {
   id: "playlists",
@@ -111,7 +121,7 @@ export const LIBRARY_SECTIONS = [
 /** The per-account pages after the library group: what you kept, played and were told. */
 export const PERSONAL_SECTIONS = [
   // The page where the listener manages their own mixes (docs/designs/custom-daily-mixes/):
-  // a sidebar item on the desktop, a tile on the phone's Bladeren.
+  // a tile on the Bibliotheek grid, on the desktop and on the phone's Bladeren.
   {
     id: "daily-mixes",
     labelKey: "nav.dailyMixes",
@@ -160,8 +170,8 @@ export function librarySections(mode, platform) {
 }
 
 /**
- * Everything the sidebar offers below Home, flattened in sidebar order: the
- * phone's Browse grid is this list, one tile each.
+ * Everything the Bibliotheek grid offers, in grid order: the phone's Bladeren
+ * tab and the desktop's Bibliotheek page both draw this list, one tile each.
  *
  * @param {string} mode - 'songs' or 'sets'.
  * @param {{storage?: {supported?: boolean}}} [platform] - The shell's capabilities.

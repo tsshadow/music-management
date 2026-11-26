@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/svelte";
+import { render, screen, fireEvent } from "@testing-library/svelte";
 import OfflineNotice from "../../src/lib/OfflineNotice.svelte";
-import Sidebar from "../../src/lib/Sidebar.svelte";
+import LibraryPage from "../../src/lib/LibraryPage.svelte";
 import MobileNav from "../../src/lib/MobileNav.svelte";
 import BrowseGrid from "../../src/lib/BrowseGrid.svelte";
 import { pathToState, viewToPath } from "../../src/lib/router.js";
@@ -83,12 +83,10 @@ describe("the Downloads entry in the navigation", () => {
 
   // Acceptance criterion 13. Both components read `platform.storage.supported`
   // off the shared object, so this is what a browser tab actually renders.
-  it("is absent from the sidebar's library group in a browser", async () => {
+  it("is absent from the desktop's Bibliotheek page in a browser", async () => {
     expect(platformModule.storage.supported).toBe(false);
 
-    render(Sidebar, { activeView: "home", onnavigate: vi.fn() });
-    await waitFor(() => expect(screen.getByText("Hardcore")).toBeTruthy());
-    await fireEvent.click(screen.getByText("Bibliotheek"));
+    render(LibraryPage, { onnavigate: vi.fn() });
 
     expect(screen.getByText("Albums")).toBeTruthy();
     expect(screen.queryByText("Offline")).toBeNull();

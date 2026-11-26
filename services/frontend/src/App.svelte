@@ -14,6 +14,7 @@
   import TrackList from './lib/TrackList.svelte';
   import MobileNav from './lib/MobileNav.svelte';
   import MobileSearchView from './lib/MobileSearchView.svelte';
+  import LibraryPage from './lib/LibraryPage.svelte';
   import BottomSheet from './lib/BottomSheet.svelte';
   import Toaster from './lib/Toaster.svelte';
   import CompactPlayer from './lib/CompactPlayer.svelte';
@@ -562,6 +563,12 @@
       {#if $activeView === 'search' || $activeView === 'browse'}
         <div class="md:hidden">
           <MobileSearchView onnavigate={handleNavigate} />
+        </div>
+      {/if}
+      {#if $activeView === 'browse'}
+        <!-- The sidebar's Bibliotheek item lands here: the same tiles, wider. -->
+        <div class="hidden md:block">
+          <LibraryPage onnavigate={handleNavigate} />
         </div>
       {/if}
 

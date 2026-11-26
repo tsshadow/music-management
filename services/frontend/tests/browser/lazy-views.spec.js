@@ -61,6 +61,8 @@ test("the statistics page reached from the sidebar loads on demand and renders",
   // Not part of the first screen: nothing has asked for it yet.
   expect(scripts.some((file) => /^ListeningStatsView-[\w-]+\.js$/.test(file))).toBe(false);
 
+  // The sidebar has three items; the statistics are a tile on its Bibliotheek page.
+  await page.getByRole("button", { name: "Bibliotheek" }).first().click();
   await page.getByRole("button", { name: "Luisterstatistieken" }).first().click();
 
   await expect(page.getByRole("heading", { name: "Luisterstatistieken", level: 1 })).toBeVisible({

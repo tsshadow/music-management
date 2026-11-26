@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, fireEvent } from "@testing-library/svelte";
+import { get } from "svelte/store";
 import { vi } from "vitest";
 import {
+  LIBRARY_PAGE_SECTION,
   LIBRARY_SECTIONS,
   PERSONAL_SECTIONS,
   browseSections,
@@ -11,8 +13,9 @@ import { LIBRARY_TAB_VIEWS, pathToState, viewToPath } from "../../src/lib/router
 import { COLLECTION_MODES } from "../../src/lib/collections.js";
 import { TILE_COLORS } from "../../src/lib/browseColors.js";
 import Sidebar from "../../src/lib/Sidebar.svelte";
-import BrowseGrid from "../../src/lib/BrowseGrid.svelte";
+import LibraryPage from "../../src/lib/LibraryPage.svelte";
 import { credentials, viewMode } from "../../src/lib/store.js";
+import { t } from "../../src/lib/i18n/index.js";
 
 const NATIVE = { storage: { supported: true } };
 const BROWSER = { storage: { supported: false } };
@@ -78,29 +81,33 @@ describe("navigation sections", () => {
 });
 
 /**
- * The reason the module exists: what the desktop sidebar lists and what the phone's grid
- * tiles must be the same set, read off the rendered DOM rather than the constants, so a
- * component that stopped consulting the shared list would fail here.
+ * The reason the module exists: every page the phone's grid tiles is reachable on the
+ * desktop too. The sidebar keeps three items, so that route is its Bibliotheek item, which
+ * opens the page drawing the same grid -- read off the rendered DOM rather than the
+ * constants, so a component that stopped consulting the shared list would fail here.
  */
-describe("sidebar and browse grid agree", () => {
+describe("the desktop reaches every grid page", () => {
   it.each(["songs", "sets"])("in %s mode", async (mode) => {
     credentials.set({ url: "", username: "demo-user", password: "pw" });
     viewMode.set(mode);
-    localStorage.setItem("muma_sidebar_library_open", "true");
+    localStorage.clear();
     globalThis.fetch = vi.fn(async () => ({
       ok: true,
       json: async () => ({ "subsonic-response": { genres: { genre: [] } } }),
     }));
+    const onnavigate = vi.fn();
 
-    const sidebar = render(Sidebar, { activeView: "home", onnavigate: vi.fn() });
-    const sidebarLabels = Array.from(sidebar.container.querySelectorAll("li button"))
-      .map((button) => button.textContent.trim())
-      .filter((label) => label && label !== "Home" && label !== "Bibliotheek");
+    const sidebar = render(Sidebar, { activeView: "home", onnavigate });
+    await fireEvent.click(screen.getByText("Bibliotheek"));
     sidebar.unmount();
+    expect(onnavigate).toHaveBeenCalledWith(LIBRARY_PAGE_SECTION.id);
 
-    render(BrowseGrid, { onnavigate: vi.fn(), platform: BROWSER });
-    const gridLabels = screen.getAllByRole("button").map((button) => button.textContent.trim());
+    render(LibraryPage, { onnavigate: vi.fn(), platform: BROWSER });
+    const tiles = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent.trim())
+      .filter(Boolean);
 
-    expect(gridLabels).toEqual(sidebarLabels);
+    expect(tiles).toEqual(browseSections(mode, BROWSER).map((section) => get(t)(section.labelKey)));
   });
 });

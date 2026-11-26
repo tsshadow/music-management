@@ -11,6 +11,14 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.102.5 (2026-11-26)
+
+- The web sidebar has three items: Home, Nummers (or Sets) and Bibliotheek. Bibliotheek opens a
+  page with one tile per page, the same grid the phone shows under Bladeren. Playlists,
+  favorites, history, the daily mixes, memories, listening statistics, Wrapped and the browse
+  pages moved there from the sidebar, and Bibliotheek stays lit on each of them. Every page keeps
+  its address.
+
 ## Global Version 0.102.4 (2026-11-25)
 
 - The list of genres you can give an artist or a label is in alphabetical order.

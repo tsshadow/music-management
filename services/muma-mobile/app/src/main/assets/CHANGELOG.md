@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.24.5] - 2026-11-26
+
+### Changed
+- On a tablet wide enough for the sidebar, it has three items: Home, Nummers (or Sets) and
+  Bibliotheek. Bibliotheek opens the same tiles as Bladeren on the phone, with playlists,
+  favorites, history, the daily mixes, memories, statistics and Wrapped among them.
+
 ## [7.24.4] - 2026-11-25
 
 ### Fixed

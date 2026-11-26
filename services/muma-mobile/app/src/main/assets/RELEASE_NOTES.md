@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## Global Version 7.24.5 (2026-11-26)
+
+- On a tablet wide enough for the sidebar, it has three items: Home, Nummers (or Sets) and
+  Bibliotheek. Bibliotheek opens the same tiles as Bladeren on the phone, with playlists,
+  favorites, history, the daily mixes, memories, statistics and Wrapped among them.
+
 ## Global Version 7.24.4 (2026-11-25)
 
 - The Presets folder in Android Auto shows your presets again.

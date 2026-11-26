@@ -23,10 +23,6 @@ async function renderLoaded(props = {}) {
   return rendered;
 }
 
-async function openLibrary() {
-  await fireEvent.click(screen.getByText("Bibliotheek"));
-}
-
 describe("Sidebar", () => {
   beforeEach(() => {
     credentials.set({ url: "", username: "demo-user", password: "pw" });
@@ -71,56 +67,58 @@ describe("Sidebar", () => {
     expect(onnavigate).toHaveBeenCalledWith("genre:Hardcore");
   });
 
-  it("navigating to a section is reported to the parent", async () => {
+  it("offers three destinations and nothing else", async () => {
+    await renderLoaded();
+
+    const labels = screen
+      .getAllByRole("listitem")
+      .slice(0, 3)
+      .map((item) => item.textContent.trim());
+    expect(labels).toEqual(["Home", "Nummers", "Bibliotheek"]);
+  });
+
+  it.each([
+    "Afspeellijsten",
+    "Favorieten",
+    "Geschiedenis",
+    "Albums",
+    "Wrapped",
+    "Dagelijkse mixen",
+  ])("leaves %s to the Bibliotheek page", async (label) => {
+    await renderLoaded();
+
+    expect(screen.queryByText(label)).toBeNull();
+  });
+
+  it("opens the Bibliotheek page", async () => {
     const onnavigate = vi.fn();
     await renderLoaded({ onnavigate });
-    await openLibrary();
 
-    await fireEvent.click(screen.getByText("Albums"));
+    await fireEvent.click(screen.getByText("Bibliotheek"));
 
-    expect(onnavigate).toHaveBeenCalledWith("albums");
+    expect(onnavigate).toHaveBeenCalledWith("browse");
   });
 
-  it("keeps the library sections out of the way until asked", async () => {
-    await renderLoaded();
+  it.each(["browse", "labels", "starred", "album:42", "wrapped"])(
+    "keeps Bibliotheek lit on %s",
+    async (view) => {
+      await renderLoaded({ activeView: view });
 
-    expect(screen.queryByText("Albums")).toBeNull();
-    expect(screen.queryByText("Artiesten")).toBeNull();
-  });
+      expect(screen.getByText("Bibliotheek").closest("button").getAttribute("aria-current")).toBe(
+        "page",
+      );
+    },
+  );
 
-  it("reveals every library section at once", async () => {
-    await renderLoaded();
+  it("lights the songs list, not Bibliotheek, on the songs page", async () => {
+    await renderLoaded({ activeView: "songs" });
 
-    await openLibrary();
-
-    for (const label of ["Artiesten", "Albums", "Genres", "Labels"]) {
-      expect(screen.getByText(label)).toBeTruthy();
-    }
-  });
-
-  it("folds the library away again on a second click", async () => {
-    await renderLoaded();
-    await openLibrary();
-
-    await openLibrary();
-
-    expect(screen.queryByText("Albums")).toBeNull();
-  });
-
-  it("remembers that the library was left open", async () => {
-    const { unmount } = await renderLoaded();
-    await openLibrary();
-    unmount();
-
-    render(Sidebar, { activeView: "home", onnavigate: vi.fn() });
-
-    await waitFor(() => expect(screen.getByText("Albums")).toBeTruthy());
-  });
-
-  it("opens the library when the current view lives inside it", async () => {
-    await renderLoaded({ activeView: "labels" });
-
-    expect(screen.getByText("Labels")).toBeTruthy();
+    expect(
+      screen.getByText("Bibliotheek").closest("button").getAttribute("aria-current"),
+    ).toBeNull();
+    expect(screen.getAllByText("Nummers")[1].closest("button").getAttribute("aria-current")).toBe(
+      "page",
+    );
   });
 
   it("no longer offers the release radar", async () => {
@@ -172,50 +170,5 @@ describe("Sidebar", () => {
     await renderLoaded();
 
     expect(screen.getByText("Hardcore")).toBeTruthy();
-  });
-
-  it("offers the tag-driven browse pages that song mode can answer", async () => {
-    await renderLoaded();
-    await openLibrary();
-
-    expect(screen.getByText("Jaren")).toBeTruthy();
-    expect(screen.getByText("Lineups")).toBeTruthy();
-  });
-
-  // The tagger writes a FESTIVAL or PODCAST tag only above ten minutes, the same
-  // threshold song mode queries under, so these two lists cannot answer there.
-  it.each(["Festivals", "Podcasts"])("leaves %s out of song mode", async (label) => {
-    await renderLoaded();
-    await openLibrary();
-
-    expect(screen.queryByText(label)).toBeNull();
-  });
-
-  it.each(["Labels", "Lineups"])("leaves %s out of set mode", async (label) => {
-    viewMode.set("sets");
-    await renderLoaded();
-    await openLibrary();
-
-    expect(screen.queryByText(label)).toBeNull();
-  });
-
-  it("navigates to the festivals page when it is picked", async () => {
-    viewMode.set("sets");
-    const onnavigate = vi.fn();
-    await renderLoaded({ onnavigate });
-    await openLibrary();
-
-    await fireEvent.click(screen.getByText("Festivals"));
-
-    expect(onnavigate).toHaveBeenCalledWith("festivals");
-  });
-
-  // libraryExpanded derives from libraryItems.some(item => item.id === activeView), so a
-  // page that lives in the group but is missing from that list renders collapsed on a
-  // deep link.
-  it("keeps the library group open when the app lands straight on a lineup page", async () => {
-    await renderLoaded({ activeView: "lineups" });
-
-    expect(screen.getByText("Lineups")).toBeTruthy();
   });
 });

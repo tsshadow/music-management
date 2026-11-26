@@ -1,39 +1,21 @@
 <script>
   import { viewMode, authParams, favoriteGenres } from './store.js';
-  import { MODE_SECTIONS, PLAYLISTS_SECTION, PERSONAL_SECTIONS, librarySections } from './navigation.js';
+  import { MODE_SECTIONS, LIBRARY_PAGE_SECTION } from './navigation.js';
+  import { modeForView, phoneTabForView } from './router.js';
   import { listOf, subsonicJson } from './subsonic.js';
-  import { platform } from './platform/index.js';
   import { t } from './i18n/index.js';
-  import { ChevronRight } from '@lucide/svelte';
   import SidebarHeader from './SidebarHeader.svelte';
-  const { activeView = 'home', onnavigate } = $props();
-  let allGenres = $state([]);
-
-  const LIBRARY_OPEN_KEY = 'muma_sidebar_library_open';
 
   /**
-   * Whether the library group was left open the last time this browser was used.
+   * The desktop sidebar: the mode switch, three destinations and the genre list.
    *
-   * @returns {boolean}
+   * Home, the mode's own list (Nummers or Sets) and Bibliotheek. Every other page
+   * -- playlists, favourites, history, the browse pages, the daily mixes, memories,
+   * statistics, Wrapped -- is a tile on the Bibliotheek page, the same grid the
+   * phone's Bladeren tab shows (docs/designs/compact-sidebar/).
    */
-  function storedLibraryOpen() {
-    try {
-      return localStorage.getItem(LIBRARY_OPEN_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  }
-
-  let libraryOpen = $state(storedLibraryOpen());
-
-  function toggleLibrary() {
-    libraryOpen = !libraryOpen;
-    try {
-      localStorage.setItem(LIBRARY_OPEN_KEY, String(libraryOpen));
-    } catch {
-      // A browser that refuses storage still gets a working sidebar, just a forgetful one.
-    }
-  }
+  const { activeView = 'home', onnavigate } = $props();
+  let allGenres = $state([]);
 
   async function loadGenres() {
     if (!$authParams) return;
@@ -61,23 +43,27 @@
   /** A shared section with its label resolved for this locale. */
   const labelled = (section) => ({ ...section, label: $t(section.labelKey) });
 
-  const primaryItems = $derived([
+  const items = $derived([
     { id: 'home', label: $t('nav.home'), icon: 'M12.5 3.5a.5.5 0 0 1 .5 0l9 5.25a.5.5 0 0 1 .25.433V20.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5v-5a.5.5 0 0 0-.5-.5h-2a.5.5 0 0 0-.5.5v5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V9.183a.5.5 0 0 1 .25-.433z' },
     labelled(MODE_SECTIONS[$viewMode] ?? MODE_SECTIONS.songs),
-    labelled(PLAYLISTS_SECTION),
+    labelled(LIBRARY_PAGE_SECTION),
   ]);
 
-  // The same list the phone's Browse grid tiles, already cut down to what this
-  // shell and mode can answer -- see `navigation.js`.
-  const libraryItems = $derived(librarySections($viewMode, platform).map(labelled));
-
-  const tailItems = $derived(PERSONAL_SECTIONS.map(labelled));
-
-  // Landing straight on an album or a label — from a deep link, say — should not
-  // leave the group that owns that view folded shut.
-  const libraryExpanded = $derived(
-    libraryOpen || libraryItems.some(item => item.id === activeView)
-  );
+  /**
+   * Whether an item is lit for the current view. Bibliotheek stays lit on every
+   * page reached from its grid (an album, a label, the statistics), the same
+   * pages the phone keeps its Bladeren tab lit for; the songs and sets lists
+   * light their own item instead.
+   *
+   * @param {string} id - The item's view identifier.
+   * @returns {boolean}
+   */
+  function isActive(id) {
+    if (id === LIBRARY_PAGE_SECTION.id) {
+      return phoneTabForView(activeView) === 'browse' && modeForView(activeView) === null;
+    }
+    return activeView === id;
+  }
 
   /**
    * Triggers navigation to a specific view.
@@ -109,56 +95,11 @@
   </div>
 
   <ul class="list-none p-0 m-0">
-    {#each primaryItems as item (item.id)}
-      <li class="mb-1 {activeView === item.id ? 'text-white' : 'text-muma-spotify-text'}">
+    {#each items as item (item.id)}
+      <li class="mb-1 {isActive(item.id) ? 'text-white' : 'text-muma-spotify-text'}">
         <button
           class="flex items-center gap-4 w-full px-3 py-2 bg-transparent border-none font-bold text-sm cursor-pointer transition-colors hover:text-white text-left"
-          onclick={() => navigate(item.id)}
-        >
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-            <path d={item.icon}></path>
-          </svg>
-          {item.label}
-        </button>
-      </li>
-    {/each}
-
-    <li class="mb-1 {libraryExpanded ? 'text-white' : 'text-muma-spotify-text'}">
-      <button
-        class="flex items-center gap-4 w-full px-3 py-2 bg-transparent border-none font-bold text-sm cursor-pointer transition-colors hover:text-white text-left"
-        onclick={toggleLibrary}
-        aria-expanded={libraryExpanded}
-        aria-controls="sidebar-library-group"
-      >
-        <span class="w-6 h-6 flex items-center justify-center">
-          <ChevronRight size={18} class="transition-transform duration-200 {libraryExpanded ? 'rotate-90' : ''}" />
-        </span>
-        {$t('sidebar.library')}
-      </button>
-
-      {#if libraryExpanded}
-        <ul id="sidebar-library-group" class="list-none p-0 m-0">
-          {#each libraryItems as item (item.id)}
-            <li class="mb-1 {activeView === item.id ? 'text-white' : 'text-muma-spotify-text'}">
-              <button
-                class="flex items-center gap-4 w-full pl-6 pr-3 py-2 bg-transparent border-none font-medium text-sm cursor-pointer transition-colors hover:text-white text-left"
-                onclick={() => navigate(item.id)}
-              >
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                  <path d={item.icon}></path>
-                </svg>
-                {item.label}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </li>
-
-    {#each tailItems as item (item.id)}
-      <li class="mb-1 {activeView === item.id ? 'text-white' : 'text-muma-spotify-text'}">
-        <button
-          class="flex items-center gap-4 w-full px-3 py-2 bg-transparent border-none font-bold text-sm cursor-pointer transition-colors hover:text-white text-left"
+          aria-current={isActive(item.id) ? 'page' : undefined}
           onclick={() => navigate(item.id)}
         >
           <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">

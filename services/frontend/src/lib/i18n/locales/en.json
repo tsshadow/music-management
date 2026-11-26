@@ -2329,7 +2329,7 @@
     },
     "browse": {
       "title": "Browse",
-      "body": "The library can be browsed by artist, album, genre, label, podcast, festival, year, lineup and BPM (tempo). On the website those sit in the sidebar under Library; on the phone as tiles under Browse. The two lists are the same.\n\nA genre or label page shows everything carrying that tag, with filters and sorting at the top. The sidebar also lists your favourite genres, or — until you have picked any — the biggest ones."
+      "body": "The library can be browsed by artist, album, genre, label, podcast, festival, year, lineup and BPM (tempo). On the website, Library in the sidebar opens a page with one tile per entry; on the phone the same tiles sit under Browse. Playlists, favorites, history, the daily mixes, memories, listening statistics and Wrapped have their tile there too.\n\nA genre or label page shows everything carrying that tag, with filters and sorting at the top. The sidebar also lists your favourite genres, or — until you have picked any — the biggest ones."
     },
     "search": {
       "title": "Search and smart playlists",

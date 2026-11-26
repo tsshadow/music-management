@@ -206,12 +206,12 @@ describe("App", () => {
     render(App);
 
     await waitFor(() => expect(screen.queryByLabelText("Gebruikersnaam")).toBeNull());
-    expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0);
   });
 
   it("set mode is marked on the document", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     viewMode.set("sets");
 
@@ -222,7 +222,7 @@ describe("App", () => {
 
   it("switching to set mode moves the songs view along", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
     // Set after mounting: App restores the view from the URL on arrival.
     activeView.set("songs");
 
@@ -240,7 +240,7 @@ describe("App", () => {
   it("the Sets chip changes the mode without leaving the tab", async () => {
     Object.defineProperty(window, "innerWidth", { value: 375, configurable: true });
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     await fireEvent.click(modeChip("Sets"));
 
@@ -254,7 +254,7 @@ describe("App", () => {
     Object.defineProperty(window, "innerWidth", { value: 375, configurable: true });
     viewMode.set("sets");
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     await fireEvent.click(modeChip("Nummers"));
 
@@ -267,7 +267,7 @@ describe("App", () => {
   // all (the sidebar has its own toggle).
   it("no longer shows a chips row above the content on desktop", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     expect(screen.queryByRole("group", { name: "Modus wisselen" })).toBeNull();
   });
@@ -294,7 +294,7 @@ describe("App", () => {
 
   it("the bottom bar's three tabs move between home, browse and favorites", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     await fireEvent.click(bottomBarTab("Bladeren"));
     await waitFor(() => expect(get(activeView)).toBe("browse"));
@@ -324,7 +324,7 @@ describe("App", () => {
   // wrongly read as "there is a result open here to close".
   it("clears the mirrored search-results flag on leaving the Search tab", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
     activeView.set("search");
     searchResultsOpen.set(true);
 
@@ -336,7 +336,7 @@ describe("App", () => {
   it("switching back to song mode moves the sets view along", async () => {
     viewMode.set("sets");
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
     activeView.set("sets");
 
     viewMode.set("songs");
@@ -354,7 +354,7 @@ describe("App", () => {
 
   it("puts a label with a slash in it in the URL without breaking the route", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     activeView.set("label:Drum & Bass / UK");
 
@@ -373,7 +373,7 @@ describe("App", () => {
   // it the URL -- which left the browser's back button one page behind.
   it("clicking through to a label lands in the URL", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     activeView.set("labels");
     const card = await screen.findByText("Art of Creation");
@@ -385,7 +385,7 @@ describe("App", () => {
 
   it("a sidebar page that used to have no route now lands in the URL", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     activeView.set("history");
 
@@ -394,7 +394,7 @@ describe("App", () => {
 
   it("the open playlist is named in the URL", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     currentPlaylist.set({ id: "pl-7", name: "Zaterdag" });
     activeView.set("playlist-detail");
@@ -404,7 +404,7 @@ describe("App", () => {
 
   it("the open settings tab is named in the URL", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     activeView.set("settings");
     activeSettingsTab.set("account");
@@ -443,7 +443,7 @@ describe("App", () => {
 
   it("the search results modal is shown when it is opened", async () => {
     render(App);
-    await waitFor(() => expect(screen.getAllByText("Afspeellijsten").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Bibliotheek").length).toBeGreaterThan(0));
 
     activeModal.set({ type: "search-results", data: { query: "angerfist", category: "tracks" } });
 

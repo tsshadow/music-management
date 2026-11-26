@@ -1314,8 +1314,8 @@ a27cd96be7bdd706 x1  # readability-else-after-return src/lms/ui/Utils.cpp
 # Long functions. A finding here is a refactor with its own risk, so it
 # belongs in the change that touches the function anyway, not in a sweep.
 # Two of these move whenever anything in their function moves: the measured
-# complexity is part of the finding, so buildAdvancedQueryBody (85 since the
-# cluster groups moved into appendClusterGroups, 2026-10-22) and
+# complexity is part of the finding, so buildAdvancedQueryBody (82 since the
+# lineup artists moved into appendAllowedArtists, 2026-11-26) and
 # handleGetSpotifyTracks (45 since the year filter moved into applyFormAndYear,
 # 2026-09-25) produce a fresh entry for a one-line change. Both
 # were far past the threshold of 25 before the song-version work touched them,
@@ -1328,7 +1328,7 @@ e4de389a65e4ab86 x1  # readability-function-cognitive-complexity src/libs/audio/
 15820dc0935a4bfd x1  # readability-function-cognitive-complexity src/libs/database/impl/objects/Artist.cpp
 41aeff7cb54ddd5b x1  # readability-function-cognitive-complexity src/libs/database/impl/objects/Release.cpp
 a4390b32b458b503 x1  # readability-function-cognitive-complexity src/libs/database/impl/objects/Track.cpp
-e0ad33ee15d1abb5 x1  # readability-function-cognitive-complexity src/libs/database/impl/objects/Track.cpp
+2c2f9352a0db898f x1  # readability-function-cognitive-complexity src/libs/database/impl/objects/Track.cpp
 ad508a8aa0677d44 x1  # readability-function-cognitive-complexity src/libs/muma/MumaResource.cpp
 cd4433a7061d7d91 x1  # readability-function-cognitive-complexity src/libs/services/auth/impl/musicmanagement/UserSynchronizer.cpp
 59b580e571f02a09 x1  # readability-function-cognitive-complexity src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp

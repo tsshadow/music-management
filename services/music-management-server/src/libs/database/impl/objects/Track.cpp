@@ -146,6 +146,33 @@ namespace lms::db
                 baseQuery += " AND " + std::string{ nonMusicCondition };
         }
 
+        // A lineup names artists. A track matches on its whole credit (a lineup line that names a
+        // collaboration) or on one of its own artists, so a collaboration shows on the lineup of
+        // each member. EXISTS keeps one row per track. Remixers stay out: a remix belongs to its
+        // main artists. docs/designs/lineup-per-artist/.
+        template<typename ResultType>
+        void appendAllowedArtists(std::string& baseQuery, std::vector<std::function<void(Wt::Dbo::Query<ResultType>&)>>& bindFuncs, const std::set<std::string>& allowedArtists)
+        {
+            if (allowedArtists.empty())
+                return;
+
+            const std::string placeholders{ utils::createPlaceholders(allowedArtists.size()) };
+            baseQuery += " AND (LOWER(t.artist_display_name) IN (" + placeholders + ")"
+                                                                                    " OR EXISTS (SELECT 1 FROM track_artist_link l_al"
+                                                                                    " JOIN artist a_al ON a_al.id = l_al.artist_id"
+                                                                                    " WHERE l_al.track_id = t.id AND l_al.type = ?"
+                                                                                    " AND LOWER(a_al.name) IN ("
+                       + placeholders + ")))";
+
+            const auto bindNames{ [&] {
+                for (const std::string& artist : allowedArtists)
+                    bindFuncs.emplace_back([name = core::stringUtils::stringToLower(artist)](auto& q) { q.bind(name); });
+            } };
+            bindNames();
+            bindFuncs.emplace_back([](auto& q) { q.bind(TrackArtistLinkType::Artist); });
+            bindNames();
+        }
+
         // A PartialDateTime is stored as its toString() form (see PartialDateTimeTraits.hpp), so the
         // column length is its precision: "2018", "2018-08", "2018-08-02". Anything shorter than a
         // full date cannot carry an anniversary.
@@ -990,24 +1017,7 @@ namespace lms::db
             // The same two conditions createQuery adds, so find and find_advanced cannot disagree
             // about what a form or a year filter means.
             appendFormAndYear(baseQuery, bindFuncs, params);
-            // A lineup names artists. A track matches on its whole credit (a lineup line that
-            // names a collaboration) or on one of its own artists, so a collaboration shows on
-            // the lineup of each member. EXISTS keeps one row per track. Remixers stay out: a
-            // remix belongs to its main artists. docs/designs/lineup-per-artist/.
-            if (!params.allowedArtists.empty())
-            {
-                const std::string placeholders{ utils::createPlaceholders(params.allowedArtists.size()) };
-                baseQuery += " AND (LOWER(t.artist_display_name) IN (" + placeholders + ")"
-                             " OR EXISTS (SELECT 1 FROM track_artist_link l_al"
-                             " JOIN artist a_al ON a_al.id = l_al.artist_id"
-                             " WHERE l_al.track_id = t.id AND l_al.type = ?"
-                             " AND LOWER(a_al.name) IN (" + placeholders + ")))";
-                for (const auto& artist : params.allowedArtists)
-                    bindFuncs.emplace_back([artist](auto& q) { q.bind(core::stringUtils::stringToLower(artist)); });
-                bindFuncs.emplace_back([](auto& q) { q.bind(TrackArtistLinkType::Artist); });
-                for (const auto& artist : params.allowedArtists)
-                    bindFuncs.emplace_back([artist](auto& q) { q.bind(core::stringUtils::stringToLower(artist)); });
-            }
+            appendAllowedArtists(baseQuery, bindFuncs, params.allowedArtists);
             if (params.minRating.has_value() && params.maxRating.has_value())
             {
                 const int minRating = params.minRating.value();

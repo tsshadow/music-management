@@ -15,7 +15,7 @@ is ours, how the database versions of the two lines relate, and how to port an u
 | Commit actually merged | `351c412dd325d6d9730271f9487bb5cdb05ec1cd` ("Bumped Wt version", upstream `develop`, 2026-03-14) -- same tree as the tag (`17a49a7035db`) |
 | Merged into the fork by | `0cdff5a51` "Merge upstream/develop into develop and resolve conflicts" (2026-05-01) |
 | Upstream database version at the base | **103** (`LMS_DATABASE_VERSION{ 103 }`) |
-| Last upstream checked | v3.79.0 (database version 110); `develop` at 3.81.0 (database version 116), 2026-09-25 |
+| Last upstream checked | v3.82.0 (database version 117); `develop` at `80a1b84b` (3.83.0, database version 120), 2026-11-26 -- see [Upstream fixes ported](#upstream-fixes-ported) |
 
 How this was established: the fork's history was imported into the monorepo as a subtree
 (`073990b7c`, `git-subtree-split: 520101530`). In that history the last upstream commit is
@@ -138,6 +138,37 @@ No upstream step above 102 has been ported. Upstream 103 (MusicNN embeddings), 1
 artwork), 105 (Last.fm keys), 106 (MBID columns to BLOB) and later exist only upstream. (Fork steps
 104 and 105 say "Upstream now also added rating"; upstream has no `track.rating`. Step 104 repeats
 our own step 103 idempotently and 105 is empty -- leftovers of the 2026-05 merge, not ports.)
+
+## Upstream fixes ported
+
+The review of 2026-11-26 read upstream `develop` from v3.76.0 to `80a1b84b` (2026-11-26, after
+v3.82.0). The next review starts at `80a1b84b`.
+
+| Upstream commit | Upstream release | What | Fork change |
+|---|---|---|---|
+| `fdd58486` | v3.80.0 | `updatePlaylist` tested whether `public` was sent, not its value | as upstream |
+| `07013e0b` | after v3.82.0 | data race on the scanner's abort flag | `std::atomic<bool>`, also in the fork's `ScanStepSequence` and cluster stats |
+| `0ef4f440` | v3.80.0 | an aborted request closes its file or transcoder at once | `SubsonicResource::handleAbort` checks the continuation's type first: a request proxied to MuMa holds a `ProxyContinuation` state there |
+| `63b2335e` | v3.81.0 | a negative duration counts as an unreadable file | as upstream |
+| `169d726c` | after v3.82.0 | a failed zip download gets no central directory | as upstream, test without `ScopedTmpDirectory` |
+| `ab4a2d34` | after v3.82.0 | `getStarred2` applies `musicFolderId` to starred artists | through `filters.setMediaLibrary` |
+| `5e958f7e`, `3caaca0d` | v3.82.0 | `alphabeticalByName` and `byGenre` album lists sort by sort name | as upstream |
+
+Read and left out, with the reason, so that the next review does not read them again:
+
+| Upstream commit | What | Why not |
+|---|---|---|
+| `f1f0d4d0` | `savePlayQueue` reads its position from `position` | the fork already does |
+| `c4f842fe` | `login-throttler-max-entries` typo | the fork already reads the right key |
+| `9ac2d7d5` | indexes on `label` and `release_type` | the fork creates them in `Session.cpp` |
+| `eca418d2`, `c696d92b`, `5de6a733` | PCM decoder robustness | only `tools/audioplay` uses the PCM decoder here |
+| `f0857a0f` | `MALLOC_MMAP_THRESHOLD_` | glibc only; the image is Alpine (musl) |
+| `07d39dc4` | `parent` on every song, also in id3 lists | the fork's `Track` has no directory id accessor, so it costs one query per song in every list |
+| `156ea48e` | UUIDs from `std::random_device` | the fork uses UUIDs for transcode tracking only |
+| `d8b021ba` .. `18665901` | accent-folded search and sort columns | not wanted (2026-11-26); needs a migration |
+| `29506fd1` | each migration step in its own transaction | not wanted (2026-11-26): one installation |
+| `d2236bbd`, `5cc8e74e` | listens and feedbacks in one table per backend | conflicts with the fork's outbox relay |
+| `ec111b8d`, `1ebd2bff`, `a1040bd3` | native ffmpeg transcoding, webp/gif artwork, taglib 2.3.2 codecs | larger features: #291, #292, #293 |
 
 ## Porting an upstream fix
 

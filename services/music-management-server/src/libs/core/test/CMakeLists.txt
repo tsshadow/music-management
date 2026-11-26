@@ -18,6 +18,7 @@ add_executable(test-core
 	Utils.cpp
 	UUID.cpp
 	XxHash3.cpp
+	Zipper.cpp
 	)
 
 target_include_directories(test-core PRIVATE

@@ -42,7 +42,7 @@ namespace lms::scanner::tests
         class FakeStep : public IScanStep
         {
         public:
-            FakeStep(core::LiteralString name, bool* interruptFlag = nullptr)
+            FakeStep(core::LiteralString name, std::atomic<bool>* interruptFlag = nullptr)
                 : _name{ name }
                 , _interruptFlag{ interruptFlag }
             {
@@ -67,11 +67,11 @@ namespace lms::scanner::tests
 
         private:
             core::LiteralString _name;
-            bool* _interruptFlag{};
+            std::atomic<bool>* _interruptFlag{};
             bool _needProcess{ true };
         };
 
-        std::vector<std::unique_ptr<IScanStep>> makeSteps(std::vector<IScanStep*>& out, bool* interruptOnSecond = nullptr)
+        std::vector<std::unique_ptr<IScanStep>> makeSteps(std::vector<IScanStep*>& out, std::atomic<bool>* interruptOnSecond = nullptr)
         {
             std::vector<std::unique_ptr<IScanStep>> steps;
             steps.push_back(std::make_unique<FakeStep>("first"));
@@ -135,7 +135,7 @@ namespace lms::scanner::tests
         class JournalStep : public IScanStep
         {
         public:
-            JournalStep(Journal& journal, core::LiteralString name, bool* interruptFlag = nullptr)
+            JournalStep(Journal& journal, core::LiteralString name, std::atomic<bool>* interruptFlag = nullptr)
                 : _journal{ journal }
                 , _name{ name }
                 , _interruptFlag{ interruptFlag }
@@ -161,7 +161,7 @@ namespace lms::scanner::tests
         private:
             Journal& _journal;
             core::LiteralString _name;
-            bool* _interruptFlag{};
+            std::atomic<bool>* _interruptFlag{};
         };
 
         // A step whose write the database refuses, as a lms.db still locked by music-manager
@@ -179,7 +179,7 @@ namespace lms::scanner::tests
         class TestYield : public IPriorityScanYield
         {
         public:
-            TestYield(PriorityFolderQueue& queue, std::vector<std::unique_ptr<IScanStep>>& passSteps, const bool& interrupted)
+            TestYield(PriorityFolderQueue& queue, std::vector<std::unique_ptr<IScanStep>>& passSteps, const std::atomic<bool>& interrupted)
                 : _queue{ queue }
                 , _passSteps{ passSteps }
                 , _interrupted{ interrupted }
@@ -205,7 +205,7 @@ namespace lms::scanner::tests
         private:
             PriorityFolderQueue& _queue;
             std::vector<std::unique_ptr<IScanStep>>& _passSteps;
-            const bool& _interrupted;
+            const std::atomic<bool>& _interrupted;
             bool _inPass{};
         };
 
@@ -220,7 +220,7 @@ namespace lms::scanner::tests
         std::vector<IScanStep*> raw;
         auto steps{ makeSteps(raw) };
         ScanContext context;
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
 
         const std::size_t stoppedAt{ runScanSteps(steps, context, interrupted, ignoreProgress) };
 
@@ -235,7 +235,7 @@ namespace lms::scanner::tests
         auto steps{ makeSteps(raw) };
         static_cast<FakeStep*>(raw[1])->setNeedProcess(false);
         ScanContext context;
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
 
         EXPECT_EQ(runScanSteps(steps, context, interrupted, ignoreProgress), 3);
         EXPECT_EQ(static_cast<FakeStep*>(raw[1])->runCount, 0);
@@ -245,7 +245,7 @@ namespace lms::scanner::tests
     TEST(ScanStepSequence, stopsAtTheInterruptedStepAndNamesIt)
     {
         std::vector<IScanStep*> raw;
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
         auto steps{ makeSteps(raw, &interrupted) };
         ScanContext context;
 
@@ -260,7 +260,7 @@ namespace lms::scanner::tests
     TEST(ScanStepSequence, resumingRerunsTheInterruptedStepAndKeepsEarlierStats)
     {
         std::vector<IScanStep*> raw;
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
         auto steps{ makeSteps(raw, &interrupted) };
         ScanContext context;
 
@@ -285,7 +285,7 @@ namespace lms::scanner::tests
         std::vector<IScanStep*> raw;
         auto steps{ makeSteps(raw) };
         ScanContext context;
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
         std::size_t calls{};
 
         EXPECT_EQ(runScanSteps(steps, context, interrupted, ignoreProgress, 0, [&] { ++calls; }), 3);
@@ -301,7 +301,7 @@ namespace lms::scanner::tests
     {
         Journal journal;
         PriorityFolderQueue queue{ priorityTiming };
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
 
         std::vector<std::unique_ptr<IScanStep>> passSteps;
         passSteps.push_back(std::make_unique<JournalStep>(journal, "pass"));
@@ -346,7 +346,7 @@ namespace lms::scanner::tests
     {
         Journal journal;
         PriorityFolderQueue queue{ priorityTiming };
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
 
         std::vector<std::unique_ptr<IScanStep>> passSteps;
         passSteps.push_back(std::make_unique<JournalStep>(journal, "pass"));
@@ -377,7 +377,7 @@ namespace lms::scanner::tests
     {
         Journal journal;
         PriorityFolderQueue queue{ priorityTiming };
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
 
         std::vector<std::unique_ptr<IScanStep>> passSteps;
         passSteps.push_back(std::make_unique<JournalStep>(journal, "pass", &interrupted));
@@ -396,7 +396,7 @@ namespace lms::scanner::tests
     {
         Journal journal;
         PriorityFolderQueue queue{ priorityTiming };
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
 
         std::vector<std::unique_ptr<IScanStep>> passSteps;
         passSteps.push_back(std::make_unique<JournalStep>(journal, "pass"));
@@ -414,7 +414,7 @@ namespace lms::scanner::tests
     {
         Journal journal;
         PriorityFolderQueue queue{ priorityTiming };
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
         std::vector<std::unique_ptr<IScanStep>> passSteps;
         passSteps.push_back(std::make_unique<JournalStep>(journal, "pass"));
 
@@ -431,7 +431,7 @@ namespace lms::scanner::tests
     {
         Journal journal;
         PriorityFolderQueue queue{ priorityTiming };
-        bool interrupted{};
+        std::atomic<bool> interrupted{};
         std::vector<std::unique_ptr<IScanStep>> passSteps;
         passSteps.push_back(std::make_unique<JournalStep>(journal, "pass"));
 

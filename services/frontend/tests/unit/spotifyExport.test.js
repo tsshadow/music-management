@@ -348,13 +348,13 @@ describe("API helpers", () => {
     const fetchImpl = answer(200, {
       configured: true,
       connected: true,
-      display_name: "Teun",
+      display_name: "Listener",
       spotify_user_id: "u1",
     });
     expect(await fetchSpotifyAccount({ fetchImpl })).toEqual({
       configured: true,
       connected: true,
-      display_name: "Teun",
+      display_name: "Listener",
       spotify_user_id: "u1",
     });
     expect(fetchImpl.mock.calls[0][0]).toMatch(/\/api\/spotify\/account$/);

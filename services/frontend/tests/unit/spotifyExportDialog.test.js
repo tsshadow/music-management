@@ -82,7 +82,7 @@ function routeFetch(routes) {
 
 const CONNECTED = () => [
   200,
-  { configured: true, connected: true, display_name: "Teun", spotify_user_id: "u1" },
+  { configured: true, connected: true, display_name: "Listener", spotify_user_id: "u1" },
 ];
 
 describe("SpotifyExportDialog", () => {
@@ -145,7 +145,7 @@ describe("SpotifyExportDialog", () => {
     });
 
     render(SpotifyExportDialog, { source: "lms", ref: "7", name: "Hardcore", onclose: vi.fn() });
-    expect(await screen.findByText("Gekoppeld als Teun")).toBeInTheDocument();
+    expect(await screen.findByText("Gekoppeld als Listener")).toBeInTheDocument();
     expect(await screen.findByText(/Eerder geëxporteerd op/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Privé" })).toHaveAttribute("aria-pressed", "true");
 
@@ -279,7 +279,7 @@ describe("SpotifyAccountSettings", () => {
   it("disconnects a connected account", async () => {
     let connected = true;
     globalThis.fetch = routeFetch({
-      "GET /account": () => [200, { configured: true, connected, display_name: "Teun" }],
+      "GET /account": () => [200, { configured: true, connected, display_name: "Listener" }],
       "DELETE /account": () => {
         connected = false;
         return [204, null];

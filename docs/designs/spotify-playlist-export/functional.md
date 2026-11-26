@@ -133,7 +133,7 @@ No number is measured yet. The expectation, by where a track came from:
 The measurement was decided on 2026-11-26: read-only, on production, with the lineup list
 "Friction/2026/Bound by Noise" (2+ stars, unrated included, sorted by release date). Its first
 rows mix label releases ("Kut Uptempo (Extended Mix)", "Summoning Ritual (Original Mix)"),
-SoundCloud downloads and a SoundCloud bootleg ("THE DEVIL (ijgenweis Bootleg)"). Teun asked to build
+SoundCloud downloads and a SoundCloud bootleg ("THE DEVIL (ijgenweis Bootleg)"). The curator asked to build
 and release at once, so the first export of that list after the release is the measurement. Its
 report gives the counts per source, and they set the thresholds in the technical design.
 

@@ -272,7 +272,7 @@ frontend change through its bundled web build, which needs a `versionCode` bump 
 ## Measurement
 
 Decided on 2026-11-26: on production, read-only, with the lineup list "Friction/2026/Bound by
-Noise" (2+ stars, unrated included, sorted by release date). Teun then asked to build and release
+Noise" (2+ stars, unrated included, sorted by release date). The curator then asked to build and release
 at once, so the measurement is the first export of that list after the release: the report's counts
 per source (`label`, `soundcloud`, `youtube`) set `MATCH_MIN` and `REVIEW_MIN`. Until then they keep
 their first values.

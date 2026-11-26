@@ -18,7 +18,7 @@ from services.music_manager.routers import spotify as router_module
 from services.music_manager.routers.users import verify_api_key
 from services.music_manager.spotify import accounts
 
-USER = {'status': 'ok', 'type': 'user', 'user': {'id': 7, 'username': 'teun', 'server_user_id': '5'}}
+USER = {'status': 'ok', 'type': 'user', 'user': {'id': 7, 'username': 'listener', 'server_user_id': '5'}}
 
 
 @pytest.fixture

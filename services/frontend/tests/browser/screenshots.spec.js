@@ -38,12 +38,12 @@ const FIXED_TIME = new Date("2026-06-15T12:00:00+02:00");
 // uptime, scanner's timestamps, events) would go stale on every release and
 // prove nothing about layout, and the `kind:argument` views need an id the
 // fixture does not promise. Each entry is a path, the file name it is stored
-// under, and optionally the one layout it exists in: `/browse` is the phone's
-// middle tab and renders nothing on the desktop (`App.svelte` wraps it in
-// `md:hidden`), and `/search` is that same grid under its old URL.
+// under, and optionally the one layout it exists in. `/browse` is the phone's
+// middle tab and the desktop's Bibliotheek page, the same tile grid in both;
+// `/search` is that grid under its old URL.
 const ROUTES = [
   { path: "/", name: "home" },
-  { path: "/browse", name: "browse", only: "phone" },
+  { path: "/browse", name: "browse" },
   { path: "/favorites", name: "favorites" },
   { path: "/songs", name: "songs" },
   // An empty state for now: the fixture track is a few seconds long and a

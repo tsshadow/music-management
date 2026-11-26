@@ -55,8 +55,7 @@ test as failed (orange job), and the same pull script brings it in.
 
 ## What is and is not covered
 
-Nineteen routes, viewport only, one of them (`/browse`) phone-only because the desktop renders
-nothing there. Views that show live data — the management overview's version, the
+Nineteen routes, viewport only, in both layouts. Views that show live data — the management overview's version, the
 health tab's uptime, the scanner's timestamps, events — are left out: they would go stale on every
 release and say nothing about layout. Argument views (`/album/<id>`, `/artist/<name>`) need an id
 the fixture set does not promise and are left out for the same reason. The stack holds a single

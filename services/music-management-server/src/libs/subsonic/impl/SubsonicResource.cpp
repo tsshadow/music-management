@@ -22,6 +22,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <typeinfo>
 #include <unordered_map>
 
 #include <Wt/Dbo/Exception.h>
@@ -30,6 +31,7 @@
 #include "core/EnumSet.hpp"
 #include "core/IConfig.hpp"
 #include "core/ILogger.hpp"
+#include "core/IResourceHandler.hpp"
 #include "core/ITraceLogger.hpp"
 #include "core/LiteralString.hpp"
 #include "core/Md5.hpp"
@@ -366,6 +368,22 @@ namespace lms::api::subsonic
 
             // So if an Error is thrown and NOT caught by them, it ends up here.
             // Let's just use the upstream logging.
+        }
+    }
+
+    void SubsonicResource::handleAbort(const Wt::Http::Request& request)
+    {
+        // A continuation here holds a stream or transcode handler, or the State of a request
+        // proxied to MuMa (core/http/ProxyContinuation). Only the first kind has something
+        // to close, and casting the second would throw.
+        if (Wt::Http::ResponseContinuation * continuation{ request.continuation() })
+        {
+            const auto data{ continuation->data() };
+            if (data.type() != typeid(std::shared_ptr<core::IResourceHandler>))
+                return;
+
+            if (auto handler{ Wt::cpp17::any_cast<std::shared_ptr<core::IResourceHandler>>(data) })
+                handler->abort();
         }
     }
 

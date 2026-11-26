@@ -31,7 +31,7 @@ namespace lms::scanner
 {
     std::size_t runScanSteps(std::vector<std::unique_ptr<IScanStep>>& steps,
                              ScanContext& context,
-                             const bool& interrupted,
+                             const std::atomic<bool>& interrupted,
                              const std::function<void(const ScanStepStats&)>& notifyProgress,
                              std::size_t startIndex,
                              const std::function<void()>& betweenSteps)
@@ -82,7 +82,7 @@ namespace lms::scanner
     std::optional<ScanContext> runPriorityPass(std::vector<std::unique_ptr<IScanStep>>& steps,
                                                PriorityFolderQueue& queue,
                                                PriorityFolderQueue::Clock::time_point now,
-                                               const bool& interrupted)
+                                               const std::atomic<bool>& interrupted)
     {
         std::vector<std::filesystem::path> folders{ queue.takeDue(now, PriorityFolderQueue::Moment::DuringLibraryScan, maxFoldersPerPriorityPass) };
         if (folders.empty())

@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -47,7 +48,7 @@ namespace lms::scanner
     // folders MuMa announced through (bug report 126). It does not run after the last step.
     std::size_t runScanSteps(std::vector<std::unique_ptr<IScanStep>>& steps,
                              ScanContext& context,
-                             const bool& interrupted,
+                             const std::atomic<bool>& interrupted,
                              const std::function<void(const ScanStepStats&)>& notifyProgress,
                              std::size_t startIndex = 0,
                              const std::function<void()>& betweenSteps = {});
@@ -69,5 +70,5 @@ namespace lms::scanner
     std::optional<ScanContext> runPriorityPass(std::vector<std::unique_ptr<IScanStep>>& steps,
                                                PriorityFolderQueue& queue,
                                                PriorityFolderQueue::Clock::time_point now,
-                                               const bool& interrupted);
+                                               const std::atomic<bool>& interrupted);
 } // namespace lms::scanner

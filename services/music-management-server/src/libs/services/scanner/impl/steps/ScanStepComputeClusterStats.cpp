@@ -105,7 +105,7 @@ namespace lms::scanner
 
         // Recomputes the counts of `clusterIds` in one read transaction and returns those that
         // moved. Each cluster looked at adds one to `processedCount`.
-        std::vector<ClusterStats> computeChangedStats(db::Session& dbSession, std::span<const db::ClusterId> clusterIds, const bool& abortScan, std::size_t& processedCount)
+        std::vector<ClusterStats> computeChangedStats(db::Session& dbSession, std::span<const db::ClusterId> clusterIds, const std::atomic<bool>& abortScan, std::size_t& processedCount)
         {
             std::vector<ClusterStats> changedStats;
             auto transaction{ dbSession.createReadTransaction() };

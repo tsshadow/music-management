@@ -173,7 +173,7 @@ namespace lms::scanner::tests
             {
                 core::Service<core::IConfig> config{ std::make_unique<ReleaseImageTestConfig>(configValues) };
 
-                bool abortScan{};
+                std::atomic<bool> abortScan{};
                 FileScanners fileScanners;
                 const std::filesystem::path cachePath{ "/tmp" };
                 ScanStepBase::InitParams params{

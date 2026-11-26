@@ -545,6 +545,35 @@ def test_create_playlist_accepts_the_song_ids_in_a_post_body(admin_credentials, 
         _subsonic_get("deletePlaylist.view", username, password, id=created[0]["id"])
 
 
+def _playlist_is_public(username, password, playlist_id):
+    resp = _subsonic_get("getPlaylist.view", username, password, id=playlist_id)
+    assert resp.json()["subsonic-response"]["status"] == "ok", resp.text[:500]
+    return resp.json()["subsonic-response"]["playlist"]["public"]
+
+
+# updatePlaylist used to test whether `public` was sent, not its value (upstream LMS fdd58486):
+# `public=false` shared the playlist, and an update without `public` (the web player's song
+# removal) unshared it.
+def test_update_playlist_keeps_or_sets_the_visibility_it_is_asked(admin_credentials, media_library):
+    username, password = admin_credentials
+    song_id, _ = _fixture_song_path(username, password)
+    resp = _subsonic_get("createPlaylist.view", username, password, name="ci-contract-visibility", songId=song_id)
+    playlist_id = resp.json()["subsonic-response"]["playlist"]["id"]
+    try:
+        _subsonic_get("updatePlaylist.view", username, password, playlistId=playlist_id, public="true")
+        assert _playlist_is_public(username, password, playlist_id) is True
+
+        _subsonic_get(
+            "updatePlaylist.view", username, password, playlistId=playlist_id, name="ci-contract-visibility-renamed"
+        )
+        assert _playlist_is_public(username, password, playlist_id) is True
+
+        _subsonic_get("updatePlaylist.view", username, password, playlistId=playlist_id, public="false")
+        assert _playlist_is_public(username, password, playlist_id) is False
+    finally:
+        _subsonic_get("deletePlaylist.view", username, password, id=playlist_id)
+
+
 def _token_params(username, token, salt):
     """The Subsonic salted-token credentials: `t = md5(token + salt)`, as LMS checks them."""
     import hashlib

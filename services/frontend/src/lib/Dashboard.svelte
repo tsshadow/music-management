@@ -27,6 +27,8 @@
   import WrappedHomeTile from './wrapped/WrappedHomeTile.svelte';
   import { localDateString, memoryCount, memoryHeading, parseMemoryGroups } from './memories.js';
   import { fetchSpotifyTracksPage, spotifyTracksContinuation } from './trackPages.js';
+  import SpotifyExportButton from './SpotifyExportButton.svelte';
+  import { canonicalDefinition, collectListTrackIds } from './spotifyExport.js';
   import { fetchFirstTrackPage, fetchListPage, firstTrackPageSize, listKey, prefetchTrackList, topUpTrackPage, trackListCache, trackListKey } from './trackListCache.js';
   import SectionState from './loading/SectionState.svelte';
   import LabelChannels from './LabelChannels.svelte';
@@ -695,6 +697,38 @@
     return sortKey ? `${base} · ${$t(sortKey)}` : base;
   });
 
+  /**
+   * The song list on screen as a Spotify export (docs/designs/spotify-playlist-export/): its query
+   * without paging, keys sorted, and the list's title as the default playlist name -- the lineup
+   * path for a lineup ("Friction/2026/Bound by Noise"). A podcast is not offered: every episode is
+   * a form the export never searches.
+   */
+  const spotifyList = $derived.by(() => {
+    const view = activeView;
+    const isList = view === 'songs' || view === 'sets' || view.startsWith('search:')
+      || ['genre:', 'label:', 'festival:', 'year:', 'lineup:'].some((prefix) => view.startsWith(prefix));
+    if (!isList) return null;
+    const definition = canonicalDefinition(trackQueryParams());
+    let name = viewArgument(view);
+    if (view === 'songs' || view === 'sets') name = listSourceName ?? '';
+    else if (view.startsWith('search:')) {
+      name = $viewMode === 'sets'
+        ? $t('dashboard.searchResultsSets', { query: name })
+        : $t('dashboard.searchResultsTracks', { query: name });
+    }
+    return { definition, ref: JSON.stringify(definition), name };
+  });
+
+  /**
+   * Pages through the whole list on screen for the export, versions folded as the page folds them.
+   *
+   * @param {(count: number) => void} onProgress
+   * @returns {Promise<string[]>} The LMS track ids in the page's order.
+   */
+  function collectSpotifyList(onProgress) {
+    return collectListTrackIds(trackQueryParams(), { dedupe: $deduplicateEnabled, onProgress });
+  }
+
   /** "Random Uptempo Hardcore", "Recent Hardstyle (2024)": the sort word first, as the old tiles were named. */
   function defaultPresetName() {
     const argument = viewArgument(activeView);
@@ -1214,9 +1248,17 @@
               </button>
             {/if}
         </h2>
+        <div class="flex items-start gap-2">
+        <div class="flex-1 min-w-0">
         {#if FilterBar}
           <FilterBar view="songs" bind:genre={currentGenre} bind:sort={currentSort} bind:year={currentYear} bind:search={currentTrackSearch} bind:minRating={currentMinRating} bind:includeUnrated={includeUnrated} bind:minQuality={currentMinQuality} bind:form={currentForm} showForm={$viewMode === 'sets'} showGenre={!activeView.startsWith('genre:') && !activeView.startsWith('label:') && !activeView.startsWith('podcast:')} showYear={!activeView.startsWith('year:')} onchange={handleFilterChange} />
         {/if}
+        </div>
+        {#if spotifyList && !activeView.startsWith('podcast:')}
+          <!-- At the end of the filter bar, by itself: the export takes the list with these filters. -->
+          <SpotifyExportButton source="list" ref={spotifyList.ref} name={spotifyList.name} definition={spotifyList.definition} collectTracks={collectSpotifyList} />
+        {/if}
+        </div>
     </div>
     {#if activeView.startsWith('label:')}
       <!-- The channels linked to this label, as a section of its own (issue #122). -->
@@ -1586,6 +1628,11 @@
           <span class="text-muma-spotify-text text-sm font-normal flex items-center gap-2" data-testid="search-pending">
             <Throbber label={$t('search.searching')} />
             <span class="hidden sm:inline">{$t('search.searching')}</span>
+          </span>
+        {/if}
+        {#if spotifyList && tracks.length > 0}
+          <span class="ml-auto text-base font-normal">
+            <SpotifyExportButton source="list" ref={spotifyList.ref} name={spotifyList.name} definition={spotifyList.definition} collectTracks={collectSpotifyList} />
           </span>
         {/if}
       </h2>

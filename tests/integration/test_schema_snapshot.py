@@ -37,6 +37,14 @@ ONLY_ON_PRODUCTION: dict[str, str] = {}
 # next deploy's reconcile adds, or one a script in tools/ adds.
 ONLY_ON_FRESH: dict[str, str] = {}
 
+# Whole tables the code declares and production does not have yet, each with its reason. The next
+# deploy's reconcile creates them; refresh the snapshot after it and remove them here.
+NEW_TABLES = {
+    'user_spotify_accounts': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
+    'spotify_track_matches': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
+    'spotify_playlist_exports': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
+}
+
 
 def _production_lines() -> set[str]:
     return {line for line in SNAPSHOT.read_text(encoding='utf-8').splitlines() if line}
@@ -48,6 +56,11 @@ def _dropped(line: str) -> bool:
     return table in DROPPED_TABLES or (kind == 'C' and (table, rest[0]) in DROPPED_COLUMNS)
 
 
+def _new_table(line: str) -> bool:
+    """True for a line of a table the next deploy creates."""
+    return line.split('\t')[1] in NEW_TABLES
+
+
 def test_a_fresh_database_equals_the_production_snapshot(fresh_schema):
     """Every difference is either listed above with its reason, or a fault."""
     fresh = set(schema_reconcile.snapshot_lines(fresh_schema))
@@ -55,7 +68,7 @@ def test_a_fresh_database_equals_the_production_snapshot(fresh_schema):
     only_production = sorted(
         line for line in production - fresh if line not in ONLY_ON_PRODUCTION and not _dropped(line)
     )
-    only_fresh = sorted(fresh - production - set(ONLY_ON_FRESH))
+    only_fresh = sorted(line for line in fresh - production - set(ONLY_ON_FRESH) if not _new_table(line))
     assert not only_production and not only_fresh, (
         'schema differs from tests/integration/schema/production.tsv\n'
         + ''.join(f'  only on production: {line}\n' for line in only_production)
@@ -70,6 +83,7 @@ def test_every_listed_difference_still_exists(fresh_schema):
     differing = production - fresh
     stale = sorted(set(ONLY_ON_PRODUCTION) - differing) + sorted(set(ONLY_ON_FRESH) - (fresh - production))
     stale += sorted(t for t in DROPPED_TABLES if not any(line.split('\t')[1] == t for line in differing))
+    stale += sorted(t for t in NEW_TABLES if not any(line.split('\t')[1] == t for line in fresh - production))
     stale += sorted(
         f'{t}.{c}' for t, c in DROPPED_COLUMNS if not any(line.startswith(f'C\t{t}\t{c}\t') for line in differing)
     )

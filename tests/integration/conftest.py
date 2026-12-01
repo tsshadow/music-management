@@ -185,6 +185,7 @@ def api(db, monkeypatch):
         'services.music_manager.routers.feeds',
         'services.music_manager.routers.songs',
         'services.music_manager.routers.reconcile',
+        'services.music_manager.routers.spotify',
     ):
         module = __import__(module_name, fromlist=['get_db_connection'])
         if hasattr(module, 'get_db_connection'):

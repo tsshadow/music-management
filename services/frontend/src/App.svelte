@@ -37,6 +37,7 @@
   import { allSteps, isUpdateRun, pendingSteps } from './lib/setup.js';
   import { recordPlace } from './lib/recentPlaces.js';
   import { startQueue, saveTracksAsPlaylist } from './lib/queue.js';
+  import { consumeSpotifyReturn, spotifyReturn } from './lib/spotifyExport.js';
 
   const hours = new Date().getHours();
   const greetingKey = hours < 12 ? 'greeting.morning' : hours < 18 ? 'greeting.afternoon' : 'greeting.evening';
@@ -222,6 +223,17 @@
     };
     updateMobile();
     window.addEventListener('resize', updateMobile);
+
+    // Back from the Spotify sign-in (docs/designs/spotify-playlist-export/): say how it went once,
+    // and drop the word from the address so a reload does not say it again.
+    const spotifyStatus = consumeSpotifyReturn();
+    if (spotifyStatus) {
+      spotifyReturn.set(spotifyStatus);
+      const message = $t(`spotifyExport.return.${spotifyStatus}`);
+      if (spotifyStatus === 'connected') notify.success(message);
+      else if (spotifyStatus === 'cancelled') notify.info(message);
+      else notify.error(message);
+    }
 
     if (!get(signedIn)) {
         activeView.set('login');

@@ -1,14 +1,24 @@
 <script>
   import { t } from './i18n/index.js';
   import { untrack } from 'svelte';
-  import { currentPlaylist, authParams, currentTrack, playerState, restUrl } from './store.js';
+  import { currentPlaylist, authParams, credentials, currentTrack, playerState, restUrl } from './store.js';
   import { listOf, subsonicJson } from './subsonic.js';
   import TrackList from './TrackList.svelte';
   import { recordPlace } from './recentPlaces.js';
   import { startQueue } from './queue.js';
+  import SpotifyExportButton from './SpotifyExportButton.svelte';
 
   const { onnavigate } = $props();
   let tracks = $state([]);
+
+  // Someone else's private playlist gets no Spotify button: the export would answer 403.
+  const canExport = $derived.by(() => {
+    const playlist = $currentPlaylist;
+    if (!playlist?.id) return false;
+    const owner = String(playlist.owner ?? '').toLowerCase();
+    const me = String($credentials?.username ?? '').toLowerCase();
+    return !owner || owner === me || playlist.public === true || String(playlist.public) === 'true';
+  });
 
   /**
    * Fetches the tracks for a specific playlist.
@@ -103,6 +113,9 @@
          >
            <span class="text-2xl ml-1">▶</span>
          </button>
+         {#if canExport}
+           <SpotifyExportButton source="lms" ref={String($currentPlaylist.id)} name={$currentPlaylist.name} />
+         {/if}
          <button class="text-muma-spotify-text hover:text-white text-3xl transition cursor-pointer bg-transparent border-none">❤</button>
          <button class="text-muma-spotify-text hover:text-white text-3xl transition cursor-pointer bg-transparent border-none">···</button>
        </div>

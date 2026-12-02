@@ -11,6 +11,26 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.104.0 (2026-12-02)
+
+- Filter the artists by genre and label, and see in the sets view only the artists with a set.
+- Each artist shows how many tracks and releases it has, and a tag when it is not yet approved.
+
+- **The MuMa logo at the top of the sidebar always goes to Home,** also from Beheer and
+  Instellingen, so the separate "Terug" button there is gone.
+
+- **Beheer > Downloaders is now Beheer > Bronnen**: one page per source with accounts, completeness,
+  links, timing and a "Nu checken" button that starts a download of one account right away.
+- **Telegram channels are managed in the interface**, and SoundCloud accounts can be paused.
+
+- Song lists in the web player: sort by clicking a column heading, drag a column wider, and choose
+  your columns with the gear at the right of the header.
+
+- A playlist no longer turns public or private by itself when you edit it.
+- A stream you stop no longer leaves an open file or transcoder on the server.
+- Smaller fixes from LMS itself: the scanner, zip downloads, starred artists per music folder and
+  album lists sorted by sort name.
+
 ## Global Version 0.103.0 (2026-11-26)
 
 - Export to Spotify: a playlist, a dynamic playlist or a song list such as a festival lineup with

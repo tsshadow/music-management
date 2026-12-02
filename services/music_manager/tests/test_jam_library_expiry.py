@@ -106,26 +106,52 @@ def make_lms_db(tmp_path, absolute_path):
     return str(path)
 
 
-def test_the_lms_id_comes_from_the_file_path_in_lms_db(tmp_path):
+def test_the_lms_id_is_the_subsonic_id_of_the_row_for_the_file_path(tmp_path):
+    # The Subsonic API of LMS knows a track as `tr-<row id>`; the bare row id makes the host
+    # device fail on stream, which is how a guest's song broke on "next".
     file_path = '/mnt/music/Labels/Example/song.flac'
     db = make_lms_db(tmp_path, server_candidate_paths(file_path)[0])
-    assert library.lms_track_id(file_path, targets=lambda: [(db, 'stable')]) == '812'
+    assert library.lms_track_ids(file_path, targets=lambda: [(db, 'stable')]) == ['tr-812']
 
 
 def test_a_file_lms_does_not_know_has_no_lms_id(tmp_path):
     db = make_lms_db(tmp_path, '/music/other.flac')
-    assert library.lms_track_id('/mnt/music/x.flac', targets=lambda: [(db, 'stable')]) is None
-    assert library.lms_track_id(None) is None
+    assert library.lms_track_ids('/mnt/music/x.flac', targets=lambda: [(db, 'stable')]) == []
+    assert library.lms_track_ids(None) == []
 
 
 def test_a_missing_lms_db_is_skipped(tmp_path):
-    assert library.lms_track_id('/mnt/music/x.flac', targets=lambda: [(str(tmp_path / 'none.db'), 's')]) is None
+    assert library.lms_track_ids('/mnt/music/x.flac', targets=lambda: [(str(tmp_path / 'none.db'), 's')]) == []
 
 
 def test_a_song_lms_does_not_have_is_not_playable():
     found = {'id': 1, 'track_uid': 'u', 'title': 'T', 'artist': 'A', 'duration_secs': 100, 'file_path': '/mnt/music/x'}
-    with patch.object(library, 'track', return_value=found), patch.object(library, 'lms_track_id', return_value=None):
+    with patch.object(library, 'track', return_value=found), patch.object(library, 'lms_track_ids', return_value=[]):
         assert library.playable_song(MagicMock(), 'u') is None
+
+
+def test_the_id_that_lms_confirms_wins_over_an_id_of_another_server():
+    found = {'id': 1, 'track_uid': 'u', 'title': 'T', 'artist': 'A', 'duration_secs': 100, 'file_path': '/mnt/music/x'}
+    with (
+        patch.object(library, 'track', return_value=found),
+        patch.object(library, 'lms_track_ids', return_value=['tr-5', 'tr-812']),
+        patch.object(library, 'lms_song', side_effect=lambda i: {'title': 'Real'} if i == 'tr-812' else None),
+    ):
+        song = library.playable_song(MagicMock(), 'u')
+    assert song['lms_track_id'] == 'tr-812'
+    assert song['title'] == 'Real'
+
+
+def test_without_an_answer_from_lms_the_first_id_is_used():
+    found = {'id': 1, 'track_uid': 'u', 'title': 'T', 'artist': 'A', 'duration_secs': 100, 'file_path': '/mnt/music/x'}
+    with (
+        patch.object(library, 'track', return_value=found),
+        patch.object(library, 'lms_track_ids', return_value=['tr-5', 'tr-812']),
+        patch.object(library, 'lms_song', return_value=None),
+    ):
+        song = library.playable_song(MagicMock(), 'u')
+    assert song['lms_track_id'] == 'tr-5'
+    assert song['title'] == 'T'
 
 
 def test_a_playable_song_prefers_the_lms_fields():
@@ -133,12 +159,12 @@ def test_a_playable_song_prefers_the_lms_fields():
     subsonic = {'title': 'LMS title', 'artist': 'LMS artist', 'album': 'Album', 'duration': 101, 'coverArt': 'mf-1'}
     with (
         patch.object(library, 'track', return_value=found),
-        patch.object(library, 'lms_track_id', return_value='812'),
+        patch.object(library, 'lms_track_ids', return_value=['tr-812']),
         patch.object(library, 'lms_song', return_value=subsonic),
     ):
         song = library.playable_song(MagicMock(), 'u')
     assert song == {
-        'lms_track_id': '812',
+        'lms_track_id': 'tr-812',
         'track_uid': 'u',
         'title': 'LMS title',
         'artist': 'LMS artist',

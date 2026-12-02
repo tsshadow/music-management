@@ -195,11 +195,17 @@ def _default_targets() -> list[tuple[str, str]]:
     return lms_db_targets()
 
 
-def lms_track_id(file_path: str | None, targets: Callable[[], list[tuple[str, str]]] = _default_targets) -> str | None:
-    """The LMS track id of the file, from the first `lms.db` that has it, else None."""
+def subsonic_track_id(lms_row_id: Any) -> str:
+    """The Subsonic id of an LMS track row: LMS answers `tr-<id>`, never the bare row id."""
+    return f'tr-{lms_row_id}'
+
+
+def lms_track_ids(file_path: str | None, targets: Callable[[], list[tuple[str, str]]] = _default_targets) -> list[str]:
+    """The Subsonic ids of the file, one per `lms.db` that has it, in the order of `targets`."""
     if not file_path:
-        return None
+        return []
     candidates = server_candidate_paths(file_path)
+    found: list[str] = []
     for path, _source in targets():
         try:
             connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5)
@@ -209,12 +215,32 @@ def lms_track_id(file_path: str | None, targets: Callable[[], list[tuple[str, st
             for candidate in candidates:
                 row = connection.execute('SELECT id FROM track WHERE absolute_file_path = ?', (candidate,)).fetchone()
                 if row:
-                    return str(row[0])
+                    subsonic_id = subsonic_track_id(row[0])
+                    if subsonic_id not in found:
+                        found.append(subsonic_id)
+                    break
         except sqlite3.Error as exc:
             logger.warning('jam: reading %s failed: %s', path, exc)
         finally:
             connection.close()
-    return None
+    return found
+
+
+def _confirmed_song(file_path: str | None) -> tuple[str, dict[str, Any]] | None:
+    """The first Subsonic id of the file that the LMS this process talks to knows, with its song.
+
+    With more than one `lms.db` the directory order decides which comes first, and an id of another
+    server makes the host device fail on `stream`. When LMS confirms none (unreachable, or not
+    configured), the first id is used with no song, as before.
+    """
+    ids = lms_track_ids(file_path)
+    if not ids:
+        return None
+    for subsonic_id in ids:
+        song = lms_song(subsonic_id)
+        if song:
+            return subsonic_id, song
+    return ids[0], {}
 
 
 def _params(**extra: Any) -> dict[str, Any]:
@@ -242,10 +268,10 @@ def playable_song(cursor: Any, track_uid: str) -> dict[str, Any] | None:
     found = track(cursor, track_uid)
     if not found:
         return None
-    lms_id = lms_track_id(found.get('file_path'))
-    if not lms_id:
+    confirmed = _confirmed_song(found.get('file_path'))
+    if not confirmed:
         return None
-    subsonic = lms_song(lms_id) or {}
+    lms_id, subsonic = confirmed
     return {
         'lms_track_id': lms_id,
         'track_uid': found['track_uid'],
@@ -260,11 +286,10 @@ def playable_song(cursor: Any, track_uid: str) -> dict[str, Any] | None:
 def cover_art_of_track(cursor: Any, track_uid: str) -> str | None:
     """The Subsonic coverArt id of a library song, through its LMS track."""
     found = track(cursor, track_uid)
-    lms_id = lms_track_id(found.get('file_path')) if found else None
-    if not lms_id:
+    confirmed = _confirmed_song(found.get('file_path')) if found else None
+    if not confirmed:
         return None
-    song = lms_song(lms_id)
-    cover = song.get('coverArt') if song else None
+    cover = confirmed[1].get('coverArt')
     return str(cover) if cover else None
 
 

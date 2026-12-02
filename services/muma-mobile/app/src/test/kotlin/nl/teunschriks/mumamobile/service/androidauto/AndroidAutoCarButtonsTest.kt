@@ -20,6 +20,8 @@ import io.mockk.slot
 import io.mockk.verify
 import nl.teunschriks.mumamobile.R
 import nl.teunschriks.mumamobile.service.PlaybackService
+import nl.teunschriks.mumamobile.service.jam.JamController
+import nl.teunschriks.mumamobile.service.jam.JamSnapshot
 import org.amshove.kluent.shouldBeEqualTo
 import org.amshove.kluent.shouldBeLessOrEqualTo
 import org.amshove.kluent.shouldContain
@@ -52,7 +54,9 @@ class AndroidAutoCarButtonsTest {
         CommandButton.ICON_REPEAT_OFF,
         CommandButton.ICON_REPEAT_ONE,
         CommandButton.ICON_REPEAT_ALL,
-        CommandButton.ICON_FEED
+        CommandButton.ICON_FEED,
+        CommandButton.ICON_SHARE,
+        CommandButton.ICON_BLOCK
     )
 
     private fun player(repeatMode: Int, items: Int): Player {
@@ -85,13 +89,29 @@ class AndroidAutoCarButtonsTest {
     private fun actions(buttons: List<CommandButton>) = buttons.map { it.sessionCommand?.customAction }
 
     @Test
-    fun `the car gets rating, shuffle, repeat and news in that order`() {
+    fun `the car gets rating, shuffle, repeat, news and jam in that order`() {
         actions(carButtons()) shouldBeEqualTo listOf(
             PlaybackService.CUSTOM_COMMAND_CYCLE_RATING,
             PlaybackService.CUSTOM_COMMAND_SHUFFLE,
             PlaybackService.CUSTOM_COMMAND_REPEAT_MODE,
-            PlaybackService.CUSTOM_COMMAND_PLAY_NEWS
+            PlaybackService.CUSTOM_COMMAND_PLAY_NEWS,
+            PlaybackService.CUSTOM_COMMAND_JAM_TOGGLE
         )
+    }
+
+    @Test
+    fun `the jam button starts a jam, and ends the one that runs`() {
+        val jamButton = { carButtons().last() }
+        JamController.current.onNext(JamSnapshot.NONE)
+        jamButton().icon shouldBeEqualTo CommandButton.ICON_SHARE
+
+        JamController.current.onNext(JamSnapshot(active = true, jamId = "j1", pin = "482913"))
+        try {
+            jamButton().icon shouldBeEqualTo CommandButton.ICON_BLOCK
+            jamButton().sessionCommand?.customAction shouldBeEqualTo PlaybackService.CUSTOM_COMMAND_JAM_TOGGLE
+        } finally {
+            JamController.current.onNext(JamSnapshot.NONE)
+        }
     }
 
     @Test
@@ -122,13 +142,13 @@ class AndroidAutoCarButtonsTest {
         val granted = sessionCommandsFor(handler.allCustomCommands)
 
         CarButtonsDiagnostics.describeGrants(carButtons(), granted) shouldBeEqualTo
-            "CYCLE_RATING, SHUFFLE, REPEAT_MODE, PLAY_NEWS (missing: none)"
+            "CYCLE_RATING, SHUFFLE, REPEAT_MODE, PLAY_NEWS, toggle (missing: none)"
     }
 
     @Test
     fun `a missing grant is named in the log`() {
         CarButtonsDiagnostics.describeGrants(carButtons(), SessionCommands.EMPTY) shouldBeEqualTo
-            "none (missing: CYCLE_RATING, SHUFFLE, REPEAT_MODE, PLAY_NEWS)"
+            "none (missing: CYCLE_RATING, SHUFFLE, REPEAT_MODE, PLAY_NEWS, toggle)"
         CarButtonsDiagnostics.describeGrants(carButtons(), null) shouldBeEqualTo "unknown"
     }
 
@@ -141,7 +161,8 @@ class AndroidAutoCarButtonsTest {
         actions(before) shouldBeEqualTo listOf(
             PlaybackService.CUSTOM_COMMAND_CYCLE_RATING,
             PlaybackService.CUSTOM_COMMAND_REPEAT_MODE,
-            PlaybackService.CUSTOM_COMMAND_PLAY_NEWS
+            PlaybackService.CUSTOM_COMMAND_PLAY_NEWS,
+            PlaybackService.CUSTOM_COMMAND_JAM_TOGGLE
         )
 
         val after = published(handler, sessionFor(player(Player.REPEAT_MODE_ALL, items = 20), current = before))

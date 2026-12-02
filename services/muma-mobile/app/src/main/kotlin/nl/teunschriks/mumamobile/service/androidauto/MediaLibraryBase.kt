@@ -120,6 +120,12 @@ abstract class MediaLibraryBase protected constructor() {
         // the app for; Songs and Sets are the phone's Browse grid per mode; Library is the part
         // that does not depend on the mode.
         internal const val MEDIA_START_ID = "MEDIA_START_ID"
+
+        // The running jam, above the four tabs while one runs (docs/designs/jam/): its code and
+        // the address a guest types. Browsable, as Android Auto draws root children as tabs only
+        // when all of them are browsable; it holds one row with the guest count.
+        internal const val MEDIA_JAM_ID = "MEDIA_JAM_ID"
+        internal const val MEDIA_JAM_INFO_ID = "MEDIA_JAM_INFO_ID"
         internal const val MEDIA_SONGS_ID = "MEDIA_SONGS_ID"
         internal const val MEDIA_SETS_ID = "MEDIA_SETS_ID"
         internal const val MEDIA_FAVORITE_GENRES_SETS_ID = "MEDIA_FAVORITE_GENRES_SETS_ID"

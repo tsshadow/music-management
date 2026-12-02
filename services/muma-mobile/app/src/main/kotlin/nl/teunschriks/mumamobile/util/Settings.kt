@@ -86,6 +86,15 @@ object Settings {
     /** The live stations the listener marked in the web layer. The car lists them first. */
     var favoriteStations by StringSetting("favorite_stations", "")
 
+    // The jam this device hosts (service/jam/JamStore.kt). The device id is random per install and
+    // never leaves the device except as the jam's host id.
+    var jamDeviceId by StringSetting("jam_device_id", "")
+    var jamId by StringSetting("jam_id", "")
+    var jamLastSeq by StringSetting("jam_last_seq", "0")
+
+    // "token" in the key: the address holds the invite token, and the settings dump masks it.
+    var jamQrUrl by StringSetting("jam_qr_token_url", "")
+
     // One mode per home section. Stored as the HomeSectionMode name; everything that reads them
     // goes through HomeLayoutSettings, which is what turns an unwritten or hand-edited value into
     // something renderable. Memories' old on/off checkbox is still read as a fallback there.

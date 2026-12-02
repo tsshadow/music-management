@@ -25,9 +25,13 @@ import nl.teunschriks.mumamobile.service.CachedMusicService
 import nl.teunschriks.mumamobile.service.KnownRating
 import nl.teunschriks.mumamobile.service.MediaPlayerManager
 import nl.teunschriks.mumamobile.service.MusicServiceFactory
+import nl.teunschriks.mumamobile.service.PlaybackService
 import nl.teunschriks.mumamobile.service.QueueRatings
 import nl.teunschriks.mumamobile.service.RxBus
 import nl.teunschriks.mumamobile.service.androidauto.StationOrder
+import nl.teunschriks.mumamobile.service.jam.JamController
+import nl.teunschriks.mumamobile.service.jam.JamOutcome
+import nl.teunschriks.mumamobile.service.jam.JamSnapshot
 import nl.teunschriks.mumamobile.service.plusAssign
 import nl.teunschriks.mumamobile.service.writeRatingToRoom
 import nl.teunschriks.mumamobile.util.MAX_STARS
@@ -143,6 +147,11 @@ class MumaPlayerPlugin :
                 notifyState(EVENT_ERROR, JSObject().put("code", error.code).put("message", error.message))
             },
             { Timber.w(it, "player error stream failed") }
+        )
+        // Skips the first value: the web module asks jamState() when it starts.
+        subscriptions += JamController.current.skip(1).subscribe(
+            { jam -> onMain { notifyListeners(EVENT_JAM_CHANGED, jamWire(jam)) } },
+            { Timber.w(it, "jam stream failed") }
         )
         main.postDelayed(ticker, TICK_INTERVAL_MS)
     }
@@ -522,6 +531,58 @@ class MumaPlayerPlugin :
     @PluginMethod
     fun state(call: PluginCall) = onMain { call.resolve(snapshot()) }
 
+    // ------------------------------------------------------------------- jam
+
+    /** The jam the playback service runs, as the `jamChanged` event sends it. */
+    @PluginMethod
+    fun jamState(call: PluginCall) {
+        call.resolve(jamWire(JamController.current.value ?: JamSnapshot.NONE))
+    }
+
+    /** Starts a jam with the native queue. Optional `guest_playback` (default on). */
+    @PluginMethod
+    fun startJam(call: PluginCall) {
+        val guestPlayback = if (call.data.has("guest_playback")) call.getBoolean("guest_playback") else null
+        runJam(call) { it.start(guestPlayback) }
+    }
+
+    /** Ends the jam; the music plays on. */
+    @PluginMethod
+    fun endJam(call: PluginCall) = runJam(call) { it.end() }
+
+    /** Switches playback control for guests: `{enabled}`. */
+    @PluginMethod
+    fun setJamGuestPlayback(call: PluginCall) {
+        val enabled = call.getBoolean("enabled")
+        if (enabled == null) {
+            call.reject("setJamGuestPlayback needs enabled")
+            return
+        }
+        runJam(call) { it.setGuestPlayback(enabled) }
+    }
+
+    /** A new PIN and QR address; the old ones stop working. */
+    @PluginMethod
+    fun newJamCode(call: PluginCall) = runJam(call) { it.newCode() }
+
+    /**
+     * Runs [action] on the service's jam controller and answers with the jam, or rejects with the
+     * reason as message and code (`already_active`, `no_queue`, `not_active`, `ended`, ...).
+     */
+    private fun runJam(call: PluginCall, action: suspend (JamController) -> JamOutcome) {
+        val controller = PlaybackService.instance?.jamController
+        if (controller == null) {
+            call.reject("the playback service is not running", "no_service")
+            return
+        }
+        calls.runCall(call) { answer ->
+            when (val outcome = action(controller)) {
+                is JamOutcome.Done -> answer.resolve(jamWire(outcome.snapshot))
+                is JamOutcome.Refused -> answer.reject(outcome.reason, outcome.reason)
+            }
+        }
+    }
+
     // ----------------------------------------------------------------- events
 
     private fun onPlayerState(state: RxBus.StateWithTrack) {
@@ -636,6 +697,29 @@ class MumaPlayerPlugin :
             .put("buffering", isBufferingOf(mediaPlayerManager.playbackState, mediaPlayerManager.playWhenReady))
     }
 
+    /** `{active, jam_id, pin, qr_url, guest_playback, guests?}`, the names the web module reads. */
+    private fun jamWire(jam: JamSnapshot): JSObject {
+        val wire = JSObject()
+            .put("active", jam.active)
+            .put("jam_id", jam.jamId)
+            .put("pin", jam.pin)
+            .put("qr_url", jam.qrUrl)
+            .put("guest_playback", jam.guestPlayback)
+        jam.guests?.let { guests ->
+            val list = org.json.JSONArray()
+            guests.forEach { guest ->
+                list.put(
+                    JSObject()
+                        .put("guest_id", guest.guestId)
+                        .put("nickname", guest.nickname)
+                        .put("joined_at", guest.joinedAt)
+                )
+            }
+            wire.put("guests", list)
+        }
+        return wire
+    }
+
     private fun queueSnapshot(): JSObject = JSObject()
         .put("index", mediaPlayerManager.currentMediaItemIndex)
         .put("length", mediaPlayerManager.mediaItemCount)
@@ -657,6 +741,7 @@ class MumaPlayerPlugin :
         const val EVENT_VOLUME_CHANGE = "volumechange"
         const val EVENT_BUFFERING = "buffering"
         const val EVENT_COMMAND = "command"
+        const val EVENT_JAM_CHANGED = "jamChanged"
 
         const val COMMAND_NEXT = "next"
         const val COMMAND_PREVIOUS = "previous"

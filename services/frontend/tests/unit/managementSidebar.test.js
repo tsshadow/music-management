@@ -66,8 +66,9 @@ describe("ManagementSidebar", () => {
     render(ManagementSidebar, { onnavigate: vi.fn() });
 
     await fireEvent.click(screen.getByText("Bronnen"));
+    await fireEvent.click(screen.getByText("SoundCloud"));
 
-    expect(get(activeManagementTab)).toBe("downloaders");
+    expect(get(activeManagementTab)).toBe("sources-soundcloud");
   });
 
   it("every tab an administrator can open has a route", async () => {
@@ -150,11 +151,12 @@ describe("ManagementSidebar", () => {
   });
 
   it("renders a standalone entry as a page row, not a header", async () => {
+    activeManagementTab.set("scanner");
     render(ManagementSidebar, { onnavigate: vi.fn() });
 
-    await fireEvent.click(screen.getByText("Bronnen"));
+    await fireEvent.click(screen.getByText("Overzicht"));
 
-    expect(get(activeManagementTab)).toBe("downloaders");
+    expect(get(activeManagementTab)).toBe("overview");
   });
 
   // Every page in Toegang needs a permission this user does not have, so the header

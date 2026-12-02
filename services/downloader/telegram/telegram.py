@@ -232,8 +232,8 @@ class TelegramDownloader:
         ) as client:
             await self._download_channel(client, channel, limit)
 
-    def run(self, channel: str, limit: int | None = None):
-        """Download the new media of one channel when it is due; a flood wait parks the source."""
+    def run(self, channel: str, limit: int | None = None, force: bool = False):
+        """Download the new media of one channel when it is due, or now with `force`; a flood wait parks the source."""
         if not self.output_folder or not self.api_id or (not self.api_hash):
             logging.warning('Telegram is not configured; skipping run().')
             return
@@ -241,7 +241,7 @@ class TelegramDownloader:
             raise ValueError('Channel must be provided')
         if not self.policy.begin():
             return
-        if not self.policy.due([channel]):
+        if not force and not self.policy.due([channel]):
             logging.info('Telegram channel %s was checked recently; skipping.', channel)
             return
         try:

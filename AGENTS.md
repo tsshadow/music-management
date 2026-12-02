@@ -26,6 +26,13 @@ The system is split into specialized services, each handling a specific part of 
 - **Technology**: Uses `yt-dlp` for SoundCloud/YouTube and a custom Telegram implementation.
 - **Logic**: Downloads tracks, extracts metadata (uploader, title, tags), and passes them to the `tagger` for normalization.
 - **Service**: Managed via `downloader_service.py` with different `--step` flags for each source.
+- **Beheer > Bronnen** (`/api/sources`, `services/music_manager/sources/`): one page per source,
+  generic over the descriptors in `sources/registry.py`. A YouTube channel is one row with audio
+  and video as forms. Pause sets `active` (SoundCloud got the column). Telegram channels live in
+  `downloads_telegram_accounts`; the `telegram_accounts` env var is read only while that table is
+  empty. "Nu checken" inserts a `downloads_check_requests` row that the source's worker claims
+  between rounds, every 15 s (`check_now.py`); a parked source gets 409 in the API and `skipped`
+  in the worker ([docs/designs/sources/](docs/designs/sources/technical.md)).
 
 ### 2. `importer` (`services/importer`)
 - **Purpose**: Processes incoming music from external sources (e.g., label promo pools, manual downloads).

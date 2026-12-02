@@ -1,9 +1,8 @@
 /**
- * Helpers for the downloader Coverage tab.
+ * Formatting helpers for the completeness of a followed account (Beheer > Bronnen).
  *
- * The API hands over one snapshot per channel (held / excluded / remaining over
- * listed) plus the source totals. Filtering and sorting happen here, on the
- * client: 1.100 SoundCloud rows is a list, not a dataset.
+ * The API gives one snapshot per account (held / excluded / remaining over listed);
+ * these turn it into a percentage, an age, the bar widths and the labels.
  */
 
 import { get } from "svelte/store";
@@ -12,56 +11,9 @@ import { t } from "../i18n/index.js";
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
-export const FILTERS = ["backlog", "all", "complete", "uncounted"];
-export const SORTS = ["remaining", "coverage", "name", "lastDownload"];
-
 /** Whether a row has ever been counted by a deep pass. */
 export function isCounted(row) {
   return row && row.listed !== null && row.listed !== undefined;
-}
-
-/** Keep the rows the chosen filter and search term ask for. */
-export function filterAccounts(rows, filter, query = "") {
-  const needle = (query || "").trim().toLowerCase();
-  return (rows || []).filter((row) => {
-    if (
-      needle &&
-      !String(row.account || "")
-        .toLowerCase()
-        .includes(needle)
-    )
-      return false;
-    if (filter === "backlog") return isCounted(row) && Number(row.remaining || 0) > 0;
-    if (filter === "complete") return isCounted(row) && Number(row.remaining || 0) === 0;
-    if (filter === "uncounted") return !isCounted(row);
-    return true;
-  });
-}
-
-/**
- * Order the rows. Uncounted channels always sink to the bottom: whatever the
- * key, a row with no numbers cannot be ranked among rows that have them.
- */
-export function sortAccounts(rows, sort) {
-  const byName = (a, b) =>
-    String(a.account).localeCompare(String(b.account), undefined, { sensitivity: "base" });
-  const keyed = [...(rows || [])];
-  const compare =
-    {
-      remaining: (a, b) => Number(b.remaining || 0) - Number(a.remaining || 0) || byName(a, b),
-      coverage: (a, b) => Number(a.coverage ?? 2) - Number(b.coverage ?? 2) || byName(a, b),
-      name: byName,
-      lastDownload: (a, b) => {
-        const left = a.last_download_at ? Date.parse(a.last_download_at) : 0;
-        const right = b.last_download_at ? Date.parse(b.last_download_at) : 0;
-        return right - left || byName(a, b);
-      },
-    }[sort] || byName;
-  keyed.sort((a, b) => {
-    const counted = Number(isCounted(b)) - Number(isCounted(a));
-    return counted || compare(a, b);
-  });
-  return keyed;
 }
 
 /** `0.3` → `30%`; nothing to say → an em dash. */

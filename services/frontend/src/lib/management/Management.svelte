@@ -4,7 +4,7 @@
   import { RefreshCw } from '@lucide/svelte';
   import { activeManagementTab, isAdmin, mumaApiKey, mumaApiUrl, userPermissions, mumaUser, hasPermission, endLeftoverSharedKeySession, endRejectedSession } from '../store.js';
   import { getHeaders as sharedHeaders, fetchMumaJson, mapWithLimit } from '../mumaApi.js';
-  import { MANAGEMENT_TABS } from '../router.js';
+  import { MANAGEMENT_TABS, canonicalManagementTab } from '../router.js';
 
   // Every tab but Scrobble is its own chunk (lazyViews.js, issue #114): an admin opening
   // Management fetches the tab on screen, not all of them. Scrobble takes two `bind:` props, which
@@ -24,7 +24,7 @@
   // that no longer exists -- a renamed tab, an old bookmark, a typo -- would
   // otherwise render an empty screen with a working sidebar next to it.
   $effect(() => {
-    if (!MANAGEMENT_TABS.includes($activeManagementTab)) activeManagementTab.set('overview');
+    if (!MANAGEMENT_TABS.includes($activeManagementTab)) activeManagementTab.set(canonicalManagementTab($activeManagementTab));
   });
 
   // State (using Svelte 5 runes)
@@ -38,8 +38,6 @@
   let config = $state({ version: '...', phpmyadmin_url: '#' });
   let notes = $state({ release_notes: '', changelog: '' });
   let allNotes = $state({});
-  let accounts = $state([]);
-  let youtubeAccounts = $state([]);
   let latestImports = $state([]);
   let users = $state([]);
   let roles = $state([]);
@@ -84,15 +82,13 @@
     loading = true;
     const headers = getHeaders();
     try {
-      // Fired a few at a time rather than all ten at once: they all reach MuMa
+      // Fired a few at a time rather than all at once: they all reach MuMa
       // through the LMS proxy, which refuses a burst with a 503 instead of
       // queueing it. See MAX_PARALLEL_MUMA_CALLS in lib/mumaApi.js.
-      const [configBody, notesBody, accountsBody, youtubeBody, allNotesBody, importsBody, usersBody, containersBody, activityBody, statsBody] = await mapWithLimit(
+      const [configBody, notesBody, allNotesBody, importsBody, usersBody, containersBody, activityBody, statsBody] = await mapWithLimit(
         [
           '/api/config',
           '/api/notes',
-          '/api/soundcloud',
-          '/api/youtube',
           '/api/all-notes',
           '/api/scrobble/import/latest',
           '/api/users',
@@ -101,8 +97,8 @@
           '/api/stats'
         ],
         // One refused call (a 403 on an endpoint this account may not read, a 500) must not
-        // take the other nine down with it, nor be assigned as if it were data: an error body
-        // in `users` or `accounts` rendered as a broken list. A failure comes back as
+        // take the others down with it, nor be assigned as if it were data: an error body
+        // in `users` rendered as a broken list. A failure comes back as
         // FAILED and leaves that section at its empty default.
         (path) => fetchMumaJson(`${$mumaApiUrl}${path}`, { headers }).catch((err) => {
           console.error(err);
@@ -123,8 +119,6 @@
       // tab have always rendered empty.
       config = loaded(configBody?.config ?? configBody, config);
       notes = loaded(notesBody, notes);
-      accounts = loaded(accountsBody, accounts);
-      youtubeAccounts = loaded(youtubeBody, youtubeAccounts);
       allNotes = loaded(allNotesBody, allNotes);
       latestImports = loaded(importsBody, latestImports);
       users = loaded(usersBody, users);
@@ -132,7 +126,7 @@
       activity = loaded(activityBody, activity);
       stats = loaded(statsBody, stats);
 
-      const bodies = [configBody, notesBody, accountsBody, youtubeBody, allNotesBody, importsBody, usersBody, containersBody, activityBody, statsBody];
+      const bodies = [configBody, notesBody, allNotesBody, importsBody, usersBody, containersBody, activityBody, statsBody];
       // The banner is for "the Management API cannot be reached", not for one section this
       // deployment cannot answer (no Docker socket for the container list, say): that section
       // just stays empty, and its error is already in the console above.
@@ -348,8 +342,12 @@
         return { ...common, apiKey, fetchArtistImages, fetchProgress, imageStats, refreshStats: fetchImageStats };
       case 'playlists':
         return { ...common, apiKey, users, playlists, selectedUser, fetchPlaylists, onSelectUser: selectUser };
-      case 'downloaders':
-        return { ...common, accounts, youtubeAccounts, refreshDownloaders: fetchData };
+      case 'sources-youtube':
+        return { ...common, source: 'youtube' };
+      case 'sources-soundcloud':
+        return { ...common, source: 'soundcloud' };
+      case 'sources-telegram':
+        return { ...common, source: 'telegram' };
       case 'health':
         return { containers, activity, API_BASE, getHeaders, refreshSystemStatus };
       case 'users':

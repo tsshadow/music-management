@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  filterAccounts,
-  sortAccounts,
   formatPercent,
   formatAge,
   barSegments,
@@ -37,78 +35,6 @@ const UNCOUNTED = row({
   coverage: null,
   state: null,
   snapshot_at: null,
-});
-
-describe("filterAccounts", () => {
-  const rows = [
-    row(),
-    row({ account: "dj_done", key: "dj_done", remaining: 0, held: 90 }),
-    UNCOUNTED,
-  ];
-
-  it("keeps only channels with something left by default", () => {
-    expect(filterAccounts(rows, "backlog").map((r) => r.account)).toEqual(["dj_a"]);
-  });
-
-  it("can show the complete ones and the uncounted ones on their own", () => {
-    expect(filterAccounts(rows, "complete").map((r) => r.account)).toEqual(["dj_done"]);
-    expect(filterAccounts(rows, "uncounted").map((r) => r.account)).toEqual(["dj_new"]);
-  });
-
-  it("searches by name, case-insensitively, within the filter", () => {
-    expect(filterAccounts(rows, "all", "DONE").map((r) => r.account)).toEqual(["dj_done"]);
-  });
-
-  it("copes with no rows at all", () => {
-    expect(filterAccounts(undefined, "backlog")).toEqual([]);
-  });
-});
-
-describe("sortAccounts", () => {
-  const rows = [
-    row({
-      account: "b",
-      key: "b",
-      remaining: 5,
-      coverage: 0.9,
-      last_download_at: "2026-09-01T00:00:00Z",
-    }),
-    UNCOUNTED,
-    row({ account: "a", key: "a", remaining: 50, coverage: 0.2, last_download_at: null }),
-    row({
-      account: "c",
-      key: "c",
-      remaining: 5,
-      coverage: 0.5,
-      last_download_at: "2026-09-19T00:00:00Z",
-    }),
-  ];
-
-  it("puts the biggest backlog first and breaks ties by name", () => {
-    expect(sortAccounts(rows, "remaining").map((r) => r.account)).toEqual([
-      "a",
-      "b",
-      "c",
-      "dj_new",
-    ]);
-  });
-
-  it("can order by lowest coverage", () => {
-    expect(sortAccounts(rows, "coverage").map((r) => r.account)).toEqual(["a", "c", "b", "dj_new"]);
-  });
-
-  it("can order by newest download, unknown last among the counted", () => {
-    expect(sortAccounts(rows, "lastDownload").map((r) => r.account)).toEqual([
-      "c",
-      "b",
-      "a",
-      "dj_new",
-    ]);
-  });
-
-  it("never lets an uncounted channel outrank a counted one", () => {
-    expect(sortAccounts(rows, "name").map((r) => r.account)).toEqual(["a", "b", "c", "dj_new"]);
-  });
 });
 
 describe("formatting", () => {

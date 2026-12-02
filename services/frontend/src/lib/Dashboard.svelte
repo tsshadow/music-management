@@ -39,7 +39,7 @@
   import { defaultCollectionState, durationParts, lineupLevel, queryCollection, PLAYLIST_VISIBILITY } from './collections.js';
   import { loadIndexedTags } from './scanTags.js';
   import { DAILY_MIX, RELEASE_RADAR, isFeedSlug } from './feeds.js';
-  import { activeManagementTab, downloaderSubTabRequest, userPermissions } from './store.js';
+  import { activeManagementTab, userPermissions } from './store.js';
   import { allSortOptions, authParams, credentials, currentPlaylist, viewMode, favoriteGenres, favoriteLabels, favoritePlaylists, deduplicateEnabled, memoriesOnHomeEnabled, trackPageSize, hasPermission, isMobile, restUrl, mumaUser, demoMode } from './store.js';
   import { fakeName, realName } from './demoMode.js';
 
@@ -643,10 +643,9 @@
     return hasPermission('rules.manage');
   });
 
-  /** Opens Management > Downloaders on its Links tab, where a curator (un)links channels (issue #122). */
+  /** Opens Management > Sources > Links, where a curator (un)links channels (issue #122). */
   function openChannelLinks() {
-    downloaderSubTabRequest.set('links');
-    activeManagementTab.set('downloaders');
+    activeManagementTab.set('sources-links');
     activeView = 'management';
   }
 

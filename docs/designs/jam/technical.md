@@ -183,7 +183,8 @@ song or the status changed; else it only updates `host_seen_at` and the position
 |---|---|---|---|
 | `POST /api/jams/join` | `{pin}` or `{token}`, and `{nickname}` (1 to 32 characters after trim) | `200 {jam_id, guest_id, secret}` | `404 not_found`, `409 jam_full`, `422`, `429` |
 | `GET /api/jams/{id}/guest/state?since=<rev>` | | `200 State` or `204` | `401` removed or wrong secret, `410 ended` |
-| `GET /api/jams/{id}/guest/search?q=` | 2 or more characters | `200 {"results": [{track_uid, title, artist, duration, cover_url, in_queue}]}`, at most 25 | `401`, `410`, `429` |
+| `GET /api/jams/{id}/guest/search?q=&genre_id=&label_id=&offset=` | `q` empty (browse) or 2 or more characters | `200 {"results": [{track_uid, title, artist, duration, cover_url, in_queue}], "next_offset"}`, at most 25 | `401`, `410`, `422`, `429` |
+| `GET /api/jams/{id}/guest/facets` | | `200 {"genres": [{id, name, count}], "labels": [...]}` | `401`, `410`, `429` |
 | `POST /api/jams/{id}/guest/commands` | `{idempotency_key, kind, target_occurrence?, track_uid?}` | `202 {seq}`; a repeated key returns the first `seq` | `401`, `403 playback_off`, `409 guest_limit`, `409 duplicate`, `409 not_playable`, `410`, `429` |
 | `POST /api/jams/{id}/guest/leave` | | `204` | `401` |
 | `GET /api/jams/{id}/guest/cover/{occurrence}` and `…/guest/cover/t/{track_uid}` | | the cover image | `401`, `404` |

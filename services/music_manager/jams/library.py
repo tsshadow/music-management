@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -22,6 +24,12 @@ logger = logging.getLogger('music-manager.jams')
 
 SEARCH_LIMIT = 25
 MIN_QUERY = 2
+MAX_QUERY = 200
+MAX_WORDS = 6
+MAX_WORD_LENGTH = 64
+MAX_OFFSET = 175
+FACET_LIMIT = 300
+FACET_TTL_SECONDS = 600
 COVER_SIZE = 300
 LMS_TIMEOUT = 5
 CLIENT_NAME = 'muma-jam'
@@ -33,21 +41,136 @@ _TRACK_SELECT = (
 )
 
 
+def _escape(text: str) -> str:
+    return text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+
+
 def _like(text: str) -> str:
-    escaped = text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
-    return f'%{escaped}%'
+    return f'%{_escape(text)}%'
 
 
-def search(cursor: Any, query: str) -> list[dict[str, Any]]:
-    """At most SEARCH_LIMIT songs whose title or artist contains `query`; songs only."""
-    pattern = _like(query.strip())
-    cursor.execute(
-        _TRACK_SELECT + "WHERE t.form = 'track' AND t.track_uid IS NOT NULL "
-        'AND (t.title LIKE %s OR t.display_artist LIKE %s OR a.name LIKE %s) '
-        'ORDER BY t.title, t.id LIMIT %s',
-        (pattern, pattern, pattern, SEARCH_LIMIT),
-    )
+def _like_prefix(text: str) -> str:
+    return f'{_escape(text)}%'
+
+
+def search_words(query: str) -> list[str]:
+    """The words of a guest search: split on white space, at most MAX_WORDS of MAX_WORD_LENGTH."""
+    return [word[:MAX_WORD_LENGTH] for word in query.split()][:MAX_WORDS]
+
+
+def _filters(genre_id: int | None, label_id: int | None) -> tuple[str, list[Any]]:
+    clauses = ''
+    params: list[Any] = []
+    if genre_id is not None:
+        clauses += (
+            'AND EXISTS (SELECT 1 FROM library_track_genres tg JOIN rules_genres g ON g.id = tg.genre_id '
+            'WHERE tg.track_id = t.id AND (g.id = %s OR g.canonical_id = %s)) '
+        )
+        params += [genre_id, genre_id]
+    if label_id is not None:
+        clauses += 'AND EXISTS (SELECT 1 FROM library_track_labels tl WHERE tl.track_id = t.id AND tl.label_id = %s) '
+        params.append(label_id)
+    return clauses, params
+
+
+def search(
+    cursor: Any,
+    query: str,
+    genre_id: int | None = None,
+    label_id: int | None = None,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    """At most SEARCH_LIMIT songs from `offset`; songs only (docs/designs/jam-guest-browser/).
+
+    Every word of `query` must be in the title or the artist. Without words the newest songs come
+    first; with words, a title or artist that starts with the whole text, then one that contains it.
+    """
+    words = search_words(query)
+    sql = _TRACK_SELECT + "WHERE t.form = 'track' AND t.track_uid IS NOT NULL "
+    params: list[Any] = []
+    for word in words:
+        pattern = _like(word)
+        sql += 'AND (t.title LIKE %s OR t.display_artist LIKE %s OR a.name LIKE %s) '
+        params += [pattern, pattern, pattern]
+    clauses, filter_params = _filters(genre_id, label_id)
+    sql += clauses
+    params += filter_params
+    if words:
+        whole = ' '.join(words)
+        prefix = _like_prefix(whole)
+        contains = _like(whole)
+        sql += (
+            'ORDER BY CASE WHEN t.title LIKE %s OR t.display_artist LIKE %s OR a.name LIKE %s THEN 0 '
+            'WHEN t.title LIKE %s OR t.display_artist LIKE %s OR a.name LIKE %s THEN 1 ELSE 2 END, '
+            't.title, t.id '
+        )
+        params += [prefix, prefix, prefix, contains, contains, contains]
+    else:
+        sql += 'ORDER BY t.created_at DESC, t.id DESC '
+    sql += 'LIMIT %s OFFSET %s'
+    params += [SEARCH_LIMIT, max(0, min(offset, MAX_OFFSET))]
+    cursor.execute(sql, tuple(params))
     return [dict(row) for row in cursor.fetchall()]
+
+
+def next_offset(offset: int, found: int) -> int | None:
+    """The offset of the next page, or None when this page was not full or the next one is past MAX_OFFSET."""
+    following = offset + SEARCH_LIMIT
+    return following if found >= SEARCH_LIMIT and following <= MAX_OFFSET else None
+
+
+Facets = dict[str, list[dict[str, Any]]]
+
+
+class _FacetCache:
+    """The last facets read and when (monotonic seconds); one per process."""
+
+    def __init__(self) -> None:
+        self.at: float | None = None
+        self.value: Facets = {}
+
+
+_facet_cache = _FacetCache()
+_facet_lock = threading.Lock()
+
+
+def _read_facets(cursor: Any) -> Facets:
+    cursor.execute(
+        'SELECT c.id, c.name, COUNT(DISTINCT t.id) AS count FROM library_track_genres tg '
+        'JOIN rules_genres g ON g.id = tg.genre_id '
+        'JOIN rules_genres c ON c.id = COALESCE(g.canonical_id, g.id) '
+        "JOIN library_tracks t ON t.id = tg.track_id AND t.form = 'track' AND t.track_uid IS NOT NULL "
+        "WHERE c.state <> 'black' AND g.state <> 'black' "
+        'GROUP BY c.id, c.name ORDER BY count DESC, c.name LIMIT %s',
+        (FACET_LIMIT,),
+    )
+    genres = [{'id': int(r['id']), 'name': r['name'], 'count': int(r['count'])} for r in cursor.fetchall()]
+    cursor.execute(
+        'SELECT l.id, l.name, COUNT(*) AS count FROM library_track_labels tl '
+        'JOIN library_labels l ON l.id = tl.label_id '
+        "JOIN library_tracks t ON t.id = tl.track_id AND t.form = 'track' AND t.track_uid IS NOT NULL "
+        'GROUP BY l.id, l.name ORDER BY count DESC, l.name LIMIT %s',
+        (FACET_LIMIT,),
+    )
+    labels = [{'id': int(r['id']), 'name': r['name'], 'count': int(r['count'])} for r in cursor.fetchall()]
+    return {'genres': genres, 'labels': labels}
+
+
+def facets(cursor: Any, clock: Callable[[], float] = time.monotonic) -> Facets:
+    """The genres and labels that have songs, with counts, read at most once per FACET_TTL_SECONDS."""
+    with _facet_lock:
+        now = clock()
+        if _facet_cache.at is not None and now - _facet_cache.at < FACET_TTL_SECONDS:
+            return _facet_cache.value
+        value = _read_facets(cursor)
+        _facet_cache.at, _facet_cache.value = now, value
+        return value
+
+
+def clear_facet_cache() -> None:
+    """Forget the cached facets (tests)."""
+    with _facet_lock:
+        _facet_cache.at, _facet_cache.value = None, {}
 
 
 def track(cursor: Any, track_uid: str) -> dict[str, Any] | None:

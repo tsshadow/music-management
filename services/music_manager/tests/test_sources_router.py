@@ -147,7 +147,7 @@ class SourceDetailTest(SourcesApiTestBase):
         self.assertEqual(body['totals']['configured'], 2)
 
     def test_the_latest_check_request_is_on_the_row(self):
-        self.requests.enqueue('soundcloud', 'brainimpact', 'teun')
+        self.requests.enqueue('soundcloud', 'brainimpact', 'curator')
         body = self.client.get('/api/sources/soundcloud', headers=self.headers).json()
         self.assertEqual(body['accounts'][0]['check']['state'], 'queued')
 

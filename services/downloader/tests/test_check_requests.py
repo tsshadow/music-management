@@ -21,9 +21,9 @@ class Clock:
 
 def test_a_new_request_is_queued():
     store = InMemoryCheckRequestStore()
-    request = store.enqueue('soundcloud', 'brainimpact', 'teun')
+    request = store.enqueue('soundcloud', 'brainimpact', 'curator')
     assert request.state == QUEUED
-    assert request.requested_by == 'teun'
+    assert request.requested_by == 'curator'
 
 
 def test_a_second_click_returns_the_open_request():

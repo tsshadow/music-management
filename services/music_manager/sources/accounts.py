@@ -93,6 +93,22 @@ def parse_telegram(text: str) -> str | None:
 
 PARSERS = {'youtube': parse_youtube, 'soundcloud': parse_soundcloud, 'telegram': parse_telegram}
 
+# Fixed statements per source: the table name is never built from a request.
+_INSERT_ACCOUNT = {
+    'soundcloud': 'INSERT IGNORE INTO downloads_soundcloud_accounts (name, active) VALUES (%s, 1)',
+    'telegram': 'INSERT IGNORE INTO downloads_telegram_accounts (name, active) VALUES (%s, 1)',
+}
+_SET_ACTIVE = {
+    'youtube': 'UPDATE downloads_youtube_accounts SET active = %s WHERE name = %s',
+    'soundcloud': 'UPDATE downloads_soundcloud_accounts SET active = %s WHERE name = %s',
+    'telegram': 'UPDATE downloads_telegram_accounts SET active = %s WHERE name = %s',
+}
+_DELETE_ACCOUNT = {
+    'youtube': 'DELETE FROM downloads_youtube_accounts WHERE name = %s',
+    'soundcloud': 'DELETE FROM downloads_soundcloud_accounts WHERE name = %s',
+    'telegram': 'DELETE FROM downloads_telegram_accounts WHERE name = %s',
+}
+
 
 def parse_input(source: str, text: str) -> tuple[list[str], list[str]]:
     """Split pasted text into account names and the lines that are not one.
@@ -212,8 +228,7 @@ class AccountStore:
                     if current:
                         known.append(name)
                         continue
-                    table = 'downloads_soundcloud_accounts' if source == 'soundcloud' else 'downloads_telegram_accounts'
-                    cursor.execute(f'INSERT IGNORE INTO {table} (name, active) VALUES (%s, 1)', (name,))
+                    cursor.execute(_INSERT_ACCOUNT[source], (name,))
                     added.append(name)
         finally:
             connection.close()
@@ -254,28 +269,19 @@ class AccountStore:
                                 'WHERE name = %s AND download_type = %s',
                                 (int(seconds), name, mode),
                             )
-                    table = 'downloads_youtube_accounts'
-                elif source == 'soundcloud':
-                    table = 'downloads_soundcloud_accounts'
-                else:
-                    table = 'downloads_telegram_accounts'
                 if active is not None:
-                    cursor.execute(f'UPDATE {table} SET active = %s WHERE name = %s', (1 if active else 0, name))
+                    cursor.execute(_SET_ACTIVE[source], (1 if active else 0, name))
         finally:
             connection.close()
         return {account.name: account for account in self.accounts(source)}[name]
 
     def delete(self, source: str, name: str) -> bool:
         """Stop following an account, in every form. False when it was not followed."""
-        table = {
-            'youtube': 'downloads_youtube_accounts',
-            'soundcloud': 'downloads_soundcloud_accounts',
-            'telegram': 'downloads_telegram_accounts',
-        }[source]
+        statement = _DELETE_ACCOUNT[source]
         connection = _connection()
         try:
             with connection.cursor() as cursor:
-                cursor.execute(f'DELETE FROM {table} WHERE name = %s', (name,))
+                cursor.execute(statement, (name,))
                 return bool(cursor.rowcount)
         finally:
             connection.close()

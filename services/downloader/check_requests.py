@@ -132,6 +132,10 @@ class DatabaseCheckRequestStore:
     """Keeps the requests in ``downloads_check_requests``."""
 
     _COLUMNS = 'id, source, account, state, requested_at, requested_by, started_at, finished_at, detail'
+    _SELECT_BY_ID = (
+        'SELECT id, source, account, state, requested_at, requested_by, started_at, finished_at, detail '
+        'FROM downloads_check_requests WHERE id = %s'
+    )
 
     def __init__(self, connect=None) -> None:
         self._connect_override = connect
@@ -189,7 +193,7 @@ class DatabaseCheckRequestStore:
                     (source, account, QUEUED, requested_by),
                 )
                 new_id = cursor.lastrowid
-                cursor.execute(f'SELECT {self._COLUMNS} FROM downloads_check_requests WHERE id = %s', (new_id,))
+                cursor.execute(self._SELECT_BY_ID, (new_id,))
                 row = cursor.fetchone()
             connection.commit()
             return self._row(row)
@@ -221,9 +225,7 @@ class DatabaseCheckRequestStore:
                         (RUNNING, candidate, QUEUED),
                     )
                     if cursor.rowcount:
-                        cursor.execute(
-                            f'SELECT {self._COLUMNS} FROM downloads_check_requests WHERE id = %s', (candidate,)
-                        )
+                        cursor.execute(self._SELECT_BY_ID, (candidate,))
                         row = cursor.fetchone()
                         connection.commit()
                         return self._row(row)

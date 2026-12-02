@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.106.0] - 2026-12-02
+
+### Added
+- **A jam guest can browse instead of guessing a title.** The song picker on `/jam` shows the
+  newest songs before anyone types, has a Genre and a Label filter, and matches every typed word
+  in the title or the artist ("angerfist raise" finds Raise Your Fist). Each row has the cover and
+  the length, and "More songs" loads the next 25, up to 200. New endpoint
+  `GET /api/jams/{id}/guest/facets`; `guest/search` takes `genre_id`, `label_id` and `offset`
+  and answers an empty `q`.
+
+### Fixed
+- **A song a jam guest added failed to play on the host.** The server sent the bare LMS row id
+  (`812`), while the Subsonic API of LMS names a track `tr-812`, so `stream` failed when the song
+  came up, and the song had no cover. With more than one `lms.db`, the id now also comes from the
+  server that LMS confirms (bug report 165).
+
 ## [0.105.0] - 2026-12-02
 
 ### Added

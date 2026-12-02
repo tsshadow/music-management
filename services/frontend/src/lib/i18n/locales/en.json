@@ -2703,7 +2703,8 @@
       "blocked": "The data for this card is not there yet.",
       "no_arrival_date": "Tracks have no arrival date yet.",
       "no_remixer_credits": "No track has a remixer credit.",
-      "same_as_top_artist": "Same artist as your top artist."
+      "same_as_top_artist": "Same artist as your top artist.",
+      "no_earlier_year": "No earlier year has enough listens."
     },
     "coverage": {
       "label": "What this is based on",
@@ -3003,7 +3004,59 @@
       "system": {
         "label": "Behind the scenes",
         "text": "What MuMa did this period."
+      },
+      "time_machine": {
+        "label": "Time machine",
+        "now": "{year} (now)",
+        "text": {
+          "one": "Your listening this period next to 1 earlier year.",
+          "other": "Your listening this period next to {n} earlier years."
+        }
+      },
+      "listening_age": {
+        "label": "Listening age",
+        "years": {
+          "one": "1 year",
+          "other": "{n} years"
+        },
+        "text": "Half of your plays were released in {year} or earlier.",
+        "text_older": "Older than in {previousYear}, when it was {previous}. Half of your plays were released in {year} or earlier.",
+        "text_younger": "Younger than in {previousYear}, when it was {previous}. Half of your plays were released in {year} or earlier.",
+        "text_same": "The same as in {previousYear}. Half of your plays were released in {year} or earlier."
+      },
+      "sound_status": {
+        "label": "Sound status",
+        "text": "{share} of your plays went to your top 5 artists, out of {artists} artists you played."
+      },
+      "listening_place": {
+        "label": "Listening place",
+        "text": "What you play most, per place. On top: {place}."
+      },
+      "artist_card": {
+        "label": "Artist card",
+        "text": "Your top artist, with {share} of your plays."
       }
+    },
+    "soundStatus": {
+      "devoted": "Devoted",
+      "balanced": "Balanced",
+      "explorer": "Explorer"
+    },
+    "guess": {
+      "question": "Is your music older or younger than in {year}?",
+      "older": "Older",
+      "younger": "Younger",
+      "right": "You guessed right.",
+      "wrong": "Not quite.",
+      "same": "Trick question: it did not change."
+    },
+    "stat": {
+      "listens": "Plays",
+      "time": "Listening time",
+      "months": "Months played",
+      "tracks": "Different tracks",
+      "firstListen": "First play",
+      "topTrack": "Most played"
     }
   },
   "mixEditor": {

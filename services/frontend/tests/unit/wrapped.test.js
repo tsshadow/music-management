@@ -185,6 +185,30 @@ describe("cards", () => {
     }
   });
 
+  it("describes the cards taken from Spotify Wrapped 2026", () => {
+    const byId = (id) => ALL_CARDS.find((card) => card.id === id);
+    const machine = describeCard(byId("time_machine"), f);
+    expect(machine.headline).toBe("2024 → 2026");
+    expect(machine.items.map((item) => item.label)).toEqual(["2024", "2026 (now)"]);
+    expect(machine.items[0].sub).toBe("Artist A · Hardstyle");
+    const age = describeCard(byId("listening_age"), f);
+    expect(age.headline).toBe("6 years");
+    expect(age.sentence).toContain("Younger than in 2025, when it was 10 years");
+    expect(age.guess).toEqual({
+      question: "Is your music older or younger than in 2025?",
+      answer: "younger",
+    });
+    const plain = { ...byId("listening_age"), data: { age: 1, median_year: 2025, change: null } };
+    expect(describeCard(plain, f).guess).toBeNull();
+    expect(describeCard(plain, f).headline).toBe("1 year");
+    expect(describeCard(byId("sound_status"), f).headline).toBe("Devoted");
+    expect(describeCard(byId("listening_place"), f).sentence).toContain("On top: Car");
+    const artist = describeCard(byId("artist_card"), f);
+    expect(artist.items.at(-1)).toEqual({ label: "Most played", value: "Track C" });
+    expect(artist.playable).toBe(true);
+    expect(playablePaths(byId("artist_card"))).toEqual(["Labels/Track C.flac"]);
+  });
+
   it("says how many listens a card could not count, and what it was based on", () => {
     const face = describeCard(
       ALL_CARDS.find((card) => card.id === "top_tracks"),

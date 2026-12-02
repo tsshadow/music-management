@@ -237,6 +237,9 @@ The system is split into specialized services, each handling a specific part of 
   ([docs/designs/wrapped-page/](docs/designs/wrapped-page/technical.md)).
 - **Storage**: a tab is computed on its first request and kept in `wrapped_snapshots`: a running
   period for 24 hours, a closed one until `POST /api/wrapped/refresh` or a new `WRAPPED_FORMAT`.
+- **Year over year**: Time Machine and Listening Age read the reader's linked listens of the five
+  whole calendar years before the period (`UserHistory.prior_listens`); a year counts from 50
+  linked listens ([docs/designs/wrapped-extra-cards/](docs/designs/wrapped-extra-cards/technical.md)).
   The events-retention pass deletes custom ranges after 30 days.
 - **Arrival date**: `library_tracks.arrived_at` / `arrived_source` are set when the scanner creates
   a track row, and a retag that moves a file to a new row keeps the earlier arrival

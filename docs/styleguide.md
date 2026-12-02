@@ -193,8 +193,9 @@ badge and the amber line, on the phone and on the desktop. See
   with a 12px chevron after the label in `text-brand` while it sorts (up ascending, down
   descending) and `aria-sort` on the `<th>`. The right edge of a resizable heading is a 4px
   `cursor-col-resize` handle that shows a 1px `white/20` line on hover (`white/40` on keyboard
-  focus). The gear is a 16px icon button at the right end of the header in `text-muma-spotify-text`,
-  like the row actions; it opens a `max-w-sm` modal with one checkbox (`accent-brand`) per column
+  focus). The gear is not in the header: it is a round 16px icon button (`p-1.5 rounded-full`,
+  `text-muma-spotify-text`, `hover:bg-muma-spotify-hover`) at the right end of a bar above the
+  table, where the sort note also sits on the left. It opens a `max-w-sm` modal with one checkbox (`accent-brand`) per column
   (`docs/designs/track-table-columns/`).
 - **Curation state badges** (Management > Curatie tables): a small uppercase label
   (`text-[10px] font-bold uppercase px-2 py-0.5 rounded`) under the name. Approved is brand
@@ -258,6 +259,13 @@ badge and the amber line, on the phone and on the desktop. See
   is a round 40px icon button (lucide `Share2`) in the card's top right corner. The share image is
   1080 x 1920: the same tint or panel color, the label, the headline, the sentence, the period
   and the MuMa mark, never a username or a server address.
+  - **Stats card** (`StatsCard.svelte`, the artist card): the list is a two-column `<dl>`, the
+    label `text-sm text-white/70` on the left and the value `font-bold` right-aligned, no rank
+    numbers. Below it, the play button and the outline link pill of the fact card.
+  - **Guess card** (`GuessCard.svelte`, listening age): before a tap the headline is hidden and
+    the sentence is the question, with two white pill buttons (`bg-white text-black font-bold
+    rounded-full`). After a tap the headline and sentence show, with the verdict in `font-bold
+    text-brand`. The share image always draws the answer.
 - **Jam sheet** (`src/lib/jam/JamSheet.svelte`): a `Modal` with `max-w-md`, opened from the Jam
   button (lucide `Users`, `text-brand` while a jam runs) in the desktop bar and in the Now Playing
   actions row. The QR code is an inline SVG drawn in the browser: black modules on a white
@@ -449,6 +457,8 @@ To maintain clean design governance and prevent ad-hoc style drift:
   `docs/designs/custom-daily-mixes/`): see "Range slider", the Standaard chip and "Editable
   tiles" under Components. No new token.
 
+- **Done** -- Wrapped stats and guess cards (2026-12-02, `docs/designs/wrapped-extra-cards/`):
+  see "Wrapped card" under Components. No new token.
 - **Done** -- Wrapped cards (2026-11-12, issue #60, `docs/designs/wrapped-page/`, approved with
   the design): see "Wrapped card" under Components. No new token.
 

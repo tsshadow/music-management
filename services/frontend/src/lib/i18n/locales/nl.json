@@ -2703,7 +2703,8 @@
       "blocked": "De gegevens voor deze kaart zijn er nog niet.",
       "no_arrival_date": "Nummers hebben nog geen aankomstdatum.",
       "no_remixer_credits": "Geen nummer heeft een remixer.",
-      "same_as_top_artist": "Dezelfde artiest als je topartiest."
+      "same_as_top_artist": "Dezelfde artiest als je topartiest.",
+      "no_earlier_year": "Geen eerder jaar heeft genoeg luisterbeurten."
     },
     "coverage": {
       "label": "Waar dit op gebaseerd is",
@@ -3003,7 +3004,59 @@
       "system": {
         "label": "Achter de schermen",
         "text": "Wat MuMa deze periode deed."
+      },
+      "time_machine": {
+        "label": "Tijdmachine",
+        "now": "{year} (nu)",
+        "text": {
+          "one": "Hoe je deze periode luisterde, naast 1 eerder jaar.",
+          "other": "Hoe je deze periode luisterde, naast {n} eerdere jaren."
+        }
+      },
+      "listening_age": {
+        "label": "Luisterleeftijd",
+        "years": {
+          "one": "1 jaar",
+          "other": "{n} jaar"
+        },
+        "text": "De helft van wat je draaide kwam uit in {year} of eerder.",
+        "text_older": "Ouder dan in {previousYear}, toen was het {previous}. De helft van wat je draaide kwam uit in {year} of eerder.",
+        "text_younger": "Jonger dan in {previousYear}, toen was het {previous}. De helft van wat je draaide kwam uit in {year} of eerder.",
+        "text_same": "Hetzelfde als in {previousYear}. De helft van wat je draaide kwam uit in {year} of eerder."
+      },
+      "sound_status": {
+        "label": "Soundstatus",
+        "text": "{share} van je luisterbeurten ging naar je top 5 artiesten, van de {artists} artiesten die je draaide."
+      },
+      "listening_place": {
+        "label": "Luisterplek",
+        "text": "Wat je per plek het meest draait. Bovenaan: {place}."
+      },
+      "artist_card": {
+        "label": "Artiestenkaart",
+        "text": "Je topartiest, goed voor {share} van je luisterbeurten."
       }
+    },
+    "soundStatus": {
+      "devoted": "Trouw",
+      "balanced": "In balans",
+      "explorer": "Ontdekker"
+    },
+    "guess": {
+      "question": "Is je muziek ouder of jonger dan in {year}?",
+      "older": "Ouder",
+      "younger": "Jonger",
+      "right": "Goed geraden.",
+      "wrong": "Net niet.",
+      "same": "Strikvraag: er veranderde niets."
+    },
+    "stat": {
+      "listens": "Luisterbeurten",
+      "time": "Luistertijd",
+      "months": "Maanden gedraaid",
+      "tracks": "Verschillende nummers",
+      "firstListen": "Eerste keer",
+      "topTrack": "Meest gedraaid"
     }
   },
   "mixEditor": {

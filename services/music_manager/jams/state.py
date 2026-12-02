@@ -150,6 +150,11 @@ def build(
     }
     if me is not None:
         state['me'] = dict(me)
+        # Which songs this guest added: the page offers Remove on those. By id, never by
+        # nickname, because two guests may pick the same name.
+        mine = {int(row['id']) for row in rows if row.get('added_by_guest_id') == me.get('guest_id')}
+        for item in ([state['now_playing']] if state['now_playing'] else []) + state['queue']:
+            item['mine'] = item['occurrence'] in mine
     if guests is not None:
         state['guests'] = [
             {'guest_id': g['id'], 'nickname': g['nickname'], 'joined_at': iso(g.get('joined_at'))} for g in guests

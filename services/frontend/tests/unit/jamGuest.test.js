@@ -80,13 +80,13 @@ describe("guest page helpers", () => {
     expect(extrapolatePosition(null, at)).toBe(0);
   });
 
-  it("lets a guest remove only their own songs", () => {
-    const me = { nickname: "Sanne" };
-    expect(canRemove({ occurrence: 1, added_by: "Sanne" }, me)).toBe(true);
-    expect(canRemove({ occurrence: 1, added_by: "Piet" }, me)).toBe(false);
-    expect(canRemove({ occurrence: 1, added_by: null }, me)).toBe(false);
-    expect(canRemove({ occurrence: null, added_by: "Sanne" }, me)).toBe(false);
-    expect(canRemove({ occurrence: 1, added_by: "Sanne" }, null)).toBe(false);
+  it("lets a guest remove only the songs the server marks as theirs", () => {
+    expect(canRemove({ occurrence: 1, added_by: "Sanne", mine: true })).toBe(true);
+    // Same nickname, another guest: the server decides by guest id.
+    expect(canRemove({ occurrence: 1, added_by: "Sanne", mine: false })).toBe(false);
+    expect(canRemove({ occurrence: 1, added_by: null })).toBe(false);
+    expect(canRemove({ occurrence: null, added_by: "Sanne", mine: true })).toBe(false);
+    expect(canRemove(null)).toBe(false);
   });
 
   it("maps every error of the contract to a message", () => {

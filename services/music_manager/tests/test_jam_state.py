@@ -108,6 +108,15 @@ def test_a_guest_state_has_songs_and_me_and_nothing_private():
     assert built['me']['limit'] == 5
 
 
+def test_a_guest_state_marks_the_songs_of_that_guest_by_id_not_by_nickname():
+    rows = [row(1, 0, 'playing'), row(2, 1, guest='g1', nickname='Ann'), row(3, 2, guest='g2', nickname='Ann')]
+    built = state.build(SESSION, rows, NOW, me={'guest_id': 'g1', 'nickname': 'Ann', 'queued': 1, 'limit': 5})
+    assert [s['mine'] for s in built['queue']] == [True, False]
+    assert built['now_playing']['mine'] is False
+    owner = state.build(SESSION, rows, NOW, guests=[])
+    assert 'mine' not in owner['queue'][0]
+
+
 def test_an_owner_state_has_the_guests_the_pin_and_an_empty_qr_url():
     guests = [{'id': 'g1', 'nickname': 'Ann', 'joined_at': NOW}]
     built = state.build(SESSION, [], NOW, guests=guests, pin='123456')

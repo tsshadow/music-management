@@ -113,16 +113,16 @@ export function extrapolatePosition(playback, nowMs, durationSeconds) {
 }
 
 /**
- * Whether the guest may remove a song from the queue: one they added. The song that plays is
- * not in the queue list, so it never gets the button.
+ * Whether the guest may remove a song from the queue: one they added, which the server marks
+ * `mine` (by guest id, so two guests with the same nickname do not get each other's songs). The
+ * song that plays is not in the queue list, so it never gets the button.
  *
  * @param {object} song
- * @param {{nickname?: string}|null|undefined} me
  * @returns {boolean}
  */
-export function canRemove(song, me) {
+export function canRemove(song) {
   if (!song || !Number.isInteger(song.occurrence)) return false;
-  return Boolean(me?.nickname) && song.added_by === me.nickname;
+  return song.mine === true;
 }
 
 /**

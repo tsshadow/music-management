@@ -113,7 +113,8 @@ UTC strings, positions are milliseconds.
 // Song: what a guest or a controller may see.
 {"occurrence": 812, "track_uid": "…", "title": "…", "artist": "…", "duration": 214,
  "cover_url": "/api/jams/<id>/guest/cover/812", "added_by": "Sanne" /* null = host */,
- "pending": false /* true: an add the host device has not applied yet */}
+ "pending": false /* true: an add the host device has not applied yet */,
+ "mine": true /* guest state only: this guest added it, by guest id */}
 
 // State: GET …/state and GET …/guest/state.
 {"jam_id": "…", "revision": 41, "status": "active" /* or "ended" */, "ended_reason": null,

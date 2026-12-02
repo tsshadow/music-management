@@ -35,6 +35,7 @@ function state(overrides = {}) {
         artist: "A",
         duration: 200,
         added_by: "Sanne",
+        mine: true,
         pending: false,
       },
       {
@@ -44,6 +45,7 @@ function state(overrides = {}) {
         artist: "B",
         duration: 200,
         added_by: "Piet",
+        mine: false,
         pending: true,
       },
     ],

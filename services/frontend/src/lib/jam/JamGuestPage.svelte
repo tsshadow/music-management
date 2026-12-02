@@ -368,7 +368,7 @@
                     {#if song.pending}· {$t('jam.guest.pending')}{/if}
                   </p>
                 </div>
-                {#if canRemove(song, jam.me)}
+                {#if canRemove(song)}
                   <button
                     class="bg-transparent border-none text-sm text-muma-spotify-text hover:text-white cursor-pointer shrink-0"
                     onclick={() => send({ kind: 'remove', target_occurrence: song.occurrence })}

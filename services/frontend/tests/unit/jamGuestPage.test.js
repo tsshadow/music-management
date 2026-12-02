@@ -150,12 +150,10 @@ describe("jam guest page", () => {
   it("searches after typing stops and adds a song", async () => {
     sessionStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(SESSION));
     vi.spyOn(guestApi, "state").mockResolvedValue(state());
-    const search = vi
-      .spyOn(guestApi, "search")
-      .mockResolvedValue({
-        results: [{ track_uid: "u9", title: "Found", artist: "C" }],
-        nextOffset: null,
-      });
+    const search = vi.spyOn(guestApi, "search").mockResolvedValue({
+      results: [{ track_uid: "u9", title: "Found", artist: "C" }],
+      nextOffset: null,
+    });
     const command = vi.spyOn(guestApi, "command").mockResolvedValue({ seq: 2 });
     render(JamGuestPage);
     await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
@@ -189,12 +187,10 @@ describe("jam guest page", () => {
       ],
       labels: [],
     });
-    const search = vi
-      .spyOn(guestApi, "search")
-      .mockResolvedValue({
-        results: [{ track_uid: "u9", title: "Found", artist: "C" }],
-        nextOffset: null,
-      });
+    const search = vi.spyOn(guestApi, "search").mockResolvedValue({
+      results: [{ track_uid: "u9", title: "Found", artist: "C" }],
+      nextOffset: null,
+    });
     render(JamGuestPage);
 
     await fireEvent.click(await screen.findByTestId("jam-chip-genre"));

@@ -13,6 +13,8 @@ import {
   favoriteLabels,
   favoritePlaylists,
   isMobile,
+  albumsLayout,
+  artistsLayout,
   memoriesOnHomeEnabled,
   queueSource,
   viewMode,
@@ -76,6 +78,9 @@ function subsonic({
     }
     if (url.includes("/rest/getSpotifyTracks")) {
       return { ok: true, json: async () => ({ "subsonic-response": { status: "ok", tracks } }) };
+    }
+    if (url.endsWith("/api/rules/artists/genres")) {
+      return { ok: true, json: async () => ({ genres: { Angerfist: ["Hardcore", "Uptempo"] } }) };
     }
     if (url.includes("/rest/getAlbumList2")) {
       return {
@@ -170,6 +175,8 @@ describe("Dashboard", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     isMobile.set(false);
+    albumsLayout.set("grid");
+    artistsLayout.set("grid");
   });
 
   it("publishes songs while the sets request is still pending", async () => {
@@ -446,6 +453,44 @@ describe("Dashboard", () => {
     render(Dashboard, { activeView: "artists" });
 
     await waitFor(() => expect(screen.getByText("Angerfist")).toBeTruthy());
+  });
+
+  it("switches the albums page to a list and keeps that choice for albums only", async () => {
+    render(Dashboard, { activeView: "albums" });
+    await waitFor(() => expect(screen.getByText("Close Combat")).toBeTruthy());
+    expect(screen.queryByTestId("album-list")).toBeNull();
+
+    await fireEvent.click(screen.getByTestId("layout-list"));
+
+    await waitFor(() => expect(screen.getByTestId("album-list")).toBeTruthy());
+    expect(screen.getByTestId("album-list-row").textContent).toContain("Close Combat");
+    expect(get(albumsLayout)).toBe("list");
+    expect(get(artistsLayout)).toBe("grid");
+  });
+
+  it("the artists list shows each artist's genres from music-manager", async () => {
+    artistsLayout.set("list");
+    render(Dashboard, { activeView: "artists" });
+
+    await waitFor(() =>
+      expect(screen.getByTestId("artist-genres").textContent).toBe("Hardcore, Uptempo"),
+    );
+    expect(urlsFor("/api/rules/artists/genres")).toHaveLength(1);
+  });
+
+  it("the artists grid asks no genres", async () => {
+    render(Dashboard, { activeView: "artists" });
+    await waitFor(() => expect(screen.getByText("Angerfist")).toBeTruthy());
+    expect(urlsFor("/api/rules/artists/genres")).toHaveLength(0);
+  });
+
+  it("a phone gets no toggle and keeps the grid, whatever the account chose", async () => {
+    isMobile.set(true);
+    albumsLayout.set("list");
+    render(Dashboard, { activeView: "albums" });
+    await waitFor(() => expect(screen.getByText("Close Combat")).toBeTruthy());
+    expect(screen.queryByTestId("layout-toggle")).toBeNull();
+    expect(screen.queryByTestId("album-list")).toBeNull();
   });
 
   it("the playlists view lists the playlists", async () => {

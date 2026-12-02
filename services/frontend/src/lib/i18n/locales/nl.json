@@ -3205,6 +3205,19 @@
     "sortDuration": "Sorteer op duur",
     "sortLoadedOnly": "Gesorteerd: de {count} nummers die nu geladen zijn."
   },
+  "collectionList": {
+    "albums": "Albums",
+    "genre": "Genre",
+    "grid": "Raster",
+    "layout": "Weergave",
+    "list": "Lijst",
+    "name": "Naam",
+    "picture": "Afbeelding",
+    "sortLoadedOnly": "Gesorteerd: alleen de {count} die nu geladen zijn.",
+    "title": "Titel",
+    "tracks": "Nummers",
+    "year": "Jaar"
+  },
   "jam": {
     "title": "Jam",
     "active": "Jam loopt",

@@ -1640,6 +1640,42 @@ class ArtistStatusTest:
             'Nobody': 'unknown',
         }
 
+    def test_each_name_gets_its_main_genres(self, api, headers, db):
+        """The Artiesten list's genres column (docs/designs/collection-list-view/)."""
+        with db.cursor() as cursor:
+            cursor.execute("INSERT INTO library_artists (name) VALUES ('Angerfist')")
+            artist_id = cursor.lastrowid
+            cursor.executemany(
+                'INSERT INTO rules_genres (name, normalized_name) VALUES (%s, %s) '
+                'ON DUPLICATE KEY UPDATE name = VALUES(name)',
+                [('IT Hardcore', 'ithardcore'), ('IT Uptempo', 'ituptempo')],
+            )
+            cursor.execute("SELECT id, name FROM rules_genres WHERE name IN ('IT Hardcore', 'IT Uptempo')")
+            genre_ids = {row['name']: row['id'] for row in cursor.fetchall()}
+            track_ids = []
+            for index in range(3):
+                cursor.execute(
+                    'INSERT INTO library_tracks (title) VALUES (%s)',
+                    (f'genres column track {index}',),
+                )
+                track_ids.append(cursor.lastrowid)
+            cursor.executemany(
+                'INSERT INTO library_track_artists (track_id, artist_id) VALUES (%s, %s)',
+                [(track_id, artist_id) for track_id in track_ids],
+            )
+            cursor.executemany(
+                'INSERT INTO library_track_genres (track_id, genre_id) VALUES (%s, %s)',
+                [
+                    (track_ids[0], genre_ids['IT Uptempo']),
+                    (track_ids[1], genre_ids['IT Hardcore']),
+                    (track_ids[2], genre_ids['IT Hardcore']),
+                ],
+            )
+
+        response = api.post('/api/rules/artists/genres', headers=headers, json={'names': ['Angerfist', 'Nobody']})
+        assert response.status_code == 200, response.text
+        assert response.json()['genres'] == {'Angerfist': ['IT Hardcore', 'IT Uptempo'], 'Nobody': []}
+
 
 class ArtistRedirectsTest:
     """Bug 080: rejecting or undoing a name must not leave redirects pointing at it."""

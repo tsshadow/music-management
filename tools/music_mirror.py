@@ -634,7 +634,9 @@ def run(  # pylint: disable=too-many-locals,too-many-statements  # one run, step
     cfg: Config, shell: Shell, *, initial: bool = False, allow_large_change: bool = False, now: datetime | None = None
 ) -> int:
     """One nightly run; always writes a status, also when it fails or is refused."""
-    started = now or datetime.now(UTC)
+    clock_start = datetime.now(UTC)
+    # A run reads one clock: an injected `now` moves the end time and last_ok_at with it.
+    started = now or clock_start
     previous = read_state(cfg)
     payload: dict[str, Any] = {
         'run_id': started.strftime(STAMP_FORMAT),
@@ -703,7 +705,7 @@ def run(  # pylint: disable=too-many-locals,too-many-statements  # one run, step
         payload.update(result='failed', reason=str(exc))
         code = EXIT_FAILED
 
-    finished = datetime.now(UTC)
+    finished = started + (datetime.now(UTC) - clock_start)
     payload['finished_at'] = finished.isoformat(timespec='seconds')
     if code == EXIT_OK:
         payload['last_ok_at'] = payload['finished_at']

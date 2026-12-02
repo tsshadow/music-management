@@ -193,8 +193,9 @@ badge and the amber line, on the phone and on the desktop. See
   with a 12px chevron after the label in `text-brand` while it sorts (up ascending, down
   descending) and `aria-sort` on the `<th>`. The right edge of a resizable heading is a 4px
   `cursor-col-resize` handle that shows a 1px `white/20` line on hover (`white/40` on keyboard
-  focus). The gear is a 16px icon button at the right end of the header in `text-muma-spotify-text`,
-  like the row actions; it opens a `max-w-sm` modal with one checkbox (`accent-brand`) per column
+  focus). The gear is not in the header: it is a round 16px icon button (`p-1.5 rounded-full`,
+  `text-muma-spotify-text`, `hover:bg-muma-spotify-hover`) at the right end of a bar above the
+  table, where the sort note also sits on the left. It opens a `max-w-sm` modal with one checkbox (`accent-brand`) per column
   (`docs/designs/track-table-columns/`).
 - **Curation state badges** (Management > Curatie tables): a small uppercase label
   (`text-[10px] font-bold uppercase px-2 py-0.5 rounded`) under the name. Approved is brand

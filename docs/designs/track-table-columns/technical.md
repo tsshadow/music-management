@@ -43,8 +43,10 @@ Sort values: title `track.title`, album `track.album`, genres the first `genreSe
 
 ## Component Changes
 
-- `TrackListHeader.svelte` (new): the `<thead>` row, with the sort buttons, the resize handles and
-  the gear. `TrackList.svelte` is 848 lines and does not take the header logic as well.
+- `TrackListHeader.svelte` (new): the `<thead>` row, with the sort buttons and the resize handles. `TrackList.svelte` is 848 lines and does not take the header logic as well.
+- A bar above the table in `TrackList.svelte` (mouse layouts, not the queue): the sort note on the
+  left, the gear on the right. The gear is a setting of the table, so it stays out of the header
+  row.
 - `TrackListColumnsDialog.svelte` (new): checkboxes on `Modal.svelte`, writes
   `trackListHiddenColumns`.
 - `TrackList.svelte`: renders `sortedTracks` in place of `tracks`, and a cell only when its column
@@ -83,7 +85,7 @@ bump. The phone layout has no header row, so nothing changes there.
 
 Before the code: add to `docs/styleguide.md` the sort arrow (heading color, 12 pixel chevron after
 the label), the resize handle (4 pixel hit area, 1 pixel `white/20` line on hover) and the gear
-(same size and color as the other header icons).
+(a round icon button at the right end of the bar above the table).
 
 ## Technical Acceptance Criteria
 

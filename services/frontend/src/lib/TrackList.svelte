@@ -465,9 +465,27 @@
      the title keeps what is left. Touch devices never get the rating column: their stars
      sit under the artist, so the column stayed empty there. -->
 <div class="@container w-full">
-{#if activeSort && continuation}
-  <!-- A paged list sorts what is loaded; the next page joins the sort as it arrives. -->
-  <p class="text-xs text-muma-spotify-text m-0 px-4 pb-2" data-testid="sort-loaded-only">{$t('trackTable.sortLoadedOnly', { count: tracks.length })}</p>
+{#if !$isMobile && !isQueue}
+  <!-- The bar above the table: the sort note on the left, the column gear on the right. Above
+       the header, not in it, so the gear reads as a setting of the table and not of a column. -->
+  <div class="flex items-center justify-end gap-3 px-4 pb-1 min-h-8" data-testid="track-table-toolbar">
+    {#if activeSort && continuation}
+      <!-- A paged list sorts what is loaded; the next page joins the sort as it arrives. -->
+      <p class="text-xs text-muma-spotify-text m-0 mr-auto" data-testid="sort-loaded-only">{$t('trackTable.sortLoadedOnly', { count: tracks.length })}</p>
+    {/if}
+    <button
+      type="button"
+      class="bg-transparent border-none p-1.5 m-0 text-muma-spotify-text cursor-pointer rounded-full hover:text-white hover:bg-muma-spotify-hover inline-flex items-center justify-center"
+      aria-label={$t('trackTable.columns')}
+      title={$t('trackTable.columns')}
+      data-testid="columns-button"
+      onclick={() => (columnsOpen = true)}
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path d="M19.14 12.94a7.07 7.07 0 000-1.88l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.03 7.03 0 00-1.63-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.84a.5.5 0 00.12.64l2.03 1.58a7.07 7.07 0 000 1.88l-2.03 1.58a.5.5 0 00-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"></path>
+        </svg>
+    </button>
+  </div>
 {/if}
 <table class="w-full table-fixed border-collapse text-muma-spotify-text text-sm">
   <thead class="border-b border-white/10">
@@ -481,7 +499,6 @@
       onresize={resizeColumn}
       onresizeend={() => saveWidths(widths)}
       onresetwidth={resetColumnWidth}
-      oncolumns={() => (columnsOpen = true)}
     />
   </thead>
   <tbody>

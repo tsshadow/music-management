@@ -32,7 +32,7 @@
 
   // `onselect` lets the mobile drawer close itself once a tab was picked; on
   // the desktop sidebar it is simply not passed.
-  const { onselect } = $props();
+  const { onselect, onnavigate } = $props();
 
   /**
    * What each page shows in the sidebar, and what it takes to see it.
@@ -132,7 +132,7 @@
 </script>
 
 <nav class="flex flex-col gap-6 h-full bg-black">
-  <SidebarHeader />
+  <SidebarHeader {onnavigate} />
 
   <div class="flex flex-col gap-1 overflow-y-auto scrollbar-thin px-3">
     {#each groups as group (group.id)}

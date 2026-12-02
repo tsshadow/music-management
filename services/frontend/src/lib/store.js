@@ -599,8 +599,7 @@ export const NOW_PLAYING_CLOSE_TIMEOUT_MS = 400;
  * that `popstate` actually arrives, `nowPlayingOpen` already reads `false`, so
  * the listener in `App.svelte` takes its ordinary branch instead of closing
  * anything a second time; it still does the one thing that matters there,
- * decrementing `pushedHistoryEntries` to match. See `SidebarHeader.svelte` for
- * the same back-consuming pattern used for a real navigation entry.
+ * decrementing `pushedHistoryEntries` to match.
  *
  * The returned promise settles once that `popstate` has been handled (or at
  * once, when there was no entry to consume). A caller that navigates straight

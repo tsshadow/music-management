@@ -568,6 +568,52 @@ the user's own API key; the system key gets 403. See
 - **POST `/jobs/{job_id}/write`** `{name, public}`: 202. 409 when the report is not ready, 400 on a
   name of 0 or over 100 characters.
 
+### 🎉 Jam sessions (`/api/jams`)
+Guests without an account add songs to the queue that plays on the owner's device. The full
+contract (the State and Song shapes, the command kinds, the host report) is in
+[designs/jam/technical.md](designs/jam/technical.md). A refusal is `{"detail": "<code>"}` with the
+status below. Polling sends `since=<revision>` and gets 204 when nothing changed.
+
+Owner, with the user's own API key; the system key gets 403, another user's jam 403:
+- **POST `/api/jams`** `{device_id, device_name?, queue: [Song item], current_index, guest_playback?}`:
+  201 State with `pin`, `qr_url` (shown once) and `occurrences` (one per queue item from the
+  current one, at most 100). 409 `{"detail": "already_active", "jam_id"}`, 422 when
+  `current_index` is outside the queue.
+- **GET `/active?device_id=`**: the State of the active jam with `is_host_device`, or 204.
+- **GET `/{jam_id}/state?since=`**: the State with `guests` and `pin`, or 204.
+- **PATCH `/{jam_id}`** `{guest_playback}`: the State. 410 `ended`.
+- **POST `/{jam_id}/invite`**: `{pin, qr_url}`; the old PIN and QR link stop working.
+- **DELETE `/{jam_id}/guests/{guest_id}`**: 204; the guest's secret stops working.
+- **POST `/{jam_id}/end`**: 204, also when the jam already ended.
+- **POST `/{jam_id}/commands`** `{idempotency_key, kind, target_occurrence?, track_uid?}`: 202
+  `{seq}`, as for a guest, but never `playback_off` and any song may be removed.
+
+Host device, with the owner's key:
+- **GET `/{jam_id}/host/commands?device_id=&after=`**: `{commands: [{seq, kind,
+  target_occurrence, song?}], status}`, at most 100. 409 `not_host_device`, 410 `ended`.
+- **POST `/{jam_id}/host/report`** `{device_id, applied: [{seq, result}], queue_offset, queue,
+  status, position_ms}`: `{revision, occurrences}`. The revision goes up only when the queue, the
+  current song or the status changed.
+
+Guests:
+- **POST `/join`** `{pin}` or `{token}`, and `{nickname}` (1 to 32 characters after trimming):
+  `{jam_id, guest_id, secret}`. 404 `not_found` for every wrong, old or ended PIN or token,
+  409 `jam_full`, 422, 429 after 5 wrong tries a minute from one address (200 an hour for the
+  server).
+- The other guest routes need `X-Jam-Guest: <guest_id>.<secret>`; 401 when it is wrong or the
+  guest was removed, 410 `ended` once the jam ended.
+- **GET `/{jam_id}/guest/state?since=`**: the State with `me: {guest_id, nickname, queued,
+  limit}`, or 204.
+- **GET `/{jam_id}/guest/search?q=`** (2 or more characters): `{results: [{track_uid, title,
+  artist, duration, cover_url, in_queue}]}`, songs only, at most 25. 429 after 30 a minute.
+- **POST `/{jam_id}/guest/commands`** `{idempotency_key, kind: play|pause|next|previous|add|remove,
+  target_occurrence?, track_uid?}`: 202 `{seq}`; a repeated key gives the first `seq`. 403
+  `playback_off` or `not_yours`, 409 `guest_limit`, `duplicate`, `not_playable` or
+  `not_removable`, 429 after 10 adds a minute.
+- **POST `/{jam_id}/guest/leave`**: 204, also after the jam ended.
+- **GET `/{jam_id}/guest/cover/{occurrence}`**, **GET `/{jam_id}/guest/cover/t/{track_uid}`**:
+  the cover image. They also take the credential as `?g=`, for an `<img>`.
+
 ### 📻 News bulletins
 See [news-mode.md](news-mode.md).
 - **GET `/api/news/sources`**, **GET `/api/news/bulletins?source=&limit=`** (limit 1–100),

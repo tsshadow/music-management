@@ -41,8 +41,8 @@ Every table goes in `services/common/schema_tables.py`. Each new column is `NULL
 
 | Table | Columns | Notes |
 |---|---|---|
-| `jam_sessions` | `id` CHAR(22) PK (random, base62), `owner_user_id` INT, `status` ENUM('active','ended'), `guest_playback` TINYINT DEFAULT 1, `revision` BIGINT DEFAULT 0, `host_device_id` VARCHAR(64), `host_seen_at` DATETIME(3), `playback_json` JSON (last report), `created_at`, `ends_at` (created + 8 h), `ended_at` NULL, `ended_reason` VARCHAR(32) NULL | One active jam per owner: unique key on (`owner_user_id`, `active_marker`), where `active_marker` is a generated column, 1 while active and NULL after. |
-| `jam_invites` | `jam_id`, `pin` CHAR(6), `token_hash` BINARY(32), `created_at`, `revoked_at` NULL | Unique key on `pin` among active invites (same generated-column method). `token_hash` is SHA-256 of a 128-bit QR token. |
+| `jam_sessions` | `id` CHAR(22) PK (random, base62), `owner_user_id` INT, `status` ENUM('active','ended'), `guest_playback` TINYINT DEFAULT 1, `revision` BIGINT DEFAULT 0, `host_device_id` VARCHAR(64), `host_device_name` VARCHAR(128) (for `host_device_name` in the State), `host_seen_at` DATETIME(3), `playback_json` JSON (last report), `created_at`, `ends_at` (created + 8 h), `ended_at` NULL, `ended_reason` VARCHAR(32) NULL (`ended` by the owner, `time_limit`, `host_offline`) | One active jam per owner: unique key on (`owner_user_id`, `active_marker`), where `active_marker` is a generated column, 1 while active and NULL after. |
+| `jam_invites` | `jam_id`, `pin` VARCHAR(6) (MariaDB refuses a generated column over a CHAR column), `token_hash` BINARY(32), `created_at`, `revoked_at` NULL | Unique key on `pin` among active invites (same generated-column method). `token_hash` is SHA-256 of a 128-bit QR token. |
 | `jam_guests` | `id` CHAR(22) PK, `jam_id`, `nickname` VARCHAR(32), `secret_hash` BINARY(32), `joined_at`, `last_seen_at`, `removed_at` NULL | |
 | `jam_queue` | `id` BIGINT PK (the occurrence id), `jam_id`, `track_uid`, `lms_track_id`, `position` INT, `added_by_guest_id` NULL (NULL = host), `state` ENUM('pending','queued','playing','played','removed'), `added_at` | Holds the guest songs and mirrors the window of the host queue that the host device reports (the current song and 99 next). Also `title`, `artist`, `album`, `duration`, `cover_art`, so the state needs no lookup. The occurrence id makes two copies of one song different. A pending add is a row with `state = 'pending'`. |
 | `jam_commands` | `seq` BIGINT PK auto, `jam_id`, `guest_id` NULL, `kind` ENUM('play','pause','next','previous','add','remove'), `target_occurrence` BIGINT NULL, `payload_json`, `idempotency_key` CHAR(36), `created_at`, `applied_at` NULL, `result` VARCHAR(16) NULL | Unique key on (`jam_id`, `idempotency_key`). |
@@ -138,7 +138,7 @@ origin. The app completes it with the server address in `ServerAddress`.
 
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
-| `POST /api/jams` | `{device_id, device_name, queue: [QueueItem], current_index, guest_playback?}` | `201 State + {qr_url}` | `409 {"detail":"already_active","jam_id":…}` |
+| `POST /api/jams` | `{device_id, device_name, queue: [QueueItem], current_index, guest_playback?}` | `201 State + {qr_url, occurrences: [int]}` (one occurrence per item of the window, as in the report answer) | `409 {"detail":"already_active","jam_id":…}` |
 | `GET /api/jams/active` | | `200 State + {is_host_device}` (query `device_id`) or `204` | |
 | `GET /api/jams/{id}/state?since=<rev>` | | `200 State` or `204` when `revision == since` | `403`, `404` |
 | `PATCH /api/jams/{id}` | `{guest_playback}` | `200 State` | `403`, `404`, `410` |

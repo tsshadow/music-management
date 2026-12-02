@@ -1516,7 +1516,7 @@
                     <span class="shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded {tag.tone}" data-testid="artist-tag">{$t(tag.key)}</span>
                   {/if}
                 </span>
-                <span class="text-sm text-muma-spotify-text whitespace-nowrap overflow-hidden text-ellipsis">{artistTileSubtitle(artist, $t)}</span>
+                <span class="text-sm text-muma-spotify-text line-clamp-2">{artistTileSubtitle(artist, $t)}</span>
             </div>
         {/each}
     </div>

@@ -735,6 +735,31 @@ namespace lms::api::subsonic
         return response;
     }
 
+    namespace
+    {
+        // Sets the genre and label filters of the Artiesten page by name. False when the
+        // library has no such genre or label, so the caller can answer an empty list.
+        bool applyGenreAndLabel(db::Session& session, Artist::FindParameters& params, const std::optional<std::string>& genre, const std::optional<std::string>& label)
+        {
+            if (genre.has_value() && !genre->empty())
+            {
+                const ClusterType::pointer clusterType{ ClusterType::find(session, "GENRE") };
+                const Cluster::pointer cluster{ clusterType ? clusterType->getCluster(*genre) : Cluster::pointer{} };
+                if (!cluster)
+                    return false;
+                params.filters.setClusters(std::initializer_list<ClusterId>{ cluster->getId() });
+            }
+            if (label.has_value() && !label->empty())
+            {
+                const Label::pointer labelObject{ Label::find(session, *label) };
+                if (!labelObject)
+                    return false;
+                params.filters.setLabel(labelObject->getId());
+            }
+            return true;
+        }
+    } // namespace
+
     Response handleGetArtistListRequest(RequestContext& context)
     {
         const std::string query{ getParameterAs<std::string>(context.getParameters(), "query").value_or("") };
@@ -803,21 +828,8 @@ namespace lms::api::subsonic
 
         // A genre or label the library no longer has is an empty list, not an error: the web
         // player keeps the last filter, and "no artists" is the honest answer to it.
-        if (genre.has_value() && !genre->empty())
-        {
-            const ClusterType::pointer clusterType{ ClusterType::find(context.getDbSession(), "GENRE") };
-            const Cluster::pointer cluster{ clusterType ? clusterType->getCluster(*genre) : Cluster::pointer{} };
-            if (!cluster)
-                return response;
-            params.filters.setClusters(std::initializer_list<ClusterId>{ cluster->getId() });
-        }
-        if (label.has_value() && !label->empty())
-        {
-            const Label::pointer labelObject{ Label::find(context.getDbSession(), *label) };
-            if (!labelObject)
-                return response;
-            params.filters.setLabel(labelObject->getId());
-        }
+        if (!applyGenreAndLabel(context.getDbSession(), params, genre, label))
+            return response;
 
         const auto artists = Artist::findIds(context.getDbSession(), params);
 

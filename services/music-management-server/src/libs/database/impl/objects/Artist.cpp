@@ -42,6 +42,18 @@ namespace lms::db
 {
     namespace
     {
+        // Keeps the rows whose track `t` has one of these forms; no forms leaves the query as it is.
+        template<typename ResultType>
+        void applyFormFilter(Wt::Dbo::Query<ResultType>& query, const std::vector<std::string>& forms)
+        {
+            if (forms.empty())
+                return;
+
+            query.where("t.form IN (" + utils::createPlaceholders(forms.size()) + ")");
+            for (const std::string& form : forms)
+                query.bind(form);
+        }
+
         template<typename ResultType>
         Wt::Dbo::Query<ResultType> createQuery(Session& session, std::string_view itemToSelect, const Artist::FindParameters& params)
         {
@@ -93,12 +105,7 @@ namespace lms::db
 
                 // On the same track row as the label and the cluster filters, so "liveset on
                 // Scantraxx" means one track that is both, not two unrelated ones.
-                if (!params.forms.empty())
-                {
-                    query.where("t.form IN (" + utils::createPlaceholders(params.forms.size()) + ")");
-                    for (const std::string& form : params.forms)
-                        query.bind(form);
-                }
+                applyFormFilter(query, params.forms);
             }
 
             if (params.releaseArtistsOnly)

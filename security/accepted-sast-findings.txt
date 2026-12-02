@@ -202,10 +202,6 @@ b6758acb30b1330e x9  # renovate-missing-minimum-release-age renovate.json
 # Table and column names cannot be bound as parameters, and every site
 # interpolates an internal constant rather than request data. Revisit any
 # new site that interpolates something reaching it from outside.
-# jams/library.py and jams/store.py (audited 2026-12-02, issue #294): the
-# added text is the module's column list, ' FOR UPDATE' or
-# ', revision = revision + 1'; the guest's search text and every id are bound
-# as %s parameters.
 # SoundcloudArchive.py and the third events.py hit arrived with the
 # whole-tree ruff format, and are worth explaining because they look like
 # the reformat introduced them. It did not: both sites are older than the

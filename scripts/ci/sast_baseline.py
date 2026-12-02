@@ -94,7 +94,10 @@ REASONS = {
         'formats only its two listen-table constants into SELECT/UPDATE/DELETE; '
         'its rollback reads table and column names from a backup file, so each '
         'table must be one of those two constants and each column a plain ASCII '
-        'identifier, checked before the first write. Every value is bound.'
+        'identifier, checked before the first write. Every value is bound. '
+        'jams/library.py and jams/store.py (2026-12-02, issue #294) add only '
+        'module constants: the column list, " FOR UPDATE" or ", revision = '
+        'revision + 1"; the search text of a guest and every id are bound.'
     ),
     'avoid-sqlalchemy-text': 'Same as sqlalchemy-execute-raw-query.',
     'formatted-sql-query': (

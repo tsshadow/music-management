@@ -11,6 +11,7 @@ import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
@@ -34,6 +35,7 @@ import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.util.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,14 +46,21 @@ import nl.teunschriks.mumamobile.app.UApp
 import nl.teunschriks.mumamobile.audiofx.EqualizerController
 import nl.teunschriks.mumamobile.data.ActiveServerProvider
 import nl.teunschriks.mumamobile.data.CachedDataSource
+import nl.teunschriks.mumamobile.data.ServerAddress
 import nl.teunschriks.mumamobile.domain.Track
 import nl.teunschriks.mumamobile.imageloader.ArtworkBitmapLoader
 import nl.teunschriks.mumamobile.log.logAction
 import nl.teunschriks.mumamobile.provider.UltrasonicAppWidgetProvider
 import nl.teunschriks.mumamobile.service.MusicServiceFactory.getMusicService
+import nl.teunschriks.mumamobile.service.androidauto.MediaLibraryBase
 import nl.teunschriks.mumamobile.service.androidauto.MediaLibrarySessionCallback
 import nl.teunschriks.mumamobile.service.androidauto.NewsPlaybackController
 import nl.teunschriks.mumamobile.service.androidauto.StationPlaybackController
+import nl.teunschriks.mumamobile.service.jam.JamController
+import nl.teunschriks.mumamobile.service.jam.JamQueue
+import nl.teunschriks.mumamobile.service.jam.PlayerJamQueue
+import nl.teunschriks.mumamobile.service.jam.RetrofitJamApi
+import nl.teunschriks.mumamobile.service.jam.SettingsJamStore
 import nl.teunschriks.mumamobile.util.Constants
 import nl.teunschriks.mumamobile.util.FileUtil.getCompleteFile
 import nl.teunschriks.mumamobile.util.SessionMarker
@@ -94,6 +103,14 @@ class PlaybackService :
     private val errorRecovery = PlaybackErrorRecovery()
 
     private var isStarted = false
+
+    /**
+     * The jam this device hosts (docs/designs/jam/). Here, with the player, so a jam started in
+     * the car runs with no Activity; the Capacitor plugin reaches it through [instance].
+     */
+    var jamController: JamController? = null
+        private set
+    private var jamScope: CoroutineScope? = null
 
     // Set by the first shutdown(), so the second path in (the Rx shutdown command, then the
     // system's own onDestroy after stopSelf) does not release the player and session twice.
@@ -164,6 +181,12 @@ class PlaybackService :
 
         // Before the player goes: the radio loop and the callback's coroutines call into it.
         if (::librarySessionCallback.isInitialized) librarySessionCallback.release()
+
+        // The jam goes on on the server: the next start of the service picks it up again.
+        jamController?.release()
+        jamScope?.cancel()
+        jamController = null
+        jamScope = null
 
         // Closes the running play, so it is queued before the player that measured it goes.
         scrobbler?.release()
@@ -294,12 +317,42 @@ class PlaybackService :
             shutdown()
         }
 
+        startJamController()
+
         scrobbler = Scrobbler()
         // Created with the player, as the scrobbler is: a rating queued by an earlier process
         // goes out now, also when only the car started the app (#149).
         RatingManager.instance.flushNow()
         player.addListener(listener)
         isStarted = true
+    }
+
+    /**
+     * Creates the jam controller and picks up a jam this device still hosts. Every [JamQueue]
+     * call goes to the current [player], also after a backend switch.
+     */
+    private fun startJamController() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val controller = JamController(
+            scope = scope,
+            api = RetrofitJamApi { subsonicAPIClient.mumaApi.api },
+            store = SettingsJamStore,
+            deviceName = Build.MODEL ?: "Android",
+            queueProvider = { if (::player.isInitialized) PlayerJamQueue(player) else null },
+            serverUrl = { ServerAddress.current() }
+        )
+        // A jam started or ended, or its code changed: the car's button and its root row follow.
+        controller.addListener {
+            refreshCarButtons()
+            if (::mediaLibrarySession.isInitialized) {
+                mediaLibrarySession.notifyChildrenChanged(MediaLibraryBase.MEDIA_ROOT_ID, Int.MAX_VALUE, null)
+                mediaLibrarySession.notifyChildrenChanged(MediaLibraryBase.MEDIA_JAM_ID, 1, null)
+            }
+        }
+        librarySessionCallback.jamToggle = { controller.toggle() }
+        jamScope = scope
+        jamController = controller
+        if (!ActiveServerProvider.isOffline()) controller.resume()
     }
 
     private fun updateBackend(newBackend: MediaPlayerManager.PlayerBackend) {
@@ -425,12 +478,14 @@ class PlaybackService :
             updateWidgetTrack(track)
             cacheNextSongs()
             librarySessionCallback.onQueueMoved(player)
+            jamController?.onPlayerChanged()
         }
 
         // A queue that grew, shrank or was replaced without a track change -- the car's feed
         // queue is checked here too, since a queue set to start near its end moves nothing.
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                jamController?.onPlayerChanged()
                 librarySessionCallback.onQueueMoved(player)
                 // The shuffle button exists only for a queue long enough to shuffle, so a queue
                 // that grew or shrank past that point changes the buttons.
@@ -454,6 +509,8 @@ class PlaybackService :
             reason: Int
         ) {
             val moved = reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION || reason == Player.DISCONTINUITY_REASON_SEEK
+            // A seek moves the position the guests see.
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) jamController?.onPlayerChanged()
             if (moved && PlaybackServiceRules.isRepeatOfSameItem(oldPosition.mediaItemIndex, newPosition.mediaItemIndex, oldPosition.mediaItem, newPosition.mediaItem)) {
                 scrobbler?.onItemChanged(newPosition.mediaItem?.toTrack(), player.isPlaying)
             }
@@ -465,6 +522,7 @@ class PlaybackService :
                 librarySessionCallback.stationPlaybackController.onPlaying()
             }
             scrobbler?.onPlayingChanged(isPlaying)
+            jamController?.onPlayerChanged()
             updateWidgetPlayerState(isPlaying)
             cacheNextSongs()
         }
@@ -745,6 +803,10 @@ class PlaybackService :
         // one -- the mirror of CUSTOM_COMMAND_PLAY_NEWS, which already toggles both ways.
         const val CUSTOM_COMMAND_STOP_RADIO =
             "org.moire.ultrasonic.STOP_RADIO"
+
+        // Starts a jam when none runs, else ends it (docs/designs/jam/). Extra-free like the news
+        // command: the handler asks the jam controller which of the two it is.
+        const val CUSTOM_COMMAND_JAM_TOGGLE = "muma.jam.toggle"
         private const val NOTIFICATION_ID = 3009
     }
 }

@@ -69,7 +69,7 @@ vi.mock("@capacitor/core", () => ({
 window.Capacitor = { isNativePlatform: () => true };
 
 const { default: Player } = await import("../../src/lib/Player.svelte");
-const { currentTrack, isMobile, nowPlayingOpen, playerState, playlist, radioChannel, syncMode } =
+const { currentTrack, isMobile, nowPlayingOpen, playerState, playlist, radioChannel } =
   await import("../../src/lib/store.js");
 const { startQueue } = await import("../../src/lib/queue.js");
 const { beginQueueRestore, cancelQueueRestore, queueRestore } =
@@ -124,7 +124,6 @@ describe("Player while the app-start queue restore runs (issue #113)", () => {
   beforeEach(() => {
     cancelQueueRestore();
     queueRestore.set({ status: "idle", done: 0, total: 0 });
-    syncMode.set("off");
     radioChannel.set(null);
     nowPlayingOpen.set(false);
     playerState.set({ playing: true, repeat: "none", shuffle: false, volume: 50 });

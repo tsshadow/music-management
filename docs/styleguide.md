@@ -193,9 +193,16 @@ badge and the amber line, on the phone and on the desktop. See
   with a 12px chevron after the label in `text-brand` while it sorts (up ascending, down
   descending) and `aria-sort` on the `<th>`. The right edge of a resizable heading is a 4px
   `cursor-col-resize` handle that shows a 1px `white/20` line on hover (`white/40` on keyboard
-  focus). The gear is a 16px icon button at the right end of the header in `text-muma-spotify-text`,
-  like the row actions; it opens a `max-w-sm` modal with one checkbox (`accent-brand`) per column
+  focus). The gear is not in the header: it is a round 16px icon button (`p-1.5 rounded-full`,
+  `text-muma-spotify-text`, `hover:bg-muma-spotify-hover`) at the right end of a bar above the
+  table, where the sort note also sits on the left. It opens a `max-w-sm` modal with one checkbox (`accent-brand`) per column
   (`docs/designs/track-table-columns/`).
+- **Grid/list toggle** (`LayoutToggle.svelte`, Albums and Artiesten, mouse layouts only): two
+  round 18px icon buttons (`p-1.5 rounded-full`, `hover:bg-muma-spotify-hover`) at the right end of
+  the page title row, with `aria-pressed`. The active one is `text-brand`, the other
+  `text-muma-spotify-text`. The list (`CollectionListTable.svelte`) uses the song table's heading
+  style and sort chevron, 56px rows (`h-14`, `hover:bg-white/10`) and a 40px picture: square with
+  `rounded` for an album, `rounded-full` for an artist (`docs/designs/collection-list-view/`).
 - **Curation state badges** (Management > Curatie tables): a small uppercase label
   (`text-[10px] font-bold uppercase px-2 py-0.5 rounded`) under the name. Approved is brand
   (`bg-brand/20 text-brand`), rejected is red (`bg-red-500/10 text-red-500`), and *pending* --
@@ -258,6 +265,24 @@ badge and the amber line, on the phone and on the desktop. See
   is a round 40px icon button (lucide `Share2`) in the card's top right corner. The share image is
   1080 x 1920: the same tint or panel color, the label, the headline, the sentence, the period
   and the MuMa mark, never a username or a server address.
+  - **Stats card** (`StatsCard.svelte`, the artist card): the list is a two-column `<dl>`, the
+    label `text-sm text-white/70` on the left and the value `font-bold` right-aligned, no rank
+    numbers. Below it, the play button and the outline link pill of the fact card.
+  - **Guess card** (`GuessCard.svelte`, listening age): before a tap the headline is hidden and
+    the sentence is the question, with two white pill buttons (`bg-white text-black font-bold
+    rounded-full`). After a tap the headline and sentence show, with the verdict in `font-bold
+    text-brand`. The share image always draws the answer.
+- **Jam sheet** (`src/lib/jam/JamSheet.svelte`): a `Modal` with `max-w-md`, opened from the Jam
+  button (lucide `Users`, `text-brand` while a jam runs) in the desktop bar and in the Now Playing
+  actions row. The QR code is an inline SVG drawn in the browser: black modules on a white
+  `rounded-lg` square of `w-48 h-48`, with a quiet zone of four modules inside it, so a phone
+  camera reads it on the dark theme. Under it the PIN in `text-4xl font-bold tracking-widest
+  tabular-nums`, split in two groups of three ("482 913"), and the address `<domain>/jam` in small
+  gray text. End jam is a secondary button with a red border, never the brand color.
+- **Jam guest page** (`/jam`, `src/lib/jam/JamGuestPage.svelte`): one column, `max-w-lg`, on black,
+  with no sidebar, player or account menu. The PIN field is large (`text-2xl tracking-widest`,
+  `inputmode="numeric"`). A refusal shows as one line of `text-red-300` above the next action,
+  never as a toast, so it stays next to the field it is about.
 
 ## Loading States (Skeletons)
 - **Rule**: A screen that fetches remote content never shows an empty page while waiting. It shows
@@ -438,6 +463,8 @@ To maintain clean design governance and prevent ad-hoc style drift:
   `docs/designs/custom-daily-mixes/`): see "Range slider", the Standaard chip and "Editable
   tiles" under Components. No new token.
 
+- **Done** -- Wrapped stats and guess cards (2026-12-02, `docs/designs/wrapped-extra-cards/`):
+  see "Wrapped card" under Components. No new token.
 - **Done** -- Wrapped cards (2026-11-12, issue #60, `docs/designs/wrapped-page/`, approved with
   the design): see "Wrapped card" under Components. No new token.
 

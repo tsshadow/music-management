@@ -812,3 +812,46 @@ class StatusTest(ArtistCurationTestCase):
         self.post(['Premiere', 'Premiere'])
         _sql, params = self.statements('UNION ALL')[-1]
         self.assertEqual(params, ['Premiere', 'Premiere'])
+
+
+class GenresTest(ArtistCurationTestCase):
+    """POST /genres: the genres column of the Artiesten list (docs/designs/collection-list-view/)."""
+
+    rules = (
+        (
+            'FROM library_artists a JOIN library_track_artists ta',
+            None,
+            [
+                {'name': 'Angerfist', 'genre': 'Hardcore', 'tracks': 40},
+                {'name': 'Angerfist', 'genre': 'Uptempo', 'tracks': 12},
+                {'name': 'Angerfist', 'genre': 'Terror', 'tracks': 3},
+                {'name': 'Angerfist', 'genre': 'Crossbreed', 'tracks': 3},
+                {'name': 'Angerfist', 'genre': 'Frenchcore', 'tracks': 1},
+                {'name': 'Ran-D', 'genre': 'Hardstyle', 'tracks': 9},
+            ],
+        ),
+    )
+
+    def post(self, names):
+        return self.client.post('/api/rules/artists/genres', headers=self.headers, json={'names': names})
+
+    def test_each_name_gets_its_three_biggest_genres(self):
+        response = self.post(['Angerfist', 'ran-d', 'Nobody'])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()['genres'],
+            {'Angerfist': ['Hardcore', 'Uptempo', 'Crossbreed'], 'ran-d': ['Hardstyle'], 'Nobody': []},
+        )
+
+    def test_duplicates_are_asked_once(self):
+        self.post(['Ran-D', 'Ran-D'])
+        _sql, params = self.statements('library_track_genres')[-1]
+        self.assertEqual(params, ['Ran-D'])
+
+    def test_no_names_asks_the_database_nothing(self):
+        self.assertEqual(self.post([]).json(), {'genres': {}})
+        self.assertEqual(self.cursor.executed, [])
+
+    def test_too_many_names_is_a_bad_request(self):
+        names = [f'artist {index}' for index in range(artist_curation.MAX_STATUS_NAMES + 1)]
+        self.assertEqual(self.post(names).status_code, 400)

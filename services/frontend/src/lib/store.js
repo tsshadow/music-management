@@ -350,7 +350,7 @@ persist("lms_playlist", playlist, { keepReal: true });
 /**
  * Where the current queue came from -- `{view, name} | null`, set by
  * `queue.js`'s `startQueue()`, never written to directly. Not persisted: a
- * restored queue (jam sync, session rehydration on launch) is not a new
+ * restored queue (session rehydration on launch) is not a new
  * start, and `startQueue` clears this rather than guessing a source for it,
  * so a reload always falls back to the track's own album until the listener
  * starts something new. See `docs/designs/phone-ui-polish/technical.md`,
@@ -493,8 +493,23 @@ export const isWideLayout = readable(false, (set) => {
   query.addEventListener?.("change", onChange);
   return () => query.removeEventListener?.("change", onChange);
 });
-export const syncMode = writable("off"); // 'off', 'host', 'follower-jam', 'follower-radio'
-persist("lms_sync_mode", syncMode);
+/** The key of the removed four-mode sync button. The jam replaced it (docs/designs/jam/). */
+export const LEGACY_SYNC_MODE_KEY = "lms_sync_mode";
+
+/**
+ * Deletes the persisted mode of the removed sync button, so a browser that used it keeps nothing
+ * of it. Runs once, when this module loads.
+ *
+ * @param {Storage|undefined} [storage]
+ */
+export function forgetLegacySyncMode(storage = globalThis.localStorage) {
+  try {
+    storage?.removeItem(LEGACY_SYNC_MODE_KEY);
+  } catch {
+    // Storage that refuses access (a private window) holds no old key either.
+  }
+}
+forgetLegacySyncMode();
 
 // Radio mode (beta): the slug of the channel this client is tuned into, or
 // null when radio is off. Deliberately NOT persisted -- a page reload should
@@ -1251,6 +1266,10 @@ export const homeListCount = accountSetting("homeListCount", 5);
 // The optional song-table columns this listener turned off, by key (`trackTableColumns.js`). A list
 // of hidden columns rather than shown ones, so a column added later is on for every account.
 export const trackListHiddenColumns = accountSetting("trackListHiddenColumns", []);
+// The Albums and Artiesten pages' layout, `grid` or `list`, one per page
+// (docs/designs/collection-list-view/).
+export const albumsLayout = accountSetting("albumsLayout", "grid");
+export const artistsLayout = accountSetting("artistsLayout", "grid");
 export const separateHomeHistory = accountSetting("separateHomeHistory", true);
 export const homeModeReleaseRadar = accountSetting("homeModeReleaseRadar", "BUTTON");
 export const homeModeDailyMix = accountSetting("homeModeDailyMix", "BUTTON");

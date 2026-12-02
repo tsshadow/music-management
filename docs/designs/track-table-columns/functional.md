@@ -7,7 +7,7 @@ other song lists) gets three controls in its header row:
 
 1. Sort: click a column heading to sort the rows you see by that column.
 2. Width: drag the edge of a column heading to make that column wider or narrower.
-3. Columns: a gear at the right end of the header opens a dialog where you choose which columns
+3. Columns: a gear at the top right, above the table, opens a dialog where you choose which columns
    the table shows.
 
 Sorting is a quick look, not a setting. It applies to the list on screen, and the list is back in
@@ -37,7 +37,7 @@ The first version covers the song table only. The tables in Beheer keep their cu
 | You click `#` | The rows are back in the list's own order. |
 | A row has no value for the column (no album, no date, not rated) | It goes to the bottom, in both directions. |
 | You open another list, or the list loads again (a new search) | The list shows in its own order. Nothing is remembered. |
-| The list loads more rows while you scroll | The new rows join the sort. A line under the header says that the sort applies to the songs loaded so far. |
+| The list loads more rows while you scroll | The new rows join the sort. A line above the table says that the sort applies to the songs loaded so far. |
 | You play a row of a sorted list | The queue gets the songs in the sorted order. The queue does not add more songs from the list when it ends, because those would come in the list's own order. |
 
 Sortable columns: title, album, genres (by the first genre), date (the date the row shows: the
@@ -66,7 +66,7 @@ The queue table does not sort and has no gear. Its order is the play order.
 
 | Situation | Observable outcome |
 |---|---|
-| You click the gear at the right end of the header | A dialog opens with a checkbox per column: `#`, album, genres, date, plays, rating. |
+| You click the gear at the top right, above the table | A dialog opens with a checkbox per column: `#`, album, genres, date, plays, rating. |
 | You clear a checkbox and close the dialog | That column is gone from every song table, on every device where you are signed in. |
 | You turn a column on, but the table is too narrow for it | The column stays hidden until the table has room, as it does now. The dialog says this. |
 | A new account | Every column is on, so the table looks as it does now. |

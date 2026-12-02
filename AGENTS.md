@@ -203,6 +203,22 @@ The system is split into specialized services, each handling a specific part of 
   feed size and split. Each mix is its own `feeds_snapshot` row, kept warm by `feeds-refresh`
   ([docs/designs/custom-daily-mixes/](docs/designs/custom-daily-mixes/technical.md)).
 
+### Jam (`services/music_manager/jams/`, `routers/jams.py`, `/api/jams`)
+- **Purpose**: guests without an account share the queue of one device. They join on the public
+  `/jam` page with a six-digit PIN or a QR token, then search songs (`form = 'track'` only), add,
+  and control playback while the host allows it. Replaces the old sync button (`syncMode`).
+- **Who plays**: one host device -- the native `JamController` in `PlaybackService` (phone and
+  car), or `jamHost.js` in the web player. It polls `host/commands` every second, applies them to
+  its own queue and reports the current song plus 99 next. Only that report writes the playback
+  state; music-manager never plays or streams anything for a guest.
+- **Guards**: a guest credential (`X-Jam-Guest`) works on `/api/jams/{id}/guest/*` of its own jam
+  only. `next`/`previous` name the song the guest saw, so a repeated tap skips once. Every change
+  raises `jam_sessions.revision`, so a poll with `since` answers 204 when nothing changed.
+- **Limits**: settings group Jam on Beheer > Config (`jam_guest_queue_limit`, `jam_max_guests`,
+  `jam_max_hours`, `jam_host_timeout_minutes`, ...). The `jam-expiry` loop ends a jam past its time
+  limit or without a host report, and deletes ended jams after 7 days
+  ([docs/designs/jam/](docs/designs/jam/technical.md)).
+
 ### 8. Live stations (`radio_stations`, `services/music_manager/routers/radio.py`)
 - **Purpose**: "Radio" in the interface is the list of broadcasters a curator keeps in Beheer. The
   device plays their `https` stream directly, in the app, in the car and in the web player. The
@@ -221,6 +237,9 @@ The system is split into specialized services, each handling a specific part of 
   ([docs/designs/wrapped-page/](docs/designs/wrapped-page/technical.md)).
 - **Storage**: a tab is computed on its first request and kept in `wrapped_snapshots`: a running
   period for 24 hours, a closed one until `POST /api/wrapped/refresh` or a new `WRAPPED_FORMAT`.
+- **Year over year**: Time Machine and Listening Age read the reader's linked listens of the five
+  whole calendar years before the period (`UserHistory.prior_listens`); a year counts from 50
+  linked listens ([docs/designs/wrapped-extra-cards/](docs/designs/wrapped-extra-cards/technical.md)).
   The events-retention pass deletes custom ranges after 30 days.
 - **Arrival date**: `library_tracks.arrived_at` / `arrived_source` are set when the scanner creates
   a track row, and a retag that moves a file to a new row keeps the earlier arrival
@@ -373,7 +392,7 @@ affects the status code, because /health is also music-manager's own container h
   not make the check wait. `/health` therefore always answers within about two seconds.
 - `threads` has one boolean per long-running loop — `tagger`, `scanner`, `radio`, `news`,
   `events-retention`, `scrobble-rematch`, `song-versions`, `feeds-refresh`, `lms-db-sync`,
-  `lms-listen-backfill`, `artist-auto-approve` — plus `events` for the event worker and writer. A loop is `true` when its thread is alive **and** its
+  `lms-listen-backfill`, `artist-auto-approve`, `jam-expiry` — plus `events` for the event worker and writer. A loop is `true` when its thread is alive **and** its
   heartbeat (the last *completed* tick) is younger than its window: three intervals with a one-hour
   floor, except `tagger` 24 h (a round may include the daily walk), `scanner` 12 h, `news` 3 h
   (it sleeps up to an hour inside its tick), `lms-listen-backfill` 72 h (its interval is a

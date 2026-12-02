@@ -1,8 +1,9 @@
 <script>
   /**
    * The header row of the song table (`TrackList.svelte`): a heading per column, a sort button in
-   * each sortable heading, a resize handle on the right edge of each resizable one, and the gear
-   * that opens the column dialog (docs/designs/track-table-columns/).
+   * each sortable heading, and a resize handle on the right edge of each resizable one
+   * (docs/designs/track-table-columns/). The gear that opens the column dialog sits above the
+   * table, in `TrackList.svelte`, not in this row.
    *
    * Only a mouse layout gets the controls (`interactive`): a touch screen has no hover to find a
    * handle with, and the phone shows no headings at all. The queue never sorts (`isQueue`): its
@@ -22,7 +23,6 @@
     onresize = () => {},
     onresizeend = () => {},
     onresetwidth = () => {},
-    oncolumns = () => {},
   } = $props();
 
   const interactive = $derived(!$isMobile && !isQueue);
@@ -214,22 +214,7 @@
       </svg>
     {/if}
   </th>
-  <!-- Phone rows reserve one touch target for the details sheet; desktop keeps hover actions. The
-       gear sits at the right end of this otherwise empty heading. -->
+  <!-- Phone rows reserve one touch target for the details sheet; desktop keeps hover actions. -->
   <th class="{thClass} text-center {$isMobile ? (isQueue || playlistId ? 'w-[84px]' : 'w-[48px]') : isQueue || playlistId ? 'w-[84px] md:w-[100px]' : 'w-[48px] md:w-[100px]'}">
-    {#if interactive}
-      <button
-        type="button"
-        class="bg-transparent border-none p-1 m-0 text-muma-spotify-text cursor-pointer rounded hover:text-white hover:bg-muma-spotify-hover inline-flex items-center justify-center"
-        aria-label={$t('trackTable.columns')}
-        title={$t('trackTable.columns')}
-        data-testid="columns-button"
-        onclick={oncolumns}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-          <path d="M19.14 12.94a7.07 7.07 0 000-1.88l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.03 7.03 0 00-1.63-.94l-.36-2.54a.5.5 0 00-.5-.42h-3.84a.5.5 0 00-.5.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.84a.5.5 0 00.12.64l2.03 1.58a7.07 7.07 0 000 1.88l-2.03 1.58a.5.5 0 00-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"></path>
-        </svg>
-      </button>
-    {/if}
   </th>
 </tr>

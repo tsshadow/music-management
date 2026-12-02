@@ -13,7 +13,6 @@ import {
   playerState,
   playlist,
   setupStepsSeen,
-  syncMode,
   trackPageSize,
   DEFAULT_TRACK_PAGE_SIZE,
   mumaApiKey,
@@ -169,7 +168,6 @@ describe("ProfileButton logout", () => {
       shuffle: true,
       repeat: "all",
     });
-    syncMode.set("host");
     trackPageSize.set(200);
     equalizerSettings.set({ ...EQUALIZER_DEFAULT, enabled: true, preamp: 3 });
     homeShortcutCount.set(3);
@@ -188,7 +186,6 @@ describe("ProfileButton logout", () => {
       shuffle: false,
       repeat: "none",
     });
-    expect(get(syncMode)).toBe("off");
     expect(get(trackPageSize)).toBe(DEFAULT_TRACK_PAGE_SIZE);
     expect(get(equalizerSettings).enabled).toBe(false);
     expect(get(homeShortcutCount)).toBe(8);

@@ -348,6 +348,45 @@ interface MumaAPIDefinition {
         @Query("bpm_from") bpmFrom: Double? = null,
         @Query("bpm_to") bpmTo: Double? = null
     ): Call<MumaBpmHistogram>
+
+    // ---- Jam (docs/designs/jam/technical.md). The app is the owner and, while it plays, the host
+    // device. 204, 409 and 410 are answers the caller reads from the response code.
+
+    /** Starts a jam with this device's queue. 409 `already_active` names the running jam. */
+    @POST("api/jams")
+    fun startJam(@Body request: JamStartRequest): Call<JamState>
+
+    /** The owner's active jam, or 204 when there is none. */
+    @GET("api/jams/active")
+    fun getActiveJam(@Query("device_id") deviceId: String): Call<JamState>
+
+    /** The owner's state of one jam; 204 while its revision is still [since]. */
+    @GET("api/jams/{id}/state")
+    fun getJamState(@Path("id") jamId: String, @Query("since") since: Long? = null): Call<JamState>
+
+    /** Switches playback control for guests on or off. */
+    @PATCH("api/jams/{id}")
+    fun patchJam(@Path("id") jamId: String, @Body request: JamPatchRequest): Call<JamState>
+
+    /** A new PIN and QR token; the old invite stops working. */
+    @POST("api/jams/{id}/invite")
+    fun newJamInvite(@Path("id") jamId: String): Call<JamInvite>
+
+    /** Ends the jam: 204, also when it had already ended. */
+    @POST("api/jams/{id}/end")
+    fun endJam(@Path("id") jamId: String): Call<ResponseBody>
+
+    /** The commands after [after] for the host device. */
+    @GET("api/jams/{id}/host/commands")
+    fun getJamCommands(
+        @Path("id") jamId: String,
+        @Query("device_id") deviceId: String,
+        @Query("after") after: Long
+    ): Call<JamCommandsResponse>
+
+    /** The host device's queue window, playback and applied commands. */
+    @POST("api/jams/{id}/host/report")
+    fun reportJam(@Path("id") jamId: String, @Body report: JamReport): Call<JamReportResponse>
 }
 
 /**

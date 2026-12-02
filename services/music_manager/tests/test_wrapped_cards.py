@@ -394,3 +394,118 @@ class WordsAndIdsTest:
         rows = [listen(T0, 1, username='a'), listen(T0, 1, username='b'), listen(T0, 2, username='a')]
         card = lc.card_most_shared(period(rows))['data']
         assert card['listeners'] == 2 and card['track_id'] == 1
+
+
+def prior(year, track_id, month=6, artist_id=None, release_year=None, zone=UTC_ZONE):
+    from services.music_manager.wrapped.data import PriorListen
+
+    return PriorListen(
+        local=datetime(year, month, 1, 12, tzinfo=zone),
+        track_id=track_id,
+        artist_id=artist_id if artist_id is not None else track_id,
+        artist=f'Artist {artist_id if artist_id is not None else track_id}',
+        release_year=release_year,
+    )
+
+
+class TimeMachineTest:
+    def test_lists_each_earlier_year_and_the_period_with_its_top_artist_and_genre(self):
+        history = UserHistory(
+            prior_listens=[prior(2025, 1)] * 50 + [prior(2024, 2)] * 60,
+            prior_track_genres={1: ['Hardstyle'], 2: ['Hardcore', 'Uptempo Hardcore']},
+        )
+        data = period(spread([3] * 50), genres={3: ['Frenchcore']}, genre_parents={'uptempo hardcore': {'hardcore'}})
+        card = lc.card_time_machine(data, history)
+        assert card['status'] == 'ok'
+        assert card['data']['years'] == [
+            {
+                'year': 2024,
+                'listens': 60,
+                'artist_id': 2,
+                'artist': 'Artist 2',
+                'genre': 'Uptempo Hardcore',
+                'current': False,
+            },
+            {'year': 2025, 'listens': 50, 'artist_id': 1, 'artist': 'Artist 1', 'genre': 'Hardstyle', 'current': False},
+            {'year': 2026, 'listens': 50, 'artist_id': 3, 'artist': 'Artist 3', 'genre': 'Frenchcore', 'current': True},
+        ]
+
+    def test_leaves_out_a_thin_year_and_says_why_without_any(self):
+        history = UserHistory(prior_listens=[prior(2025, 1)] * 49)
+        card = lc.card_time_machine(period(spread([3] * 50)), history)
+        assert card['status'] == 'below_minimum' and card['reason'] == 'no_earlier_year'
+
+    def test_needs_fifty_listens_in_the_period(self):
+        history = UserHistory(prior_listens=[prior(2025, 1)] * 50)
+        assert lc.card_time_machine(period(spread([3] * 49)), history)['status'] == 'below_minimum'
+        assert lc.card_time_machine(period([]), history)['status'] == 'empty'
+
+
+class ListeningAgeTest:
+    def test_age_is_the_last_year_minus_the_median_release_year(self):
+        rows = spread([1] * 30, release_year=2010) + spread([2] * 21, release_year=2020)
+        card = lc.card_listening_age(period(rows), UserHistory())
+        assert card['data']['age'] == 16 and card['data']['median_year'] == 2010
+        assert card['data']['previous_age'] is None and card['data']['change'] is None
+
+    def test_compares_with_the_year_before(self):
+        rows = spread([1] * 50, release_year=2020)
+        history = UserHistory(
+            prior_listens=[prior(2025, 1, release_year=2015)] * 50 + [prior(2024, 1, release_year=1990)] * 50
+        )
+        card = lc.card_listening_age(period(rows), history)['data']
+        assert (card['age'], card['previous_year'], card['previous_age'], card['change']) == (6, 2025, 10, 'younger')
+
+    def test_needs_fifty_listens_with_a_release_year(self):
+        rows = spread([1] * 49, release_year=2020) + spread([2] * 10)
+        assert lc.card_listening_age(period(rows), UserHistory())['status'] == 'below_minimum'
+
+
+class SoundStatusTest:
+    def test_thresholds(self):
+        assert lc.sound_status_of(0.5) == 'devoted'
+        assert lc.sound_status_of(0.4999) == 'balanced'
+        assert lc.sound_status_of(0.2) == 'balanced'
+        assert lc.sound_status_of(0.1999) == 'explorer'
+
+    def test_share_of_the_top_five_artists(self):
+        rows = spread([1] * 20 + [2, 3, 4, 5] * 5 + list(range(10, 20)))
+        card = lc.card_sound_status(period(rows))['data']
+        assert (card['top_listens'], card['listens'], card['share'], card['status']) == (40, 50, 0.8, 'devoted')
+        assert card['artists'] == 15
+
+    def test_needs_five_artists_and_fifty_listens(self):
+        assert lc.card_sound_status(period(spread([1, 2, 3, 4] * 13)))['status'] == 'below_minimum'
+        assert lc.card_sound_status(period(spread([1, 2, 3, 4, 5] * 9)))['status'] == 'below_minimum'
+
+
+class ListeningPlaceTest:
+    def test_top_genre_per_place(self):
+        rows = spread([1] * 25, source='auto') + spread([2] * 20, source='mobile') + spread([3] * 30, source='lms')
+        data = period(rows, genres={1: ['Uptempo'], 2: ['Hardstyle'], 3: ['Techno']})
+        card = lc.card_listening_place(data)
+        assert card['data']['places'] == [
+            {'origin': 'car', 'genre': 'Uptempo', 'listens': 25, 'tagged': 25},
+            {'origin': 'phone', 'genre': 'Hardstyle', 'listens': 20, 'tagged': 20},
+        ]
+
+    def test_needs_two_places(self):
+        rows = spread([1] * 25, source='auto') + spread([2] * 19, source='mobile')
+        data = period(rows, genres={1: ['Uptempo'], 2: ['Hardstyle']})
+        assert lc.card_listening_place(data)['status'] == 'below_minimum'
+        assert lc.card_listening_place(period(spread([1] * 5, source='lms')))['status'] == 'empty'
+
+
+class ArtistCardTest:
+    def test_stats_of_the_top_artist(self):
+        rows = spread([1, 1, 1, 2, 3], artist_id=9, artist='Angerfist', played_secs=100.0) + spread([4, 5])
+        card = lc.card_artist_card(period(rows))
+        assert card['status'] == 'ok'
+        data = card['data']
+        assert (data['artist'], data['listens'], data['tracks'], data['months']) == ('Angerfist', 5, 3, 1)
+        assert data['share'] == round(5 / 7, 4) and data['estimated_secs'] == 500
+        assert data['top_track']['track_id'] == 1 and data['top_track']['listens'] == 3
+
+    def test_needs_five_listens_of_the_artist(self):
+        assert lc.card_artist_card(period(spread([1, 1, 2, 3])))['status'] == 'below_minimum'
+        assert lc.card_artist_card(period([]))['status'] == 'empty'

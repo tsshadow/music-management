@@ -5,6 +5,7 @@ import {
   artistListParams,
   artistTag,
   artistTileSubtitle,
+  fetchArtistGenres,
   fetchArtistStatuses,
 } from "../../src/lib/artistBrowse.js";
 
@@ -127,5 +128,25 @@ describe("fetchArtistStatuses", () => {
       throw Object.assign(new Error("aborted"), { name: "AbortError" });
     });
     await expect(fetchArtistStatuses(["Angerfist"], { fetchJson })).rejects.toThrow("aborted");
+  });
+});
+
+describe("fetchArtistGenres", () => {
+  it("asks the genres endpoint once for the unique names", async () => {
+    const fetchJson = vi.fn(async () => ({ genres: { Angerfist: ["Hardcore", "Uptempo"] } }));
+    const found = await fetchArtistGenres(["Angerfist", "Angerfist"], { fetchJson });
+    expect(found).toEqual({ Angerfist: ["Hardcore", "Uptempo"] });
+    const [url, options] = fetchJson.mock.calls[0];
+    expect(url).toMatch(/\/api\/rules\/artists\/genres$/);
+    expect(JSON.parse(options.body)).toEqual({ names: ["Angerfist"] });
+  });
+
+  it("answers an empty map when music-manager fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchJson = vi.fn(async () => {
+      throw new Error("503");
+    });
+    expect(await fetchArtistGenres(["Angerfist"], { fetchJson })).toEqual({});
+    warn.mockRestore();
   });
 });

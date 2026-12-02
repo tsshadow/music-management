@@ -30,7 +30,9 @@ LIBRARY = 'library'
 #: The version of the payload's shape. A stored snapshot of another version is recomputed.
 #: 2: every track also has `library_path`, the path the page hands LMS to play it.
 #: 3: top genres and seasons count the most specific genres only (docs/designs/wrapped-specific-genre/).
-WRAPPED_FORMAT = 3
+#: 4: the User tab adds time_machine, listening_age, sound_status, listening_place and artist_card
+#:    (docs/designs/wrapped-extra-cards/).
+WRAPPED_FORMAT = 4
 
 
 def _period_block(period: Period, zone: ZoneInfo, now: datetime) -> dict[str, Any]:
@@ -162,6 +164,7 @@ USER_ORDER = (
     'listening_time',
     'top_tracks',
     'top_artists',
+    'artist_card',
     'top_genres',
     'seasons',
     'top_label',
@@ -182,14 +185,18 @@ USER_ORDER = (
     'streak',
     'session',
     'origins',
+    'listening_place',
     'release_years',
+    'listening_age',
     'fresh_vs_stock',
     'long_wait',
     'impulse',
     'untouched',
     'new_genres',
     'discovery',
+    'time_machine',
     'loyal',
+    'sound_status',
     'one_hit',
     'ratings',
     'contradiction',
@@ -240,6 +247,11 @@ def build_payload(cursor, kind: str, username: str | None, period: Period, zone:
                 'ratings': lambda: lc.card_ratings(data, history),
                 'contradiction': lambda: lc.card_contradiction(data, history),
                 'only_you': lambda: lc.card_only_you(data, history),
+                'time_machine': lambda: lc.card_time_machine(data, history),
+                'listening_age': lambda: lc.card_listening_age(data, history),
+                'sound_status': lambda: lc.card_sound_status(data),
+                'listening_place': lambda: lc.card_listening_place(data),
+                'artist_card': lambda: lc.card_artist_card(data),
             }
         )
         order: tuple[str, ...] = USER_ORDER

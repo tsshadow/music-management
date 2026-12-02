@@ -1789,10 +1789,6 @@
     "seek": "Seek track",
     "skipBack": "Skip back 30 seconds",
     "skipForward": "Skip forward 30 seconds",
-    "syncHost": "Jam: host (lead)",
-    "syncListener": "Radio: listener (following)",
-    "syncOff": "Sync off",
-    "syncRemote": "Jam: remote (controller)",
     "volume": "Volume",
     "unknownTrack": "Unknown track",
     "unknownArtist": "Unknown artist",
@@ -2707,7 +2703,8 @@
       "blocked": "The data for this card is not there yet.",
       "no_arrival_date": "Tracks have no arrival date yet.",
       "no_remixer_credits": "No track has a remixer credit.",
-      "same_as_top_artist": "Same artist as your top artist."
+      "same_as_top_artist": "Same artist as your top artist.",
+      "no_earlier_year": "No earlier year has enough listens."
     },
     "coverage": {
       "label": "What this is based on",
@@ -3007,7 +3004,59 @@
       "system": {
         "label": "Behind the scenes",
         "text": "What MuMa did this period."
+      },
+      "time_machine": {
+        "label": "Time machine",
+        "now": "{year} (now)",
+        "text": {
+          "one": "Your listening this period next to 1 earlier year.",
+          "other": "Your listening this period next to {n} earlier years."
+        }
+      },
+      "listening_age": {
+        "label": "Listening age",
+        "years": {
+          "one": "1 year",
+          "other": "{n} years"
+        },
+        "text": "Half of your plays were released in {year} or earlier.",
+        "text_older": "Older than in {previousYear}, when it was {previous}. Half of your plays were released in {year} or earlier.",
+        "text_younger": "Younger than in {previousYear}, when it was {previous}. Half of your plays were released in {year} or earlier.",
+        "text_same": "The same as in {previousYear}. Half of your plays were released in {year} or earlier."
+      },
+      "sound_status": {
+        "label": "Sound status",
+        "text": "{share} of your plays went to your top 5 artists, out of {artists} artists you played."
+      },
+      "listening_place": {
+        "label": "Listening place",
+        "text": "What you play most, per place. On top: {place}."
+      },
+      "artist_card": {
+        "label": "Artist card",
+        "text": "Your top artist, with {share} of your plays."
       }
+    },
+    "soundStatus": {
+      "devoted": "Devoted",
+      "balanced": "Balanced",
+      "explorer": "Explorer"
+    },
+    "guess": {
+      "question": "Is your music older or younger than in {year}?",
+      "older": "Older",
+      "younger": "Younger",
+      "right": "You guessed right.",
+      "wrong": "Not quite.",
+      "same": "Trick question: it did not change."
+    },
+    "stat": {
+      "listens": "Plays",
+      "time": "Listening time",
+      "months": "Months played",
+      "tracks": "Different tracks",
+      "firstListen": "First play",
+      "topTrack": "Most played"
     }
   },
   "mixEditor": {
@@ -3155,5 +3204,72 @@
     "resize": "Width of {column}",
     "sortDuration": "Sort by duration",
     "sortLoadedOnly": "Sorted: the {count} songs loaded so far."
+  },
+  "collectionList": {
+    "albums": "Albums",
+    "genre": "Genre",
+    "grid": "Grid",
+    "layout": "View",
+    "list": "List",
+    "name": "Name",
+    "picture": "Picture",
+    "sortLoadedOnly": "Sorted: only the {count} loaded so far.",
+    "title": "Title",
+    "tracks": "Tracks",
+    "year": "Year"
+  },
+  "jam": {
+    "title": "Jam",
+    "active": "Jam running",
+    "intro": "Start a jam and friends can add songs to what plays here. They join with a code or a QR code, without an account.",
+    "start": "Start jam",
+    "end": "End jam",
+    "error": "The jam did not respond",
+    "playingOn": "Playing on {device}",
+    "play": "Play",
+    "qrLabel": "QR code to join the jam",
+    "pinLabel": "Code",
+    "joinAt": "Join at {address}",
+    "newCode": "New code",
+    "guestPlayback": "Guests control playback",
+    "guestPlaybackHint": "Guests can pause and skip songs",
+    "guests": "Guests",
+    "noGuests": "No guests yet",
+    "remove": "Remove",
+    "endFirstTitle": "End the jam?",
+    "endFirstBody": "Radio, a station and the news replace the queue of the jam. End the jam first?",
+    "endFirstConfirm": "End jam and continue",
+    "guest": {
+      "joinIntro": "Type the code you see on the screen of the host, and a name the others see.",
+      "joinWithLink": "Type a name the others see.",
+      "pin": "Code",
+      "nickname": "Your name",
+      "join": "Join",
+      "waitingForHost": "Waiting for the host",
+      "nothingPlaying": "Nothing plays yet",
+      "search": "Add a song",
+      "searching": "Searching…",
+      "add": "Add",
+      "inQueue": "In the queue",
+      "upNext": "Up next",
+      "queueEmpty": "Nothing in the queue",
+      "addedBy": "added by {name}",
+      "pending": "being added",
+      "leave": "Leave jam",
+      "left": "You left the jam.",
+      "ended": "The jam has ended.",
+      "removed": "You left the jam.",
+      "error": {
+        "tooMany": "Too many tries. Wait a minute and try again.",
+        "notFound": "This code does not work. Ask the host for a new one.",
+        "full": "This jam is full.",
+        "guestLimit": "You have added as many songs as you can for now.",
+        "duplicate": "This song is already in the queue.",
+        "notPlayable": "This song cannot play.",
+        "playbackOff": "The host has switched off guest playback.",
+        "invalid": "Check the code and your name.",
+        "generic": "That did not work. Try again."
+      }
+    }
   }
 }

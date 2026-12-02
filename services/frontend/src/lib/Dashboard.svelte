@@ -21,7 +21,10 @@
   import { lazyComponent } from './lazyComponent.svelte.js';
   import { presets, refreshPresets, createPreset, presetParamsFromFilters } from './presets.js';
   import { formParam } from './trackForm.js';
-  import { artistListParams, artistTag, artistTileSubtitle, fetchArtistStatuses } from './artistBrowse.js';
+  import { artistListParams, artistTag, artistTileSubtitle, fetchArtistGenres, fetchArtistStatuses } from './artistBrowse.js';
+  import { ALBUM_COLUMNS, ARTIST_COLUMNS, albumValue, artistValue } from './collectionListView.js';
+  import CollectionListTable from './CollectionListTable.svelte';
+  import LayoutToggle from './LayoutToggle.svelte';
   import { notify } from './notifications.js';
   import { listOf, offline, subsonicJson, viewHasOfflineSource } from './subsonic.js';
   import { getArtistImageUrl, viewArgument } from './utils.js';
@@ -41,7 +44,7 @@
   import { loadIndexedTags } from './scanTags.js';
   import { DAILY_MIX, RELEASE_RADAR, isFeedSlug } from './feeds.js';
   import { activeManagementTab, userPermissions } from './store.js';
-  import { allSortOptions, authParams, credentials, currentPlaylist, viewMode, favoriteGenres, favoriteLabels, favoritePlaylists, deduplicateEnabled, memoriesOnHomeEnabled, trackPageSize, hasPermission, isMobile, restUrl, mumaUser, demoMode } from './store.js';
+  import { allSortOptions, authParams, credentials, currentPlaylist, viewMode, favoriteGenres, favoriteLabels, favoritePlaylists, deduplicateEnabled, memoriesOnHomeEnabled, trackPageSize, hasPermission, isMobile, restUrl, mumaUser, demoMode, albumsLayout, artistsLayout } from './store.js';
   import { fakeName, realName } from './demoMode.js';
 
   // Navigation that has to survive a refresh goes through onnavigate, which App turns into a URL.
@@ -160,6 +163,11 @@
   let currentArtistLabel = $state('');
   // Curation status per artist name ('pending', 'rejected', ...), for the tags on the tiles.
   let artistStatuses = $state({});
+  // The genres column of the Artiesten list, by name; asked only while the list shows.
+  let artistGenres = $state({});
+  // The list replaces the grid on a mouse layout only; the phone keeps the grid.
+  const albumsAsList = $derived(!$isMobile && $albumsLayout === 'list');
+  const artistsAsList = $derived(!$isMobile && $artistsLayout === 'list');
 
   let currentAlbumSort = $state('newest');
   let currentAlbumGenre = $state('');
@@ -607,8 +615,10 @@
       } else {
         artists = newArtists;
         artistStatuses = {};
+        artistGenres = {};
       }
       void loadArtistStatuses(newArtists, signal);
+      if (artistsAsList) void loadArtistGenres(newArtists, signal);
 
       artistsOffset += newArtists.length;
       artistsHasMore = newArtists.length === pageSize;
@@ -636,6 +646,36 @@
     } catch (e) {
       if (e?.name !== 'AbortError') console.warn(e);
     }
+  }
+
+  /**
+   * Fetches the genres column of the Artiesten list for artists that have none yet
+   * (docs/designs/collection-list-view/). Without an answer the column stays empty.
+   *
+   * @param {Array<{name: string}>} rows
+   * @param {AbortSignal} [signal] - The artist load this belongs to.
+   */
+  async function loadArtistGenres(rows, signal) {
+    const missing = rows.map((a) => a.name).filter((name) => !(name in artistGenres));
+    if ($offline || !missing.length) return;
+    try {
+      const found = await fetchArtistGenres(missing, { signal });
+      if (signal?.aborted) return;
+      artistGenres = { ...artistGenres, ...found };
+    } catch (e) {
+      if (e?.name !== 'AbortError') console.warn(e);
+    }
+  }
+
+  /**
+   * Switches the Artiesten page between grid and list; the list asks the genres of the artists
+   * already loaded.
+   *
+   * @param {'grid'|'list'} layout
+   */
+  function setArtistsLayout(layout) {
+    artistsLayout.set(layout);
+    if (layout === 'list') void loadArtistGenres(artists, artistsController?.signal);
   }
 
   /**
@@ -1327,12 +1367,46 @@
     </SectionState>
   {:else if activeView === 'albums'}
     <div class="flex flex-col gap-4 mb-6">
-      <h2 class="text-2xl font-bold m-0">{$t('nav.albums')}</h2>
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-2xl font-bold m-0">{$t('nav.albums')}</h2>
+        {#if !$isMobile}
+          <LayoutToggle value={$albumsLayout} onchange={(layout) => albumsLayout.set(layout)} />
+        {/if}
+      </div>
       {#if FilterBar}
         <FilterBar view="albums" bind:genre={currentAlbumGenre} bind:sort={currentAlbumSort} bind:search={currentAlbumSearch} onchange={handleFilterChange} />
       {/if}
     </div>
-    {#if albums.length > 0}
+    {#if albums.length > 0 && albumsAsList}
+        <CollectionListTable
+          items={albums}
+          columns={ALBUM_COLUMNS}
+          valueOf={albumValue}
+          hasMore={albumsHasMore}
+          testid="album-list"
+          onpress={(album) => pressEntity('album', album)}
+          onopen={(album) => openEntity((v) => activeView = v, 'album', album)}
+        >
+          {#snippet row(album)}
+            <td class="p-2 px-3">
+              <img
+                src={album.coverArt ? restUrl(`/rest/getCoverArt?id=${album.coverArt}&size=80&${$authParams}`) : '/images/spotify-fallback.svg'}
+                alt=""
+                class="w-10 h-10 object-cover rounded block"
+                loading="lazy"
+                onerror={(e) => e.target.src = '/images/spotify-fallback.svg'}
+              />
+            </td>
+            <td class="p-2 px-3 text-white font-bold truncate">{album.name}</td>
+            <td class="p-2 px-3 truncate">
+              <ArtistList artist={album.artist} artistId={album.artistId} artists={album.albumArtists} onnavigate={(v) => activeView = v} />
+            </td>
+            <td class="p-2 px-3 tabular-nums">{albumValue(album, 'year') ?? ''}</td>
+            <td class="p-2 px-3 text-right tabular-nums">{albumValue(album, 'tracks') ?? ''}</td>
+            <td class="p-2 px-3 truncate hidden @3xl:table-cell">{album.genre || ''}</td>
+          {/snippet}
+        </CollectionListTable>
+    {:else if albums.length > 0}
         <div class="grid grid-cols-3 gap-3 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-6">
             {#each albums as album (album.id)}
                 <div
@@ -1487,11 +1561,51 @@
     {/if}
   {:else if activeView === 'artists'}
     <div class="flex flex-col gap-4 mb-6">
-      <h2 class="text-2xl font-bold m-0">{$t('nav.artists')}</h2>
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-2xl font-bold m-0">{$t('nav.artists')}</h2>
+        {#if !$isMobile}
+          <LayoutToggle value={$artistsLayout} onchange={setArtistsLayout} />
+        {/if}
+      </div>
       {#if FilterBar}
         <FilterBar view="artists" bind:sort={currentArtistSort} bind:role={currentArtistRole} bind:search={currentArtistSearch} bind:genre={currentArtistGenre} bind:label={currentArtistLabel} onchange={handleFilterChange} />
       {/if}
     </div>
+    {#if artistsAsList}
+      <CollectionListTable
+        items={artists}
+        columns={ARTIST_COLUMNS}
+        valueOf={(artist, key) => artistValue(artist, key, (a) => artistGenres[a.name] || [])}
+        hasMore={artistsHasMore}
+        testid="artist-list"
+        onpress={(artist) => pressEntity('artist', artist)}
+        onopen={(artist) => openEntity((v) => activeView = v, 'artist', artist)}
+      >
+        {#snippet row(artist)}
+          <td class="p-2 px-3">
+            <img
+              src={getArtistImageUrl(artist, $authParams)}
+              alt=""
+              class="w-10 h-10 object-cover rounded-full block"
+              loading="lazy"
+              onerror={(e) => e.target.src = '/images/unknown-artist.svg'}
+            />
+          </td>
+          <td class="p-2 px-3">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <span class="text-white font-bold truncate">{artist.name}</span>
+              {#if artistTag(artistStatuses[artist.name])}
+                {@const tag = artistTag(artistStatuses[artist.name])}
+                <span class="shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded {tag.tone}" data-testid="artist-tag">{$t(tag.key)}</span>
+              {/if}
+            </span>
+          </td>
+          <td class="p-2 px-3 text-right tabular-nums">{artistValue(artist, 'albums') ?? ''}</td>
+          <td class="p-2 px-3 text-right tabular-nums">{artistValue(artist, 'tracks') ?? ''}</td>
+          <td class="p-2 px-3 truncate hidden @3xl:table-cell" data-testid="artist-genres">{(artistGenres[artist.name] || []).join(', ')}</td>
+        {/snippet}
+      </CollectionListTable>
+    {:else}
     <div class="grid grid-cols-3 gap-3 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-6">
         {#each artists as artist (artist.id)}
             <div
@@ -1519,6 +1633,7 @@
             </div>
         {/each}
     </div>
+    {/if}
     {#if artistsHasMore}
         <div class="flex justify-center py-6">
             <button class="bg-transparent border border-muma-spotify-muted text-white px-8 py-2 rounded-[24px] font-bold cursor-pointer transition-all hover:border-white hover:scale-[1.04]" onclick={() => loadArtists(true)}>{$t('common.loadMore')}</button>

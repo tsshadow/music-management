@@ -558,7 +558,7 @@ describe("NowPlaying track info", () => {
   });
 
   it("shows no track controls for a live station, and leaves play enabled", () => {
-    renderNowPlaying({ isLiveStation: true, transportLocked: true, playLocked: false });
+    renderNowPlaying({ isLiveStation: true, transportLocked: true });
     expect(screen.queryByTestId("now-playing-shuffle")).toBeNull();
     expect(screen.queryByTestId("now-playing-next-up")).toBeNull();
     const play = within(screen.getByTestId("now-playing-transport")).getAllByRole("button");

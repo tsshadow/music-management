@@ -316,6 +316,11 @@ export const CARD_KINDS = {
   new_genres: "rank",
   discovery: "fact",
   loyal: "fact",
+  time_machine: "rank",
+  listening_age: "guess",
+  sound_status: "fact",
+  listening_place: "rank",
+  artist_card: "stats",
   one_hit: "fact",
   ratings: "bars",
   contradiction: "fact",
@@ -376,7 +381,9 @@ export function leadingGenre(card) {
  * @returns {string[]}
  */
 export function playablePaths(card) {
-  return (card?.data?.tracks ?? [])
+  const data = card?.data ?? {};
+  const tracks = Array.isArray(data.tracks) ? data.tracks : data.top_track ? [data.top_track] : [];
+  return tracks
     .map((track) => track?.library_path)
     .filter((path) => typeof path === "string" && path.length > 0);
 }
@@ -716,6 +723,74 @@ const FACES = {
     headline: d.artist ?? "",
     vars: { date: f.date(d.first_listen), count: d.listens ?? 0, n: f.number(d.listens) },
     link: d.artist ? { type: "artist", name: d.artist } : null,
+  }),
+  time_machine: (d, f) => {
+    const years = d.years ?? [];
+    return {
+      headline: `${years[0]?.year ?? ""} → ${years.at(-1)?.year ?? ""}`,
+      vars: { count: Math.max(0, years.length - 1), n: f.number(Math.max(0, years.length - 1)) },
+      items: years.map((row) => ({
+        label: row.current
+          ? f.t("wrapped.cards.time_machine.now", { year: row.year })
+          : String(row.year),
+        sub: [row.artist, row.genre].filter(Boolean).join(" · "),
+        value: f.number(row.listens),
+        link: row.artist ? { type: "artist", name: row.artist } : null,
+      })),
+    };
+  },
+  listening_age: (d, f) => ({
+    headline: f.t("wrapped.cards.listening_age.years", { count: d.age ?? 0, n: f.number(d.age) }),
+    vars: {
+      year: d.median_year ?? "",
+      previousYear: d.previous_year ?? "",
+      previous: f.t("wrapped.cards.listening_age.years", {
+        count: d.previous_age ?? 0,
+        n: f.number(d.previous_age),
+      }),
+    },
+    textKey: d.change
+      ? `wrapped.cards.listening_age.text_${d.change}`
+      : "wrapped.cards.listening_age.text",
+    guess: d.change
+      ? {
+          question: f.t("wrapped.guess.question", { year: d.previous_year }),
+          answer: d.change,
+        }
+      : null,
+  }),
+  sound_status: (d, f) => ({
+    headline: f.t(`wrapped.soundStatus.${d.status ?? "balanced"}`),
+    vars: { share: f.percent(d.share), artists: f.number(d.artists) },
+  }),
+  listening_place: (d, f) => {
+    const first = d.places?.[0] ?? {};
+    return {
+      headline: first.genre ?? "",
+      vars: { place: first.origin ? f.t(`wrapped.origin.${first.origin}`) : "" },
+      items: (d.places ?? []).map((place) => ({
+        label: f.t(`wrapped.origin.${place.origin}`),
+        sub: place.genre,
+        value: f.number(place.listens),
+        link: place.genre ? { type: "genre", name: place.genre } : null,
+      })),
+    };
+  },
+  artist_card: (d, f) => ({
+    headline: d.artist ?? "",
+    vars: { share: f.percent(d.share) },
+    items: [
+      { label: f.t("wrapped.stat.listens"), value: f.number(d.listens) },
+      { label: f.t("wrapped.stat.time"), value: f.duration(d.estimated_secs) },
+      { label: f.t("wrapped.stat.months"), value: f.number(d.months) },
+      { label: f.t("wrapped.stat.tracks"), value: f.number(d.tracks) },
+      { label: f.t("wrapped.stat.firstListen"), value: f.date(d.first_listen) },
+      ...(d.top_track
+        ? [{ label: f.t("wrapped.stat.topTrack"), value: d.top_track.title ?? "" }]
+        : []),
+    ],
+    link: d.artist ? { type: "artist", name: d.artist } : null,
+    playable: Boolean(d.top_track?.library_path),
   }),
   loyal: (d, f) => ({
     headline: d.artist ?? "",

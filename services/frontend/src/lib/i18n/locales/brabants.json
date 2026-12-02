@@ -173,7 +173,6 @@
     "previous": "Veurige",
     "repeat": "Nog 's",
     "seek": "Deur 't nummerke schuive",
-    "syncOff": "Nie gekoppeld",
     "volume": "Hard"
   },
   "queue": {
@@ -259,5 +258,12 @@
     "heading": "Nummerke",
     "versionCount": "{count} versies",
     "notFound": "Dit nummerke heget gin versies om te laote zien."
+  },
+  "jam": {
+    "start": "Jam starten",
+    "end": "Jam stoppe",
+    "guest": {
+      "join": "Meedoen"
+    }
   }
 }

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.27.0] - 2026-12-02
+
+### Added
+- **Jam from the car.** A Jam button on Now Playing in Android Auto starts a jam with the queue that
+  plays. Browse shows the code at the top (`Jam 482 913`) and the address to type, so passengers
+  join on their own phones. The phone shows the same jam, with the QR code, the guests and End jam.
+  The playback service applies the guest commands, also with the app closed.
+
 ## [7.26.0] - 2026-12-02
 
 ### Added

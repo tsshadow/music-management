@@ -28,6 +28,8 @@ import {
   mumaSessionActive,
   signedIn,
   withoutPassword,
+  forgetLegacySyncMode,
+  LEGACY_SYNC_MODE_KEY,
 } from "../../src/lib/store";
 import { md5 } from "../../src/lib/md5.js";
 import { locale } from "../../src/lib/i18n";
@@ -1041,5 +1043,22 @@ describe("store - no stored password", () => {
 
     endRejectedSession();
     expect(get(signedIn)).toBe(false);
+  });
+});
+
+describe("store - the old sync mode", () => {
+  it("removes lms_sync_mode, which the jam replaced", () => {
+    localStorage.setItem(LEGACY_SYNC_MODE_KEY, '"host"');
+    forgetLegacySyncMode();
+    expect(localStorage.getItem("lms_sync_mode")).toBe(null);
+  });
+
+  it("survives a storage that throws", () => {
+    const broken = {
+      removeItem: () => {
+        throw new Error("denied");
+      },
+    };
+    expect(() => forgetLegacySyncMode(broken)).not.toThrow();
   });
 });

@@ -56,6 +56,14 @@ class MediaLibraryCommandHandlerCarIconTest {
         button(PlaybackService.CUSTOM_COMMAND_SHUFFLE).icon shouldBeEqualTo CommandButton.ICON_SHUFFLE_ON
         button(PlaybackService.CUSTOM_COMMAND_PLAY_NEWS).icon shouldBeEqualTo CommandButton.ICON_FEED
 
+        val jamIcons = buttons()
+            .filter { it.sessionCommand?.customAction == PlaybackService.CUSTOM_COMMAND_JAM_TOGGLE }
+            .map { it.icon to it.iconResId }
+        jamIcons shouldBeEqualTo listOf(
+            CommandButton.ICON_SHARE to R.drawable.ic_jam,
+            CommandButton.ICON_BLOCK to R.drawable.ic_jam
+        )
+
         val repeatIcons = buttons()
             .filter { it.sessionCommand?.customAction == PlaybackService.CUSTOM_COMMAND_REPEAT_MODE }
             .map { it.icon }

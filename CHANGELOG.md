@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.105.0] - 2026-12-02
+
+### Added
+- **Jam: guests add songs and control playback, without an account.** The Jam button in the player
+  starts a jam with the queue that plays; it replaces the sync button, which cycled four modes on
+  the play queue of one account and set the position of the host to zero on every remote tap.
+  Guests open `<domain>/jam`, type the six-digit code or scan the QR code, and give a nickname. They
+  see the song that plays and the queue, search in the songs (no sets), add up to five, and play,
+  pause or skip while the host allows it. A late or repeated skip skips one song. The guest page
+  never plays audio. music-manager keeps the jam (`/api/jams`, five `jam_*` tables); the device
+  that plays applies the commands and reports its queue. The limits are on Beheer > Config, group
+  Jam. Design: `docs/designs/jam/`, issue #294.
+
+- **Albums and Artiesten can show a list instead of the card grid.** A toggle at the top right of
+  each page switches between grid and list, and each page keeps its own choice per account. The
+  Albums list shows cover, title, artist, year, tracks and genre; the Artiesten list shows image,
+  name with the curation tag, albums, tracks and genres. A click on a heading sorts the loaded
+  rows in place, as in the song table. The phone keeps the grid. The artist genres come from a
+  new endpoint, `POST /api/rules/artists/genres`: per name the three genres with the most tracks
+  (`docs/designs/collection-list-view/`, issue #295).
+
+- **Wrapped has five new cards on the User tab, after Spotify Wrapped 2026.** Time Machine puts
+  your top artist and genre of each earlier year (up to five, from 50 listens a year) next to this
+  one. Listening Age gives the median age of the music you played and first asks whether it went
+  up or down since last year. Sound Status says which share of your plays went to your top 5
+  artists (Devoted, Balanced, Explorer). Listening Place names your top genre on the web, the phone
+  and in the car. The artist card shows your top artist's numbers and plays their most played
+  track. Every stored Wrapped tab is computed again once, also for closed years
+  (`WRAPPED_FORMAT` 4).
+
+### Changed
+- The column gear of the song table sits above the table, at the top right, instead of in the
+  header row: it is a setting of the whole table, not of a column. The note that a sort covers only
+  the songs loaded so far moved to the same bar.
+
 ## [0.104.0] - 2026-12-02
 
 ### Added

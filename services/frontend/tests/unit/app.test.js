@@ -146,6 +146,17 @@ describe("App", () => {
     await waitFor(() => expect(screen.getByLabelText("Gebruikersnaam")).toBeTruthy());
   });
 
+  it("shows the public jam page at /jam, before the login and without the player", async () => {
+    credentials.set({ url: "", username: "", password: "" });
+    window.history.replaceState({}, "", "/jam");
+
+    render(App);
+
+    expect(await screen.findByTestId("jam-guest-page")).toBeTruthy();
+    expect(screen.queryByLabelText("Gebruikersnaam")).toBeNull();
+    expect(window.location.pathname).toBe("/jam");
+  });
+
   it("a management session alone is enough to get in", async () => {
     credentials.set({ url: "", username: "", password: "" });
     mumaSessionActive.set(true);

@@ -11,6 +11,19 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.105.0 (2026-12-02)
+
+- **Jam.** Start a jam from the player and let others add songs with a code or a QR code, without
+  an account. It replaces the sync button.
+
+- Albums and Artiesten can show a list instead of the cards. Use the toggle at the top right; each
+  page remembers its own choice. Click a heading to sort.
+
+- The column settings of a song list are now the gear above the table, top right.
+
+- **Wrapped has five new cards:** Time Machine, Listening Age (with a guess first), Sound Status,
+  Listening Place and an artist card for your top artist.
+
 ## Global Version 0.104.0 (2026-12-02)
 
 - Filter the artists by genre and label, and see in the sets view only the artists with a set.

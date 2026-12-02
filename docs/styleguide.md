@@ -283,6 +283,19 @@ badge and the amber line, on the phone and on the desktop. See
   with no sidebar, player or account menu. The PIN field is large (`text-2xl tracking-widest`,
   `inputmode="numeric"`). A refusal shows as one line of `text-red-300` above the next action,
   never as a toast, so it stays next to the field it is about.
+- **Help panel** (`src/lib/help/HelpPanel.svelte`, docs/designs/in-page-help/): the manual for
+  the page that is open. The `?` button (lucide `CircleQuestionMark`, 20px, a round 36px button
+  like the other top bar icons) sits in the top bar before the profile button, on the phone and
+  on the desktop. It is not shown in car mode, sign-in or the setup tour. On the desktop the panel
+  is a sheet at the right edge, `w-[28rem] max-w-full`, `bg-muma-spotify-dark`, with a `border-l
+  border-white/10` and a light backdrop (`bg-black/30`) over the page: the page stays visible, and
+  a click on it closes the panel. On the phone it fills the screen, with a header row of a back
+  arrow and the title, and the safe-area insets as padding. The article title is `text-2xl
+  font-bold`; section titles `text-lg font-bold`; body `text-sm leading-relaxed`; a row of
+  section chips under the intro is the same pill as the manual's contents. A small `?` beside one
+  control (`HelpLink.svelte`) is a 32px round button with a 16px icon in `text-muma-spotify-text`,
+  hover white; on a touchscreen it grows to 44px. Escape, the close button, Back and the backdrop
+  all close the panel.
 
 ## Loading States (Skeletons)
 - **Rule**: A screen that fetches remote content never shows an empty page while waiting. It shows

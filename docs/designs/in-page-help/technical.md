@@ -45,31 +45,37 @@ An article id has no dot (`management-labels`), because `$t` splits a key on dot
 ```js
 /** One article per page. `sections` is the order; text is under help.pages.<id>. */
 export const HELP_PAGES = [
-  { id: "management-labels", admin: true, view: "management", tab: "labels",
-    sections: ["search", "columns", "paging", "open"] },
-  { id: "management-genre-curation", admin: true, view: "management", tab: "genre-curation",
-    sections: [/* set when the article is written */] },
-  { id: "management-sources", admin: true, view: "management", tab: "sources", sections: [] },
-  { id: "management-source", admin: true, sections: [] },  // one article for the per-source tabs
-  { id: "management", admin: true, sections: ["what", "groups", "manual"] },  // Beheer fallback
+  { id: "management", admin: true, sections: ["what", "groups", "everyone"] },
+  { id: "management-labels", admin: true,
+    sections: ["what", "search", "columns", "paging", "open", "prefixes", "genreRules"] },
+  { id: "management-genre-curation", admin: true,
+    sections: ["decisions", "queue", "advice", "genres", "rules"] },
+  { id: "management-sources", admin: true, sections: ["what", "tempo", "coverage"] },
+  { id: "management-source", admin: true,  // one article for the per-source tabs
+    sections: ["add", "list", "pause", "checkNow", "timing"] },
 ];
 
 /**
- * The article for where the reader is. Pure, so a test can walk every view and tab.
- * @returns {{kind: "page", id: string} | {kind: "section", id: string} | {kind: "index"}}
+ * The help target for where the reader is: a page id, `manual-<section>` or `index`.
+ * Pure, so a test can walk every view and tab.
  */
-export function helpFor({ view, managementTab, settingsTab }) { … }
+export function helpFor({ view, managementTab } = {}, reader = {}) { … }
 ```
 
-Resolution order in `helpFor`:
+`helpFor` builds a list of candidates and returns the first one that exists for the reader
+(`helpTargetExists`). The last resort is the index.
 
-1. `view === "management"`: the tab through `canonicalManagementTab`. A tab in
-   `HELP_PAGES` gives that page. `sources-youtube`, `sources-soundcloud` and `sources-telegram`
-   give `management-source`. Any other tab gives `management`.
-2. A view that `HELP_SECTIONS` names as its `view` gives that manual section. An explicit map
-   `VIEW_TO_SECTION` covers the views that belong to a section but are not its `view` (a detail
-   page under Bladeren, for example). The map is the one list a new view joins.
-3. Anything else gives the index.
+1. `view === "management"`: the tab's page from `MANAGEMENT_TAB_PAGES` (`sources-youtube`,
+   `sources-soundcloud` and `sources-telegram` give `management-source`), then `management`, then
+   the manual section `manual-management`.
+2. Any other view: its kind (the part before `:`) in `VIEW_PAGES` gives a page. `label-edit`
+   opens from Labels, so it gives `management-labels`; `genre-edit` gives
+   `management-genre-curation`.
+3. The kind in `VIEW_SECTIONS` gives a manual section (`manual-<section>`). That map is the one
+   list a new view joins. `mix-<n>` counts as `daily-mixes`.
+4. Anything else gives the index.
+
+`NO_HELP_VIEWS` (`car`, `login`, `setup`) lists the views without help.
 
 The `admin` and `native` filters of `sectionsFor` apply to `HELP_PAGES` too: a page the reader may
 not read resolves as if it did not exist.
@@ -79,11 +85,14 @@ not read resolves as if it did not exist.
 A writable store `helpPanel`: `null` when closed, else `{ id, anchor }` where `id` is a resolved
 target from `helpFor` or an explicit article id.
 
-- `openHelp(id?, anchor?)`: with no id, resolves from the current view stores. Does nothing while
-  `activeView` is `car`, `login` or `setup`, or while `activeModal` is set.
-- `closeHelp()`.
-- The panel closes when `activeView`, `activeManagementTab` or `activeSettingsTab` changes. A
-  link inside an article navigates through `onnavigate`, so it closes the panel the same way.
+- `openHelp(id?, anchor?)`: an id the reader may not read, or no id, resolves from the current
+  view stores. Does nothing in `NO_HELP_VIEWS` or while `activeModal` is set. A panel that is
+  already open moves to the new article with `replaceState`, so it never adds a second entry.
+- `closeHelp()`: returns a promise that settles after its `history.back()` is handled (or after
+  400 ms), the same as `closeNowPlaying`. A link in an article awaits it and then navigates.
+- `closeHelpAfterBack()` for `popstate`, `dropHelp()` for a view change under the panel.
+- `HelpPanel` drops the panel when `activeView`, `activeManagementTab` or `activeSettingsTab`
+  changes, without touching history: going back would undo that change.
 
 ## Components
 
@@ -91,8 +100,8 @@ target from `helpFor` or an explicit article id.
 |---|---|
 | `src/lib/help/HelpButton.svelte` | The `?` button in `TopBar.svelte`, next to `ProfileButton`. One place covers every view, phone and desktop. Touch target 44 px (`docs/styleguide.md`). Hidden in the same views where `openHelp` does nothing. |
 | `src/lib/help/HelpLink.svelte` | A small `?` beside one control. Props `id` and `anchor`. Calls `openHelp(id, anchor)`. |
-| `src/lib/help/HelpPanel.svelte` | Mounted once in `App.svelte`. Desktop (not `$isMobile`): a sheet at the right, `w-[28rem]`, over the queue column, page still usable. Phone: full screen with a header (back arrow, title). `role="dialog"`, `aria-labelledby` the title, focus moves to the title on open and back to the opener on close. Scrolls the `anchor` section into view. |
-| `src/lib/help/HelpArticle.svelte` | Renders one target: a page article (title, intro, sections with `id="help-<anchor>"`), a manual section (reuses the existing markup of `settings/Help.svelte`), or the index. Shared by `HelpPanel` and `settings/Help.svelte`. |
+| `src/lib/help/HelpPanel.svelte` | Mounted once in `App.svelte`. Desktop (wide layout): a sheet at the right, `w-[28rem]`, `z-[44]`, over a `bg-black/30` backdrop; a click on the backdrop closes it. The page under it stays mounted, so a typed search survives. Phone: full screen with a header (back arrow, title). `role="dialog"`, `aria-modal`, `aria-labelledby` the title, focus moves to the title on open and back to the opener on close. Scrolls the `anchor` section into view. Holds the keyboard listener. |
+| `src/lib/help/HelpArticle.svelte` | Renders one target: a page article (title, intro, section chips, sections with `id="helppanel-<anchor>"`), a manual section with a button to go there, or the index (help per page, then the manual). Used by `HelpPanel` only. |
 
 `settings/Help.svelte` keeps the manual and adds a "Help per page" list from `HELP_PAGES`,
 filtered for the reader. Each row opens the panel.
@@ -103,7 +112,8 @@ the component.
 
 ## Keyboard
 
-One `keydown` listener on `window`, registered in `App.svelte`:
+One `keydown` listener on `window`, in `HelpPanel.svelte` (`<svelte:window>`), tested by
+`isHelpKey` in `helpState.js`:
 
 - `F1`: `preventDefault()`, then `openHelp()`. A second F1 while the panel is open closes it.
 - `?`: only when `event.key === "?"`, no Ctrl, Alt or Meta, `!event.isComposing`, and the target
@@ -127,8 +137,10 @@ The path effect in `App.svelte` compares paths only, so it leaves `?help=` alone
 changes the panel closes first (see State), so a new path never carries a stale query.
 
 Deep link: after `applyState(pathToState(location.pathname))` in `onMount`, read
-`URLSearchParams(location.search).get("help")` and `location.hash`. If the id resolves for this
-reader, open the panel without a new history entry. If not, drop the query with `replaceState`.
+`URLSearchParams(location.search).get("help")` and `location.hash` (`helpLinkOf`).
+`openHelpLinkWhenReady` waits until `isAdmin` is true or false: it is null until the account
+loads, and an admin article checked before then would look forbidden. If the id exists for this
+reader, the panel opens without a new history entry. If not, `replaceState` drops the query.
 
 ## Content Rules
 

@@ -42,6 +42,18 @@ namespace lms::db
 {
     namespace
     {
+        // Keeps the rows whose track `t` has one of these forms; no forms leaves the query as it is.
+        template<typename ResultType>
+        void applyFormFilter(Wt::Dbo::Query<ResultType>& query, const std::vector<std::string>& forms)
+        {
+            if (forms.empty())
+                return;
+
+            query.where("t.form IN (" + utils::createPlaceholders(forms.size()) + ")");
+            for (const std::string& form : forms)
+                query.bind(form);
+        }
+
         template<typename ResultType>
         Wt::Dbo::Query<ResultType> createQuery(Session& session, std::string_view itemToSelect, const Artist::FindParameters& params)
         {
@@ -57,7 +69,8 @@ namespace lms::db
                 || params.filters.clusters.size() == 1
                 || params.filters.codec.has_value()
                 || params.filters.label.isValid()
-                || params.filters.releaseType.isValid())
+                || params.filters.releaseType.isValid()
+                || !params.forms.empty())
             {
                 query.join("track_artist_link t_a_l ON t_a_l.artist_id = a.id");
             }
@@ -67,7 +80,8 @@ namespace lms::db
                 || params.writtenAfter.isValid()
                 || params.filters.codec.has_value()
                 || params.filters.label.isValid()
-                || params.filters.releaseType.isValid())
+                || params.filters.releaseType.isValid()
+                || !params.forms.empty())
             {
                 query.join("track t ON t.id = t_a_l.track_id");
 
@@ -88,6 +102,10 @@ namespace lms::db
                     query.join("release_release_type r_r_t ON r_r_t.release_id = t.release_id");
                     query.where("r_r_t.release_type_id = ?").bind(params.filters.releaseType);
                 }
+
+                // On the same track row as the label and the cluster filters, so "liveset on
+                // Scantraxx" means one track that is both, not two unrelated ones.
+                applyFormFilter(query, params.forms);
             }
 
             if (params.releaseArtistsOnly)

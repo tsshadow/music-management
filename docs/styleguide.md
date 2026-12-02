@@ -201,7 +201,9 @@ badge and the amber line, on the phone and on the desktop. See
   (`bg-brand/20 text-brand`), rejected is red (`bg-red-500/10 text-red-500`), and *pending* --
   a name the tagger does not trust yet (artist curation, "Nieuw") -- is yellow
   (`bg-yellow-500/10 text-yellow-500`), the colour the queue's own "to review" icon already uses.
-  A badge states a fact about the row; it is never the only way to act on it.
+  A badge states a fact about the row; it is never the only way to act on it. The artist tiles of
+  the Artiesten page show the same pending and rejected badges next to the name
+  (`docs/designs/artist-browse-filters/`).
 - **Station tile**: one live station in a grid of 3 columns on a phone, 5 from `md`, 7 from `xl`. The logo
   has an 8:5 ratio and `rounded-md`, with the name under it (`text-[12px] font-bold`). The station that
   plays has `ring-2 ring-[#b266ff]` and a name in the same color, the radio color. The star is a 32 px

@@ -30,6 +30,20 @@
     "verified": "Verified artist",
     "edit": "Edit artist"
   },
+  "artistBrowse": {
+    "releaseCount": {
+      "one": "{count} release",
+      "other": "{count} releases"
+    },
+    "songCount": {
+      "one": "{count} track",
+      "other": "{count} tracks"
+    },
+    "tag": {
+      "pending": "pending",
+      "rejected": "rejected"
+    }
+  },
   "boot": {
     "connecting": "Connecting to the server…",
     "offlineStart": "Starting offline…",
@@ -216,6 +230,7 @@
   },
   "filter": {
     "allGenres": "All genres",
+    "allLabels": "All labels",
     "allRatings": "All",
     "allYears": "All years",
     "clearFilter": "Clear {name}",

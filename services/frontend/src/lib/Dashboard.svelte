@@ -21,6 +21,7 @@
   import { lazyComponent } from './lazyComponent.svelte.js';
   import { presets, refreshPresets, createPreset, presetParamsFromFilters } from './presets.js';
   import { formParam } from './trackForm.js';
+  import { artistListParams, artistTag, artistTileSubtitle, fetchArtistStatuses } from './artistBrowse.js';
   import { notify } from './notifications.js';
   import { listOf, offline, subsonicJson, viewHasOfflineSource } from './subsonic.js';
   import { getArtistImageUrl, viewArgument } from './utils.js';
@@ -155,6 +156,10 @@
   let currentArtistSort = $state('alphabetical');
   let currentArtistRole = $state('all');
   let currentArtistSearch = $state('');
+  let currentArtistGenre = $state('');
+  let currentArtistLabel = $state('');
+  // Curation status per artist name ('pending', 'rejected', ...), for the tags on the tiles.
+  let artistStatuses = $state({});
 
   let currentAlbumSort = $state('newest');
   let currentAlbumGenre = $state('');
@@ -583,13 +588,16 @@
     try {
       const data = await subsonicJson(
         'getArtistList',
-        {
-          type: currentArtistSort,
+        artistListParams({
+          sort: currentArtistSort,
           role: currentArtistRole,
+          search: currentArtistSearch,
+          genre: currentArtistGenre,
+          label: currentArtistLabel,
+          viewMode: $viewMode,
           size: pageSize,
-          offset: artistsOffset,
-          query: currentArtistSearch || undefined
-        },
+          offset: artistsOffset
+        }),
         { signal }
       );
       const newArtists = listOf(data, 'artistList.artist');
@@ -598,7 +606,9 @@
         artists = [...artists, ...newArtists];
       } else {
         artists = newArtists;
+        artistStatuses = {};
       }
+      void loadArtistStatuses(newArtists, signal);
 
       artistsOffset += newArtists.length;
       artistsHasMore = newArtists.length === pageSize;
@@ -607,6 +617,24 @@
       console.error(e);
       artistsHasMore = false;
       if (!append) artists = [];
+    }
+  }
+
+  /**
+   * Fetches the curation tag of each newly loaded artist. Without an answer the tiles simply
+   * carry no tag (docs/designs/artist-browse-filters/).
+   *
+   * @param {Array<{name: string}>} rows - The artists just added to the page.
+   * @param {AbortSignal} [signal] - The artist load this belongs to.
+   */
+  async function loadArtistStatuses(rows, signal) {
+    if ($offline || !rows.length) return;
+    try {
+      const found = await fetchArtistStatuses(rows.map((a) => a.name), { signal });
+      if (signal?.aborted) return;
+      artistStatuses = { ...artistStatuses, ...found };
+    } catch (e) {
+      if (e?.name !== 'AbortError') console.warn(e);
     }
   }
 
@@ -952,12 +980,14 @@
    * @param {Object} params - The filter and sort parameters.
    */
   function handleFilterChange(params) {
-      const { genre, sort, year, search, role, minRating, includeUnrated: incUnrated, minQuality, form } = params;
+      const { genre, sort, year, search, role, minRating, includeUnrated: incUnrated, minQuality, form, label } = params;
       currentSeed = Math.floor(Math.random() * 1000000);
       if (activeView === 'artists') {
           currentArtistSort = sort;
           currentArtistRole = role;
           currentArtistSearch = search;
+          currentArtistGenre = genre || '';
+          currentArtistLabel = label || '';
           loadArtists();
       } else if (activeView === 'albums') {
           currentAlbumSort = sort;
@@ -1460,7 +1490,7 @@
     <div class="flex flex-col gap-4 mb-6">
       <h2 class="text-2xl font-bold m-0">{$t('nav.artists')}</h2>
       {#if FilterBar}
-        <FilterBar view="artists" bind:sort={currentArtistSort} bind:role={currentArtistRole} bind:search={currentArtistSearch} onchange={handleFilterChange} />
+        <FilterBar view="artists" bind:sort={currentArtistSort} bind:role={currentArtistRole} bind:search={currentArtistSearch} bind:genre={currentArtistGenre} bind:label={currentArtistLabel} onchange={handleFilterChange} />
       {/if}
     </div>
     <div class="grid grid-cols-3 gap-3 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:gap-6">
@@ -1479,8 +1509,14 @@
                   class="w-full aspect-square object-cover rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
                   onerror={(e) => e.target.src = '/images/unknown-artist.svg'}
                 />
-                <span class="font-bold whitespace-nowrap overflow-hidden text-ellipsis">{artist.name}</span>
-                <span class="text-sm text-muma-spotify-text whitespace-nowrap overflow-hidden text-ellipsis">{$t('common.artist')}</span>
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-bold whitespace-nowrap overflow-hidden text-ellipsis">{artist.name}</span>
+                  {#if artistTag(artistStatuses[artist.name])}
+                    {@const tag = artistTag(artistStatuses[artist.name])}
+                    <span class="shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded {tag.tone}" data-testid="artist-tag">{$t(tag.key)}</span>
+                  {/if}
+                </span>
+                <span class="text-sm text-muma-spotify-text line-clamp-2">{artistTileSubtitle(artist, $t)}</span>
             </div>
         {/each}
     </div>

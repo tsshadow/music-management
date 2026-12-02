@@ -90,7 +90,6 @@ const {
   playerState,
   playlist,
   radioChannel,
-  syncMode,
 } = await import("../../src/lib/store.js");
 const { dismissAll } = await import("../../src/lib/notifications.js");
 // Imported after the platform mocks above, like the component. Now Playing is its own chunk
@@ -111,7 +110,6 @@ describe("Player on the native shell", () => {
     playlist.set([FIRST, SECOND]);
     currentTrack.set(FIRST);
     playerState.set({ playing: false, repeat: "none", shuffle: false, volume: 50 });
-    syncMode.set("off");
     radioChannel.set(null);
     isMobile.set(false);
     nowPlayingOpen.set(false);

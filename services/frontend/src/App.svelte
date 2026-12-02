@@ -38,6 +38,11 @@
   import { recordPlace } from './lib/recentPlaces.js';
   import { startQueue, saveTracksAsPlaylist } from './lib/queue.js';
   import { consumeSpotifyReturn, spotifyReturn } from './lib/spotifyExport.js';
+  import { isJamGuestPath } from './lib/jam/jamGuest.js';
+
+  // The public jam page (docs/designs/jam/): a guest has no account, so it shows before the
+  // login and without the player, and the app's own routing leaves the address alone.
+  const jamGuestRoute = isJamGuestPath(window.location.pathname);
 
   const hours = new Date().getHours();
   const greetingKey = hours < 12 ? 'greeting.morning' : hours < 18 ? 'greeting.afternoon' : 'greeting.evening';
@@ -217,6 +222,7 @@
   }
 
   onMount(() => {
+    if (jamGuestRoute) return;
     isMounted = true;
     const updateMobile = () => {
       isMobile.set(window.innerWidth < 1024 || window.matchMedia("(pointer: coarse)").matches);
@@ -541,7 +547,11 @@
 
 <svelte:window onkeydown={handleDrawerKeydown} />
 
-{#if !$signedIn && $serverScreen}
+{#if jamGuestRoute}
+  {#await import('./lib/jam/JamGuestPage.svelte') then guestPage}
+    <guestPage.default />
+  {/await}
+{:else if !$signedIn && $serverScreen}
   <FirstRunServer
     mode={$serverScreen}
     current={$serverScreen === 'change' ? platform.system.serverUrl().subsonic : ''}

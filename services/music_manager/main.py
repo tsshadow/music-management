@@ -34,6 +34,8 @@ from services.music_manager.database import (
 from services.music_manager.events_retention import run_events_retention
 from services.music_manager.feeds import snapshot as feeds_snapshot
 from services.music_manager.feeds.hardness import seed_genre_hardness
+from services.music_manager.jams import expiry as jam_expiry
+from services.music_manager.jams.store import JamError
 from services.music_manager.popular_tracks import worker as popular_tracks_worker
 from services.music_manager.routers import (
     analytics,
@@ -49,6 +51,7 @@ from services.music_manager.routers import (
     feeds,
     festivals,
     genre_curation,
+    jams,
     library,
     lineups,
     listening,
@@ -122,6 +125,8 @@ app.include_router(songs.router, prefix="/api/songs")
 app.include_router(feeds.router, prefix="/api/feeds")
 app.include_router(channel_links.router, prefix="/api/channel-links")
 app.include_router(spotify.router, prefix="/api/spotify")
+app.include_router(jams.router, prefix="/api/jams")
+app.add_exception_handler(JamError, jams.jam_error_handler)
 
 
 def background_workers_enabled() -> bool:
@@ -187,6 +192,8 @@ def startup_event():
         # Fetches the top tracks of the artists listeners rate or play, for the "Oude hitjes"
         # feed's known-hits tier (docs/designs/old-hits-feed/technical.md, "Popularity crawl").
         start_thread(popular_tracks_worker.THREAD_NAME, popular_tracks_worker.run_popular_tracks)
+        # Ends jams past their time limit or without their host device (docs/designs/jam/technical.md).
+        start_thread(jam_expiry.THREAD_NAME, jam_expiry.run_jam_expiry)
         # Keeps every active listener's feeds built ahead of the read, so opening
         # Home reads rows instead of running four profile builds. See
         # docs/designs/feeds/home-load.md.

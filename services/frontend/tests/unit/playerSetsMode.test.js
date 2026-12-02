@@ -12,7 +12,6 @@ import {
   playerState,
   playlist,
   radioChannel,
-  syncMode,
 } from "../../src/lib/store.js";
 import { dismissAll, notifications } from "../../src/lib/notifications.js";
 
@@ -57,7 +56,6 @@ describe("Player in sets mode -- desktop chrome", () => {
   beforeEach(() => {
     credentials.set({ url: "", username: "demo-user", password: "pw" });
     playerState.set({ playing: false, repeat: "none", shuffle: false, volume: 50 });
-    syncMode.set("off");
     radioChannel.set(null);
     isMobile.set(false);
     nowPlayingOpen.set(false);
@@ -187,7 +185,6 @@ describe("Player in sets mode -- resume", () => {
   beforeEach(() => {
     credentials.set({ url: "", username: "demo-user", password: "pw" });
     playerState.set({ playing: false, repeat: "none", shuffle: false, volume: 50 });
-    syncMode.set("off");
     radioChannel.set(null);
     isMobile.set(false);
     nowPlayingOpen.set(false);

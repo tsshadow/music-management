@@ -272,6 +272,17 @@ badge and the amber line, on the phone and on the desktop. See
     the sentence is the question, with two white pill buttons (`bg-white text-black font-bold
     rounded-full`). After a tap the headline and sentence show, with the verdict in `font-bold
     text-brand`. The share image always draws the answer.
+- **Jam sheet** (`src/lib/jam/JamSheet.svelte`): a `Modal` with `max-w-md`, opened from the Jam
+  button (lucide `Users`, `text-brand` while a jam runs) in the desktop bar and in the Now Playing
+  actions row. The QR code is an inline SVG drawn in the browser: black modules on a white
+  `rounded-lg` square of `w-48 h-48`, with a quiet zone of four modules inside it, so a phone
+  camera reads it on the dark theme. Under it the PIN in `text-4xl font-bold tracking-widest
+  tabular-nums`, split in two groups of three ("482 913"), and the address `<domain>/jam` in small
+  gray text. End jam is a secondary button with a red border, never the brand color.
+- **Jam guest page** (`/jam`, `src/lib/jam/JamGuestPage.svelte`): one column, `max-w-lg`, on black,
+  with no sidebar, player or account menu. The PIN field is large (`text-2xl tracking-widest`,
+  `inputmode="numeric"`). A refusal shows as one line of `text-red-300` above the next action,
+  never as a toast, so it stays next to the field it is about.
 
 ## Loading States (Skeletons)
 - **Rule**: A screen that fetches remote content never shows an empty page while waiting. It shows

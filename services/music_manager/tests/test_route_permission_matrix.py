@@ -40,6 +40,15 @@ LOGIN_ONLY = {
     ('feeds', 'PUT', '/mixes/order'): "the caller's own mixes (_resolve_username)",
     ('feeds', 'PUT', '/mixes/{slug}'): "the caller's own mixes (_resolve_username)",
     ('feeds', 'DELETE', '/mixes/{slug}'): "the caller's own mixes (_resolve_username)",
+    ('jams', 'POST', ''): "the caller's own jam; the system key gets 403",
+    ('jams', 'PATCH', '/{jam_id}'): "the caller's own jam (_owned)",
+    ('jams', 'POST', '/{jam_id}/invite'): "the caller's own jam (_owned)",
+    ('jams', 'DELETE', '/{jam_id}/guests/{guest_id}'): "a guest of the caller's own jam (_owned)",
+    ('jams', 'POST', '/{jam_id}/end'): "the caller's own jam (_owned)",
+    ('jams', 'POST', '/{jam_id}/commands'): "the caller's own jam (_owned)",
+    ('jams', 'POST', '/{jam_id}/host/report'): "the caller's own jam, from its host device (_owned)",
+    ('jams', 'POST', '/{jam_id}/guest/commands'): 'a jam guest: verify_jam_guest, this jam only',
+    ('jams', 'POST', '/{jam_id}/guest/leave'): 'a jam guest: check_guest, this jam only',
     ('management', 'POST', '/scrobble/import/listenbrainz'): 'delegates to scrobbler: own account unless admin',
     ('scrobbler', 'POST', '/event'): 'body: _may_write_history_for, own history unless admin',
     ('scrobbler', 'POST', '/import/listenbrainz'): 'body: _may_write_history_for, own history unless admin',
@@ -63,13 +72,15 @@ LOGIN_ONLY = {
     ('users', 'POST', '/{user_id}/dynamic-playlists/seed-defaults'): 'body: own playlists, or users.update',
 }
 
-#: Write routes without any key: signing in and asking for an account.
+#: Write routes without any key: signing in, asking for an account, and joining a jam.
 PUBLIC = {
     ('users', 'POST', '/auth/login'),
     ('users', 'POST', '/auth/refresh'),
     ('users', 'POST', '/auth/setup'),
     ('user_requests', 'POST', '/auth/google'),
     ('user_requests', 'POST', '/auth/access-request'),
+    # A guest joins a jam with its PIN or QR token, without an account (rate-limited per address).
+    ('jams', 'POST', '/join'),
 }
 
 

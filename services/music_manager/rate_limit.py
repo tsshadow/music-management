@@ -184,10 +184,22 @@ account_limiter = SlidingWindowRateLimiter(
 )
 
 
+#: Limiters of other features (the jam's join, search and add limits), reset with these two.
+_registered: list[SlidingWindowRateLimiter] = []
+
+
+def register_limiter(limiter: SlidingWindowRateLimiter) -> SlidingWindowRateLimiter:
+    """Have `reset_limiters` forget `limiter` too, and return it."""
+    _registered.append(limiter)
+    return limiter
+
+
 def reset_limiters() -> None:
-    """Forget every bucket in both limiters. Used by the test suites."""
+    """Forget every bucket in both limiters and the registered ones. Used by the test suites."""
     auth_limiter.reset()
     account_limiter.reset()
+    for limiter in _registered:
+        limiter.reset()
 
 
 def _connected_networks(route_table: str = ROUTE_TABLE) -> tuple[ipaddress.IPv4Network, ...]:

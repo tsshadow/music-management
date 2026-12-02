@@ -30,8 +30,9 @@ import { createCapacitorPlatform } from "./capacitor/index.js";
  * - A capability that is missing reports `supported: false` and still answers
  *   every call, with the emptiest honest value. Screens hide themselves on the
  *   flag; they must not have to catch exceptions to find out.
- * - Jam sync is the one thing that stays entirely outside this interface: it is UI state, it lives
- *   in the web module, and it drives `player` through the ordinary calls. The queue, shuffle,
+ * - The jam (docs/designs/jam/) has one host device. In a browser that is the web player itself
+ *   (`jam/jamHost.js`, through the ordinary `player` calls); in the app it is the native service,
+ *   which `jamState`/`startJam`/`endJam`/`onJamChanged` reach. The queue, shuffle,
  *   repeat, radio and the news are different -- on a shell where `ownsQueue` is true, the service
  *   is the one deciding what plays next, so it has to be told about each of them for the same
  *   reason it has to be told the queue itself; `setQueue`, `setMode`, `startRadio`/`stopRadio` and
@@ -171,6 +172,15 @@ import { createCapacitorPlatform } from "./capacitor/index.js";
  *   to the server; a browser answers with a no-op.
  * @property {function(): Promise<void>} toggleNews Plays the latest bulletin, or hands the music
  *   back if one is already running -- one call either way. Native only in effect; see `startRadio`.
+ * @property {boolean} hostsJam Whether the platform service is the jam host device. False in a
+ *   browser, where `jam/jamHost.js` hosts; true in the app, where `PlaybackService` does.
+ * @property {function(): Promise<object|null>} jamState The jam the service hosts, in the State
+ *   shape of the jam API, or null. A browser answers null; an APK without the jam methods rejects.
+ * @property {function({guestPlayback?: boolean}=): Promise<object|null>} startJam Starts a jam with
+ *   the queue the service plays; answers the state with `qr_url`. A browser rejects.
+ * @property {function(): Promise<void>} endJam Ends the jam the service hosts. A browser rejects.
+ * @property {function(function(object|null): void): function(): void} onJamChanged The jam the
+ *   service hosts changed or ended (null). A browser never fires it.
  * @property {function(PlayerEvent, function(PlayerState): void): function(): void} on
  * @property {function(): PlayerState} state
  * @property {function(): HTMLMediaElement|null} element Browser only, for the

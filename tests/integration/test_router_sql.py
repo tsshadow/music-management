@@ -36,6 +36,8 @@ READ_ENDPOINTS = [
     # exercised by ScrobbleReconcileSqlTest below and tests/integration/test_scrobble_reconcile.py.
     ('/api/scrobble/reconcile/lms/status', 200),
     ('/api/users/roles', 200),
+    # A jam belongs to a person: the system key is nobody (docs/designs/jam/).
+    ('/api/jams/active', 403),
     ('/api/users/1/dynamic-playlists', 200),
     ('/api/users/1/identities', 200),
     ('/api/users/1/listenbrainz', 200),
@@ -3825,3 +3827,193 @@ class SpotifyExportSqlTest:
         conn.close()
         assert (loaded['status'], loaded['other_version'], loaded['confidence']) == ('review', True, 0.7)
         assert loaded['candidates'][0]['id'] == 'a' * 22
+
+
+class JamSqlTest:
+    """The jam's tables and queries (docs/designs/jam/), against the real schema."""
+
+    SONG = {
+        'lms_track_id': '812',
+        'track_uid': 'uid-song',
+        'title': 'Jam Song',
+        'artist': 'Jam Artist',
+        'album': 'Album',
+        'duration': 201,
+        'cover_art': 'mf-812',
+    }
+
+    @pytest.fixture(autouse=True)
+    def fresh_limits(self):
+        from services.music_manager.rate_limit import reset_limiters
+
+        reset_limiters()
+        yield
+        reset_limiters()
+
+    def _owner(self, api, headers):
+        return SpotifyExportSqlTest()._plain_account_key(api, headers)
+
+    def _start(self, api, own):
+        response = api.post(
+            '/api/jams',
+            headers=own,
+            json={
+                'device_id': 'device-1',
+                'device_name': 'Pixel',
+                'queue': [{'lms_track_id': '1', 'title': 'Now'}, {'lms_track_id': '2', 'title': 'Next'}],
+                'current_index': 0,
+            },
+        )
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    def _join(self, api, pin, nickname='Ann'):
+        response = api.post('/api/jams/join', json={'pin': pin, 'nickname': nickname})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        return {'X-Jam-Guest': f'{body["guest_id"]}.{body["secret"]}'}
+
+    def _add(self, api, jam_id, guest, key, track_uid='uid-song'):
+        from services.music_manager.jams import library
+
+        with patch.object(library, 'playable_song', return_value={**self.SONG, 'track_uid': track_uid}):
+            return api.post(
+                f'/api/jams/{jam_id}/guest/commands',
+                headers=guest,
+                json={'idempotency_key': key, 'kind': 'add', 'track_uid': track_uid},
+            )
+
+    def test_the_whole_walk(self, api, headers, db):
+        _user_id, own = self._owner(api, headers)
+        started = self._start(api, own)
+        jam_id = started['jam_id']
+        assert started['now_playing']['title'] == 'Now'
+        assert len(started['occurrences']) == 2
+        second = api.post('/api/jams', headers=own, json={'device_id': 'device-2'})
+        assert (second.status_code, second.json()) == (409, {'detail': 'already_active', 'jam_id': jam_id})
+
+        assert api.get('/api/jams/active?device_id=device-1', headers=own).json()['is_host_device'] is True
+        guest = self._join(api, started['pin'])
+        state = api.get(f'/api/jams/{jam_id}/guest/state', headers=guest).json()
+        assert state['me']['nickname'] == 'Ann'
+        assert api.get(f'/api/jams/{jam_id}/guest/state?since={state["revision"]}', headers=guest).status_code == 204
+
+        added = self._add(api, jam_id, guest, '00000000-0000-0000-0000-000000000001')
+        assert added.status_code == 202, added.text
+        repeat = self._add(api, jam_id, guest, '00000000-0000-0000-0000-000000000001')
+        assert repeat.json() == added.json()
+        assert self._add(api, jam_id, guest, 'k-dup').json() == {'detail': 'duplicate'}
+
+        commands = api.get(f'/api/jams/{jam_id}/host/commands?device_id=device-1&after=0', headers=own).json()
+        assert [c['kind'] for c in commands['commands']] == ['add']
+        song = commands['commands'][0]['song']
+        assert (song['added_by'], song['lms_track_id']) == ('Ann', '812')
+
+        now, nxt = started['occurrences']
+        window = [{'occurrence': now}, {'occurrence': song['occurrence']}, {'occurrence': nxt}]
+        report = api.post(
+            f'/api/jams/{jam_id}/host/report',
+            headers=own,
+            json={
+                'device_id': 'device-1',
+                'applied': [{'seq': commands['commands'][0]['seq'], 'result': 'ok'}],
+                'queue': window,
+                'status': 'playing',
+                'position_ms': 5000,
+            },
+        )
+        assert report.status_code == 200, report.text
+        assert report.json()['occurrences'] == [now, song['occurrence'], nxt]
+        owner_state = api.get(f'/api/jams/{jam_id}/state', headers=own).json()
+        assert owner_state['queue'][0]['added_by'] == 'Ann'
+        assert owner_state['queue'][0]['pending'] is False
+        assert owner_state['guests'][0]['nickname'] == 'Ann'
+
+        heartbeat = api.post(
+            f'/api/jams/{jam_id}/host/report',
+            headers=own,
+            json={'device_id': 'device-1', 'queue': window, 'status': 'playing', 'position_ms': 9000},
+        )
+        assert heartbeat.json()['revision'] == report.json()['revision']
+
+        assert api.patch(f'/api/jams/{jam_id}', headers=own, json={'guest_playback': False}).status_code == 200
+        refused = api.post(
+            f'/api/jams/{jam_id}/guest/commands', headers=guest, json={'idempotency_key': 'k-next', 'kind': 'next'}
+        )
+        assert refused.json() == {'detail': 'playback_off'}
+
+        invite = api.post(f'/api/jams/{jam_id}/invite', headers=own).json()
+        if invite['pin'] != started['pin']:
+            assert api.post('/api/jams/join', json={'pin': started['pin'], 'nickname': 'Late'}).status_code == 404
+        assert api.get(f'/api/jams/{jam_id}/guest/state', headers=guest).status_code == 200
+
+        assert api.post(f'/api/jams/{jam_id}/end', headers=own).status_code == 204
+        assert api.get(f'/api/jams/{jam_id}/guest/state', headers=guest).status_code == 410
+        assert api.post(f'/api/jams/{jam_id}/guest/leave', headers=guest).status_code == 204
+        assert api.get('/api/jams/active', headers=own).status_code == 204
+
+    def test_parallel_adds_never_pass_the_guest_limit(self, api, headers, db):
+        _user_id, own = self._owner(api, headers)
+        started = self._start(api, own)
+        guest = self._join(api, started['pin'])
+        codes = []
+
+        def add(number):
+            response = api.post(
+                f'/api/jams/{started["jam_id"]}/guest/commands',
+                headers=guest,
+                json={'idempotency_key': f'k-{number}', 'kind': 'add', 'track_uid': f'uid-{number}'},
+            )
+            codes.append(response.status_code)
+
+        from services.music_manager.jams import library
+
+        # One patch around all threads: a patch per thread would restore the real lookup early.
+        with patch.object(library, 'playable_song', side_effect=lambda _cursor, uid: {**self.SONG, 'track_uid': uid}):
+            threads = [threading.Thread(target=add, args=(n,)) for n in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        assert sorted(codes) == [202] * 5 + [409] * 3, codes
+        rows = run_sql(db, "SELECT COUNT(*) AS n FROM jam_queue WHERE state = 'pending'")
+        assert rows[0]['n'] == 5
+
+    def test_a_guest_finds_songs_only(self, api, headers, db):
+        run_sql(
+            db,
+            'INSERT INTO library_tracks (track_uid, title, duration_secs, form) VALUES '
+            "('uid-a', 'Night Song', 200, 'track'), ('uid-b', 'Night Set', 3600, 'set')",
+        )
+        _user_id, own = self._owner(api, headers)
+        started = self._start(api, own)
+        guest = self._join(api, started['pin'])
+        response = api.get(f'/api/jams/{started["jam_id"]}/guest/search?q=night', headers=guest)
+        assert response.status_code == 200, response.text
+        assert [r['track_uid'] for r in response.json()['results']] == ['uid-a']
+
+    def test_expiry_ends_and_then_deletes(self, api, headers, db):
+        from datetime import datetime
+
+        from services.music_manager.jams import settings, store
+        from services.music_manager.jams.state import utc_now
+
+        _user_id, own = self._owner(api, headers)
+        jam_id = self._start(api, own)['jam_id']
+        run_sql(db, 'UPDATE jam_sessions SET ends_at = %s WHERE id = %s', (datetime(2000, 1, 1), jam_id))
+        conn = _connect()
+        try:
+            ended, _deleted = store.expire(conn, settings.JamSettings(), utc_now())
+        finally:
+            conn.close()
+        assert ended == 1
+        row = run_sql(db, 'SELECT status, ended_reason FROM jam_sessions WHERE id = %s', (jam_id,))[0]
+        assert (row['status'], row['ended_reason']) == ('ended', 'time_limit')
+        run_sql(db, 'UPDATE jam_sessions SET ended_at = %s WHERE id = %s', (datetime(2000, 1, 2), jam_id))
+        conn = _connect()
+        try:
+            _ended, deleted = store.expire(conn, settings.JamSettings(), utc_now())
+        finally:
+            conn.close()
+        assert deleted == 1
+        assert not run_sql(db, 'SELECT id FROM jam_queue WHERE jam_id = %s', (jam_id,))

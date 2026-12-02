@@ -47,6 +47,11 @@ NEW_TABLES = {
     'user_spotify_accounts': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
     'spotify_track_matches': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
     'spotify_playlist_exports': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
+    'jam_sessions': 'Jam (docs/designs/jam/)',
+    'jam_invites': 'Jam (docs/designs/jam/)',
+    'jam_guests': 'Jam (docs/designs/jam/)',
+    'jam_queue': 'Jam (docs/designs/jam/)',
+    'jam_commands': 'Jam (docs/designs/jam/)',
     'downloads_telegram_accounts': 'Telegram channels in the database (docs/designs/sources/)',
     'downloads_check_requests': 'check an account now (docs/designs/sources/)',
 }

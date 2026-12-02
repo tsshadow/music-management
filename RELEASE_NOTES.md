@@ -11,6 +11,13 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.106.0 (2026-12-02)
+
+- Jam guests can now browse the newest songs, filter on genre and label, and search on artist and
+  title together.
+
+- A song that a jam guest adds now plays on the host, with its cover.
+
 ## Global Version 0.105.0 (2026-12-02)
 
 - **Jam.** Start a jam from the player and let others add songs with a code or a QR code, without

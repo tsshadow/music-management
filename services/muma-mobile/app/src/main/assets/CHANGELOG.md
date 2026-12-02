@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.28.0] - 2026-12-02
+
+### Fixed
+- **A song a jam guest added failed to play when it came up.** The server sent the bare LMS row
+  id instead of the Subsonic id `tr-<id>`; the fix is on the server (0.106.0), and this app
+  release carries the new web bundle with the guest song browser.
+
 ## [7.27.0] - 2026-12-02
 
 ### Added

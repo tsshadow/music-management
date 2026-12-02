@@ -102,7 +102,7 @@ async function postNames(path, field, names, { signal, fetchJson }) {
       Object.assign(found, body?.[field] || {});
     } catch (e) {
       if (e?.name === "AbortError") throw e;
-      console.warn(`${path} unavailable:`, e);
+      console.warn("Music-manager name lookup unavailable:", path, e);
       return found;
     }
   }

@@ -1253,6 +1253,9 @@ function accountSetting(key, defaultValue) {
 // predates this change.
 export const homeShortcutCount = accountSetting("homeShortcutCount", 8);
 export const homeListCount = accountSetting("homeListCount", 5);
+// The optional song-table columns this listener turned off, by key (`trackTableColumns.js`). A list
+// of hidden columns rather than shown ones, so a column added later is on for every account.
+export const trackListHiddenColumns = accountSetting("trackListHiddenColumns", []);
 export const separateHomeHistory = accountSetting("separateHomeHistory", true);
 export const homeModeReleaseRadar = accountSetting("homeModeReleaseRadar", "BUTTON");
 export const homeModeDailyMix = accountSetting("homeModeDailyMix", "BUTTON");

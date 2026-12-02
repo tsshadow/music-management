@@ -3096,5 +3096,14 @@
       "disconnectFailed": "Spotify kon niet worden ontkoppeld.",
       "revokeHelp": "Playlists op Spotify blijven staan. Haal de toegang van MuMa ook weg op Spotify: open je Spotify-accountpagina en ga naar Apps beheren."
     }
+  },
+  "trackTable": {
+    "columnIndex": "Nummer (#)",
+    "columns": "Kolommen",
+    "columnsNote": "Een kolom die aan staat, verschijnt pas als de tabel er breed genoeg voor is. Je keuze geldt op al je apparaten.",
+    "listOrder": "Terug naar de volgorde van de lijst",
+    "resize": "Breedte van {column}",
+    "sortDuration": "Sorteer op duur",
+    "sortLoadedOnly": "Gesorteerd: de {count} nummers die nu geladen zijn."
   }
 }

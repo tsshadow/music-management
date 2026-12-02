@@ -15,6 +15,8 @@ import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import nl.teunschriks.mumamobile.R
 import nl.teunschriks.mumamobile.app.UApp
+import nl.teunschriks.mumamobile.service.jam.JamAddress
+import nl.teunschriks.mumamobile.service.jam.JamController
 
 /**
  * The root and the four tabs under it: Start, Songs, Sets and Library.
@@ -33,6 +35,9 @@ internal class BrowseTabsArea(context: BrowseContext) : BrowseArea(context) {
         pageSize: Int
     ): BrowseResult? = when (action) {
         MEDIA_ROOT_ID -> getRootItems()
+        MEDIA_JAM_ID -> getJamItems()
+        // The guest row is a folder with nothing in it: a playable row would start playback.
+        MEDIA_JAM_INFO_ID -> Futures.immediateFuture(itemListResult(ArrayList()))
         MEDIA_START_ID -> getStartItems()
         MEDIA_LIBRARY_ID -> getLibraryItems()
         MEDIA_SONGS_ID -> getSongsTabItems()
@@ -55,11 +60,36 @@ internal class BrowseTabsArea(context: BrowseContext) : BrowseArea(context) {
     private fun getRootItems(): BrowseResult {
         val mediaItems: MutableList<MediaItem> = ArrayList()
 
+        // While a jam runs its code comes first, where the driver's passengers can read it. The
+        // fourth tab then moves behind "More" until the jam ends.
+        val jam = JamController.current.value
+        if (jam?.active == true && !jam.pin.isNullOrBlank()) {
+            mediaItems.add(
+                title = UApp.applicationContext().getString(R.string.auto_jam_title, JamAddress.spacedPin(jam.pin)),
+                mediaId = MEDIA_JAM_ID,
+                imageUri = resourceArt(R.drawable.ic_jam),
+                subtitle = jam.address
+            )
+        }
+
         mediaItems.add(R.string.auto_start, MEDIA_START_ID, imageUri = resourceArt(R.drawable.media_shuffle))
         mediaItems.add(R.string.main_songs_title, MEDIA_SONGS_ID, imageUri = resourceArt(R.drawable.ic_menu_search))
         mediaItems.add(R.string.main_sets, MEDIA_SETS_ID, imageUri = resourceArt(R.drawable.ic_menu_podcasts))
         mediaItems.add(R.string.main_library_title, MEDIA_LIBRARY_ID, imageUri = resourceArt(R.drawable.ic_menu_playlists))
 
+        return Futures.immediateFuture(itemListResult(mediaItems))
+    }
+
+    /** The jam tab: one row that says how many guests joined. Empty when no jam runs. */
+    private fun getJamItems(): BrowseResult {
+        val mediaItems: MutableList<MediaItem> = ArrayList()
+        val jam = JamController.current.value
+        if (jam?.active == true) {
+            val context = UApp.applicationContext()
+            val count = jam.guests?.size ?: 0
+            val title = if (count == 0) context.getString(R.string.auto_jam_no_guests) else context.getString(R.string.auto_jam_guests, count)
+            mediaItems.add(title = title, mediaId = MEDIA_JAM_INFO_ID, subtitle = jam.address)
+        }
         return Futures.immediateFuture(itemListResult(mediaItems))
     }
 

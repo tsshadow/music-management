@@ -239,6 +239,12 @@ class MediaLibrarySessionCallback :
     }
 
     /**
+     * Starts or ends a jam: set by `PlaybackService`, which owns the jam controller. Null until
+     * then, and a tap does nothing.
+     */
+    var jamToggle: (() -> Unit)? = null
+
+    /**
      * The session commands last granted to Android Auto, for the `car sees` diagnostics line.
      * Null until the car has connected in this process.
      */
@@ -269,6 +275,12 @@ class MediaLibrarySessionCallback :
                 } else {
                     startNews(session, null)
                 }
+            }
+
+            PlaybackService.CUSTOM_COMMAND_JAM_TOGGLE -> {
+                // Extra-free like the news button: the controller knows whether a jam runs.
+                customCommandFuture = Futures.immediateFuture(SessionResult(RESULT_SUCCESS))
+                jamToggle?.invoke()
             }
 
             PlaybackService.CUSTOM_COMMAND_STOP_RADIO -> {

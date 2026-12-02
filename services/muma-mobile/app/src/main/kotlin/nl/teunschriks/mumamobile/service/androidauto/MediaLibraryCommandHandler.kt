@@ -20,6 +20,7 @@ import com.google.common.collect.ImmutableList
 import nl.teunschriks.mumamobile.R
 import nl.teunschriks.mumamobile.app.UApp
 import nl.teunschriks.mumamobile.service.PlaybackService
+import nl.teunschriks.mumamobile.service.jam.JamController
 import timber.log.Timber
 
 /**
@@ -59,6 +60,9 @@ class MediaLibraryCommandHandler {
 
     private lateinit var newsButton: CommandButton
 
+    private lateinit var jamStartButton: CommandButton
+    private lateinit var jamEndButton: CommandButton
+
     // Every car button names one of media3's `CommandButton.ICON_*` constants next to its own
     // drawable. Media3 puts the constant in the legacy custom action's extras
     // (`EXTRAS_KEY_COMMAND_BUTTON_ICON_COMPAT`), which is what Android Auto reads since its 17.6
@@ -81,6 +85,20 @@ class MediaLibraryCommandHandler {
     private fun getNewsCommandButton(sessionCommand: SessionCommand) = CommandButton.Builder(CommandButton.ICON_FEED)
         .setDisplayName(UApp.applicationContext().getString(R.string.news_button))
         .setCustomIconResId(R.drawable.ic_menu_podcasts)
+        .setSessionCommand(sessionCommand)
+        .setEnabled(true)
+        .setSlots(CommandButton.SLOT_OVERFLOW)
+        .build()
+
+    /**
+     * Starts or ends a jam (docs/designs/jam/). One command for both, as the car strips extras: the
+     * handler reads whether a jam runs. Share is "invite people", Block is "stop it".
+     */
+    private fun getJamCommandButton(sessionCommand: SessionCommand, active: Boolean) = CommandButton.Builder(
+        if (active) CommandButton.ICON_BLOCK else CommandButton.ICON_SHARE
+    )
+        .setDisplayName(UApp.applicationContext().getString(if (active) R.string.auto_jam_end else R.string.auto_jam_start))
+        .setCustomIconResId(R.drawable.ic_jam)
         .setSessionCommand(sessionCommand)
         .setEnabled(true)
         .setSlots(CommandButton.SLOT_OVERFLOW)
@@ -151,12 +169,18 @@ class MediaLibraryCommandHandler {
         val newsCommand = SessionCommand(PlaybackService.CUSTOM_COMMAND_PLAY_NEWS, Bundle.EMPTY)
         newsButton = getNewsCommandButton(newsCommand)
 
+        val jamCommand = SessionCommand(PlaybackService.CUSTOM_COMMAND_JAM_TOGGLE, Bundle.EMPTY)
+        jamStartButton = getJamCommandButton(jamCommand, active = false)
+        jamEndButton = getJamCommandButton(jamCommand, active = true)
+
         allCustomCommands = ratingButtons + listOf(
             shuffleButton,
             repeatOffButton,
             repeatOneButton,
             repeatAllButton,
-            newsButton
+            newsButton,
+            jamStartButton,
+            jamEndButton
         )
     }
 
@@ -251,6 +275,9 @@ class MediaLibraryCommandHandler {
                 // Last, so it lands in the overflow rather than displacing the
                 // controls that belong to the track being played.
                 add(newsButton)
+
+                // The jam button follows whether a jam runs, so the car can end the jam it started.
+                add(if (JamController.current.value?.active == true) jamEndButton else jamStartButton)
             }.asIterable()
         ).also { Timber.d("custom layout: %s", describeButtons(it)) }
     }

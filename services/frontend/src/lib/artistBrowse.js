@@ -77,6 +77,39 @@ export function artistTag(status) {
 }
 
 /**
+ * Posts `names` to a music-manager endpoint that takes `{names}`, in chunks of
+ * {@link MAX_STATUS_NAMES}, and merges the `field` map of each answer. A failure stops and keeps
+ * what came in so far; an abort is passed on.
+ *
+ * @param {string} path
+ * @param {string} field
+ * @param {string[]} names
+ * @param {{signal?: AbortSignal, fetchJson: typeof fetchMumaJson}} options
+ * @returns {Promise<Record<string, any>>}
+ */
+async function postNames(path, field, names, { signal, fetchJson }) {
+  const unique = [...new Set((names || []).filter((name) => typeof name === "string" && name))];
+  const found = {};
+  for (let start = 0; start < unique.length; start += MAX_STATUS_NAMES) {
+    const chunk = unique.slice(start, start + MAX_STATUS_NAMES);
+    try {
+      const body = await fetchJson(`${apiBase()}${path}`, {
+        method: "POST",
+        headers: jsonHeaders(),
+        body: JSON.stringify({ names: chunk }),
+        signal,
+      });
+      Object.assign(found, body?.[field] || {});
+    } catch (e) {
+      if (e?.name === "AbortError") throw e;
+      console.warn(`${path} unavailable:`, e);
+      return found;
+    }
+  }
+  return found;
+}
+
+/**
  * The curation status of each name, from music-manager. A failure is an empty map: the tiles then
  * show without tags, and the page itself never fails over it.
  *
@@ -86,25 +119,20 @@ export function artistTag(status) {
  * @param {typeof fetchMumaJson} [options.fetchJson] - Injected in tests.
  * @returns {Promise<Record<string, string>>}
  */
-export async function fetchArtistStatuses(names, { signal, fetchJson = fetchMumaJson } = {}) {
-  const unique = [...new Set((names || []).filter((name) => typeof name === "string" && name))];
-  if (!unique.length) return {};
-  const statuses = {};
-  for (let start = 0; start < unique.length; start += MAX_STATUS_NAMES) {
-    const chunk = unique.slice(start, start + MAX_STATUS_NAMES);
-    try {
-      const body = await fetchJson(`${apiBase()}/api/rules/artists/status`, {
-        method: "POST",
-        headers: jsonHeaders(),
-        body: JSON.stringify({ names: chunk }),
-        signal,
-      });
-      Object.assign(statuses, body?.statuses || {});
-    } catch (e) {
-      if (e?.name === "AbortError") throw e;
-      console.warn("Artist curation status unavailable:", e);
-      return statuses;
-    }
-  }
-  return statuses;
+export function fetchArtistStatuses(names, { signal, fetchJson = fetchMumaJson } = {}) {
+  return postNames("/api/rules/artists/status", "statuses", names, { signal, fetchJson });
+}
+
+/**
+ * The main genres of each name (at most three, the biggest first), for the Artiesten list
+ * (docs/designs/collection-list-view/). A failure is an empty map: the column stays empty.
+ *
+ * @param {string[]} names
+ * @param {Object} [options]
+ * @param {AbortSignal} [options.signal]
+ * @param {typeof fetchMumaJson} [options.fetchJson] - Injected in tests.
+ * @returns {Promise<Record<string, string[]>>}
+ */
+export function fetchArtistGenres(names, { signal, fetchJson = fetchMumaJson } = {}) {
+  return postNames("/api/rules/artists/genres", "genres", names, { signal, fetchJson });
 }

@@ -3208,5 +3208,18 @@
     "resize": "Width of {column}",
     "sortDuration": "Sort by duration",
     "sortLoadedOnly": "Sorted: the {count} songs loaded so far."
+  },
+  "collectionList": {
+    "albums": "Albums",
+    "genre": "Genre",
+    "grid": "Grid",
+    "layout": "View",
+    "list": "List",
+    "name": "Name",
+    "picture": "Picture",
+    "sortLoadedOnly": "Sorted: only the {count} loaded so far.",
+    "title": "Title",
+    "tracks": "Tracks",
+    "year": "Year"
   }
 }

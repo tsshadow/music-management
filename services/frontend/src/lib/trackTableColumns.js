@@ -97,9 +97,38 @@ function isEmpty(value) {
 }
 
 /**
- * The rows in sort order, each with the index it has in `tracks`, so an action on a row (remove
- * from a playlist) still names the right one. Stable: equal values keep the list's own order.
- * Text compares as a person reads it: case does not count and "Track 2" comes before "Track 10".
+ * `items` in the order of `valueOf`, each with the index it has in `items`, so an action on a row
+ * (remove from a playlist) still names the right one. Stable: equal values keep the list's own
+ * order, and an empty value goes to the bottom in either direction. Text compares as a person
+ * reads it: case does not count and "Track 2" comes before "Track 10". The song table and the
+ * Albums and Artiesten lists (docs/designs/collection-list-view/) share it.
+ *
+ * @template T
+ * @param {T[]} items
+ * @param {(item: T) => any} valueOf
+ * @param {'asc'|'desc'} dir
+ * @param {string} [locale]
+ * @returns {{item: T, index: number}[]}
+ */
+export function sortByValue(items, valueOf, dir, locale) {
+  const collator = new Intl.Collator(locale || undefined, { numeric: true, sensitivity: "base" });
+  const sign = dir === "desc" ? -1 : 1;
+  const keyed = items.map((item, index) => ({ item, index, value: valueOf(item) }));
+  keyed.sort((a, b) => {
+    const aEmpty = isEmpty(a.value);
+    const bEmpty = isEmpty(b.value);
+    if (aEmpty || bEmpty) return aEmpty === bEmpty ? a.index - b.index : aEmpty ? 1 : -1;
+    const order =
+      typeof a.value === "number" && typeof b.value === "number"
+        ? a.value - b.value
+        : collator.compare(String(a.value), String(b.value));
+    return order === 0 ? a.index - b.index : sign * order;
+  });
+  return keyed.map(({ item, index }) => ({ item, index }));
+}
+
+/**
+ * The rows in sort order, each with the index it has in `tracks` (see {@link sortByValue}).
  *
  * @param {Object[]} tracks
  * @param {{key: string, dir: 'asc'|'desc'}|null} sort
@@ -107,27 +136,11 @@ function isEmpty(value) {
  * @returns {{track: Object, index: number}[]}
  */
 export function sortTracks(tracks, sort, ctx = {}) {
-  const rows = tracks.map((track, index) => ({ track, index }));
   const valueOf = sort ? SORT_VALUES[sort.key] : null;
-  if (!valueOf) return rows;
-
-  const collator = new Intl.Collator(ctx.locale || undefined, {
-    numeric: true,
-    sensitivity: "base",
-  });
-  const sign = sort.dir === "desc" ? -1 : 1;
-  const keyed = rows.map((row) => ({ row, value: valueOf(row.track, ctx) }));
-  keyed.sort((a, b) => {
-    const aEmpty = isEmpty(a.value);
-    const bEmpty = isEmpty(b.value);
-    if (aEmpty || bEmpty) return aEmpty === bEmpty ? a.row.index - b.row.index : aEmpty ? 1 : -1;
-    const order =
-      typeof a.value === "number" && typeof b.value === "number"
-        ? a.value - b.value
-        : collator.compare(String(a.value), String(b.value));
-    return order === 0 ? a.row.index - b.row.index : sign * order;
-  });
-  return keyed.map((k) => k.row);
+  if (!valueOf) return tracks.map((track, index) => ({ track, index }));
+  return sortByValue(tracks, (track) => valueOf(track, ctx), sort.dir, ctx.locale).map(
+    ({ item, index }) => ({ track: item, index }),
+  );
 }
 
 /**

@@ -1251,6 +1251,10 @@ export const homeListCount = accountSetting("homeListCount", 5);
 // The optional song-table columns this listener turned off, by key (`trackTableColumns.js`). A list
 // of hidden columns rather than shown ones, so a column added later is on for every account.
 export const trackListHiddenColumns = accountSetting("trackListHiddenColumns", []);
+// The Albums and Artiesten pages' layout, `grid` or `list`, one per page
+// (docs/designs/collection-list-view/).
+export const albumsLayout = accountSetting("albumsLayout", "grid");
+export const artistsLayout = accountSetting("artistsLayout", "grid");
 export const separateHomeHistory = accountSetting("separateHomeHistory", true);
 export const homeModeReleaseRadar = accountSetting("homeModeReleaseRadar", "BUTTON");
 export const homeModeDailyMix = accountSetting("homeModeDailyMix", "BUTTON");

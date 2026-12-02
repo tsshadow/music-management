@@ -335,6 +335,61 @@ def artist_statuses(body: StatusRequest, _auth: dict = READ):
     return {'statuses': {name: found.get(name.casefold(), STATUS_UNKNOWN) for name in names}}
 
 
+#: How many genres the Artiesten list shows per artist.
+MAX_ARTIST_GENRES = 3
+
+#: The genres of each asked artist's tracks, with how many tracks carry each. Every credit
+#: counts (primary, featuring, remixer), and a track counts once per genre.
+ARTIST_GENRES_SQL = """
+    SELECT a.name AS name, g.name AS genre, COUNT(DISTINCT ta.track_id) AS tracks
+    FROM library_artists a
+    JOIN library_track_artists ta ON ta.artist_id = a.id
+    JOIN library_track_genres tg ON tg.track_id = ta.track_id
+    JOIN rules_genres g ON g.id = tg.genre_id
+    WHERE a.name IN ({placeholders})
+    GROUP BY a.name, g.name
+"""
+
+
+def top_genres(rows: list[dict], limit: int = MAX_ARTIST_GENRES) -> dict[str, list[str]]:
+    """Each artist's genres with the most tracks first, a tie by name, at most `limit`.
+
+    The key is the name casefolded, so the caller can answer in the spelling it was asked in.
+    """
+    per_artist: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for row in rows:
+        per_artist[str(row['name']).casefold()].append((int(row['tracks'] or 0), str(row['genre'])))
+    return {
+        key: [genre for _count, genre in sorted(pairs, key=lambda pair: (-pair[0], pair[1].casefold()))[:limit]]
+        for key, pairs in per_artist.items()
+    }
+
+
+@router.post('/genres')
+def artist_genres(body: StatusRequest, _auth: dict = READ):
+    """The main genres of each asked artist, for the Artiesten list (docs/designs/collection-list-view/).
+
+    At most three per name, the genre with the most of the artist's tracks first. A name the
+    library does not have, or whose tracks have no genre, gets an empty list. Every asked name
+    gets a key spelled as it was asked.
+    """
+    names = [name for name in dict.fromkeys(body.names) if isinstance(name, str) and name]
+    if len(names) > MAX_STATUS_NAMES:
+        raise HTTPException(status_code=400, detail=f'at most {MAX_STATUS_NAMES} names per call')
+    if not names:
+        return {'genres': {}}
+    placeholders = ', '.join(['%s'] * len(names))
+    conn = _connect()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(ARTIST_GENRES_SQL.format(placeholders=placeholders), names)
+            rows = cursor.fetchall() or []
+    finally:
+        conn.close()
+    found = top_genres(list(rows))
+    return {'genres': {name: found.get(name.casefold(), []) for name in names}}
+
+
 #: The scheduled evidence run's ledger, newest first (artist_auto_approve_worker).
 EVIDENCE_RUNS_SQL = """
     SELECT id, CAST(started_at AS CHAR) AS started_at, CAST(finished_at AS CHAR) AS finished_at,

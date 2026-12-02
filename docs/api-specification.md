@@ -215,6 +215,10 @@ The system key passes every check. Routes not marked otherwise need any authenti
   library and undecided, `unknown` is neither in the library nor decided. The Artiesten page asks it per
   page for its pending and rejected tags; LMS `getArtistList` takes the optional `genre`, `label` and
   `form` filters for the same page. See docs/designs/artist-browse-filters/technical.md.
+- **POST `/api/rules/artists/genres`** (added; `music.read`): the same body and limit as `/status`.
+  Response `{"genres": {<name>: ["Hardcore", "Uptempo"]}}`, keyed by the spelling asked: per name at most
+  three genres of the artist's tracks, the one with the most tracks first, `[]` for a name without any. The
+  Artiesten page asks it only in its list view. See docs/designs/collection-list-view/technical.md.
 - **GET `/api/rules/artists/auto-approve/runs`** (added; any authenticated account; `limit` 1-365, default
   30): the scheduled evidence run's ledger, `{"runs": [{"id", "started_at", "finished_at", "dry_run",
   "new_names", "backlog_names", "approved", "applied", "unresolved", "skipped", "incomplete", "requests",

@@ -197,6 +197,12 @@ badge and the amber line, on the phone and on the desktop. See
   `text-muma-spotify-text`, `hover:bg-muma-spotify-hover`) at the right end of a bar above the
   table, where the sort note also sits on the left. It opens a `max-w-sm` modal with one checkbox (`accent-brand`) per column
   (`docs/designs/track-table-columns/`).
+- **Grid/list toggle** (`LayoutToggle.svelte`, Albums and Artiesten, mouse layouts only): two
+  round 18px icon buttons (`p-1.5 rounded-full`, `hover:bg-muma-spotify-hover`) at the right end of
+  the page title row, with `aria-pressed`. The active one is `text-brand`, the other
+  `text-muma-spotify-text`. The list (`CollectionListTable.svelte`) uses the song table's heading
+  style and sort chevron, 56px rows (`h-14`, `hover:bg-white/10`) and a 40px picture: square with
+  `rounded` for an album, `rounded-full` for an artist (`docs/designs/collection-list-view/`).
 - **Curation state badges** (Management > Curatie tables): a small uppercase label
   (`text-[10px] font-bold uppercase px-2 py-0.5 rounded`) under the name. Approved is brand
   (`bg-brand/20 text-brand`), rejected is red (`bg-red-500/10 text-red-500`), and *pending* --

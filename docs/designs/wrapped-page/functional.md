@@ -124,6 +124,9 @@ track, and says how many listens it could not count.
 | Only you | Your most played track that no other listener played, and how many of your tracks others also played | Linked only; see Decision 7 |
 | Coverage | What each card was based on, and the cards left out | Always shown |
 
+Time Machine, Listening Age, Sound Status, Listening Place and the artist card join this tab in
+[../wrapped-extra-cards/functional.md](../wrapped-extra-cards/functional.md).
+
 ## Cards in the MuMa Library tab
 
 | Card | What it says | Counts |

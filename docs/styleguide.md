@@ -258,6 +258,13 @@ badge and the amber line, on the phone and on the desktop. See
   is a round 40px icon button (lucide `Share2`) in the card's top right corner. The share image is
   1080 x 1920: the same tint or panel color, the label, the headline, the sentence, the period
   and the MuMa mark, never a username or a server address.
+  - **Stats card** (`StatsCard.svelte`, the artist card): the list is a two-column `<dl>`, the
+    label `text-sm text-white/70` on the left and the value `font-bold` right-aligned, no rank
+    numbers. Below it, the play button and the outline link pill of the fact card.
+  - **Guess card** (`GuessCard.svelte`, listening age): before a tap the headline is hidden and
+    the sentence is the question, with two white pill buttons (`bg-white text-black font-bold
+    rounded-full`). After a tap the headline and sentence show, with the verdict in `font-bold
+    text-brand`. The share image always draws the answer.
 
 ## Loading States (Skeletons)
 - **Rule**: A screen that fetches remote content never shows an empty page while waiting. It shows
@@ -438,6 +445,8 @@ To maintain clean design governance and prevent ad-hoc style drift:
   `docs/designs/custom-daily-mixes/`): see "Range slider", the Standaard chip and "Editable
   tiles" under Components. No new token.
 
+- **Done** -- Wrapped stats and guess cards (2026-12-02, `docs/designs/wrapped-extra-cards/`):
+  see "Wrapped card" under Components. No new token.
 - **Done** -- Wrapped cards (2026-11-12, issue #60, `docs/designs/wrapped-page/`, approved with
   the design): see "Wrapped card" under Components. No new token.
 

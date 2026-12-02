@@ -1,7 +1,6 @@
 # Jam - Functional Design
 
-> Status: draft, 2026-12-02. The decisions below marked "agreed" were made by the owner on 2026-12-02.
-> The open questions at the end are not agreed yet.
+> Status: agreed on 2026-12-02 in issue #294.
 
 ## Overview
 
@@ -44,6 +43,15 @@ large digits too, so that a passenger can type it.
   switch playback control off for the jam.
 - Guests search only songs. Sets, live sets, podcasts, interviews and previews are not shown.
 - The old sync button is removed in one change with the jam. There is no interim fix.
+- The car shows the code as text in Browse. A QR image on the car screen comes only after a test in a
+  real car.
+- Guests type `<domain>/jam`. There is no separate subdomain.
+- A song that is already in the jam queue is refused with "Already in the queue".
+- A guest can have five songs in the queue that have not played yet.
+- A song that a guest adds plays on the account of the host and counts as a listen of the host.
+- The limits are settings on Beheer > Config (group Jam), so they can change without a release: the
+  songs per guest, the refusal of a duplicate, playback control for guests at the start of a jam, the
+  number of guests, the maximum length of a jam and the time the host may be offline.
 
 ## What A Guest Can See And Do
 
@@ -101,14 +109,5 @@ see the history or the playlists of the host, or open any other part of MuMa.
 
 ## Open Questions / Not Yet Decided
 
-- Can Android Auto show the QR code itself? The plan shows the code as text in Browse, which every car
-  shows. A QR image as the artwork of a Browse item is possible, but the car decides its size. Test it
-  in the car before it is promised.
-- The address that guests type: the domain of the installation plus `/jam`. Is a shorter address
-  wanted, for example a separate subdomain?
-- Can a guest add the same song twice? The proposal: no, a song that is already in the queue is refused
-  with "Already in the queue".
-- A limit per guest: the proposal is five songs that have not played yet.
-- Does a song that a guest adds count as a listen of the host? The proposal: yes, it plays on the
-  account of the host, the same as every other song.
 - Voting and a request that the host must approve are not in the first version.
+- A QR image on the car screen: test in a real car, then decide.

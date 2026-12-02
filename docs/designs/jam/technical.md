@@ -1,6 +1,6 @@
 # Jam - Technical Design
 
-> Status: draft, 2026-12-02. Implements [functional.md](functional.md).
+> Status: agreed on 2026-12-02 in issue #294. Implements [functional.md](functional.md).
 
 ## Shape
 
@@ -44,7 +44,7 @@ Every table goes in `services/common/schema_tables.py`. Each new column is `NULL
 | `jam_sessions` | `id` CHAR(22) PK (random, base62), `owner_user_id` INT, `status` ENUM('active','ended'), `guest_playback` TINYINT DEFAULT 1, `revision` BIGINT DEFAULT 0, `host_device_id` VARCHAR(64), `host_seen_at` DATETIME(3), `playback_json` JSON (last report), `created_at`, `ends_at` (created + 8 h), `ended_at` NULL, `ended_reason` VARCHAR(32) NULL | One active jam per owner: unique key on (`owner_user_id`, `active_marker`), where `active_marker` is a generated column, 1 while active and NULL after. |
 | `jam_invites` | `jam_id`, `pin` CHAR(6), `token_hash` BINARY(32), `created_at`, `revoked_at` NULL | Unique key on `pin` among active invites (same generated-column method). `token_hash` is SHA-256 of a 128-bit QR token. |
 | `jam_guests` | `id` CHAR(22) PK, `jam_id`, `nickname` VARCHAR(32), `secret_hash` BINARY(32), `joined_at`, `last_seen_at`, `removed_at` NULL | |
-| `jam_queue` | `id` BIGINT PK (the occurrence id), `jam_id`, `track_uid`, `lms_track_id`, `position` INT, `added_by_guest_id` NULL (NULL = host), `state` ENUM('queued','playing','played','removed'), `added_at` | Holds the guest songs and mirrors the host queue that the host device reports. The occurrence id makes two copies of one song different. |
+| `jam_queue` | `id` BIGINT PK (the occurrence id), `jam_id`, `track_uid`, `lms_track_id`, `position` INT, `added_by_guest_id` NULL (NULL = host), `state` ENUM('pending','queued','playing','played','removed'), `added_at` | Holds the guest songs and mirrors the window of the host queue that the host device reports (the current song and 99 next). Also `title`, `artist`, `album`, `duration`, `cover_art`, so the state needs no lookup. The occurrence id makes two copies of one song different. A pending add is a row with `state = 'pending'`. |
 | `jam_commands` | `seq` BIGINT PK auto, `jam_id`, `guest_id` NULL, `kind` ENUM('play','pause','next','previous','add','remove'), `target_occurrence` BIGINT NULL, `payload_json`, `idempotency_key` CHAR(36), `created_at`, `applied_at` NULL, `result` VARCHAR(16) NULL | Unique key on (`jam_id`, `idempotency_key`). |
 
 Every write that changes more than one row goes through `transaction(conn)` and takes
@@ -88,51 +88,117 @@ process:
 
 A wrong PIN, an expired PIN and an ended jam all answer `404 not_found` with the same body.
 
+## Settings
+
+`ConfigField`s in a new group `Jam` in `services/common/config_store.py`, read on every request:
+
+| Key | Type | Default | Used for |
+|---|---|---|---|
+| `jam_guest_queue_limit` | integer | 5 | songs per guest that have not played; 0 is no limit |
+| `jam_refuse_duplicates` | boolean | true | refuse an `add` of a `track_uid` that is pending, queued or playing |
+| `jam_guest_playback_default` | boolean | true | `guest_playback` of a new jam when the start request leaves it out |
+| `jam_max_guests` | integer | 20 | guests per jam |
+| `jam_max_hours` | integer | 8 | `ends_at` = start + this |
+| `jam_host_timeout_minutes` | integer | 5 | a jam ends when the host device reported nothing for this long |
+
 ## API Contract
 
 All paths are under `/api/jams` (`/muma/api/jams` through nginx). New router
-`services/music_manager/routers/jams.py`; logic in `services/music_manager/jams/`.
+`services/music_manager/routers/jams.py`; logic in `services/music_manager/jams/`. Times are ISO 8601
+UTC strings, positions are milliseconds.
 
-### Owner
+### Shared Shapes
+
+```jsonc
+// Song: what a guest or a controller may see.
+{"occurrence": 812, "track_uid": "…", "title": "…", "artist": "…", "duration": 214,
+ "cover_url": "/api/jams/<id>/guest/cover/812", "added_by": "Sanne" /* null = host */,
+ "pending": false /* true: an add the host device has not applied yet */}
+
+// State: GET …/state and GET …/guest/state.
+{"jam_id": "…", "revision": 41, "status": "active" /* or "ended" */, "ended_reason": null,
+ "guest_playback": true, "host_online": true, "host_device_name": "Pixel 8",
+ "playback": {"status": "playing" /* paused|stopped */, "position_ms": 61000, "reported_at": "…"},
+ "now_playing": Song | null, "queue": [Song, …] /* next songs, at most 100, pending adds last-in-place */,
+ "me": {"guest_id": "…", "nickname": "Sanne", "queued": 2, "limit": 5} /* guest only */,
+ "guests": [{"guest_id": "…", "nickname": "Sanne", "joined_at": "…"}] /* owner only */,
+ "pin": "482913", "qr_url": "https://<domain>/jam#t=<token>" /* owner only */}
+```
+
+`pin` and `qr_url`: the server keeps only the hash of the QR token, so the owner gets `qr_url` from
+`POST /api/jams` and `POST …/invite` only. The owner state has `pin` and `qr_url: null`; the client
+keeps the last `qr_url` it got (in the app: the native controller; on the web: `sessionStorage`).
+`POST …/invite` gives a new one.
+
+The base URL of `qr_url` is the `Origin` of the request that started the jam, else the setting
+`public_base_url` when it exists, else a relative `/jam#t=…` that the client completes with its own
+origin. The app completes it with the server address in `ServerAddress`.
+
+### Owner (`X-API-Key`)
 
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
-| `POST /api/jams` | `{device_id, queue: [{lms_track_id, track_uid?}], current_index, guest_playback?}` | `201 {jam, pin, qr_url}` | `409 already_active` with the active jam id |
-| `GET /api/jams/active` | | `200 {jam, pin, qr_url, is_host_device}` or `204` | |
-| `PATCH /api/jams/{id}` | `{guest_playback}` | `200 {jam}` | `403` not the owner, `404` |
-| `POST /api/jams/{id}/invite` | | `200 {pin, qr_url}`; the old invite is revoked | `403`, `404` |
-| `DELETE /api/jams/{id}/guests/{guest_id}` | | `204` | `403`, `404` |
-| `POST /api/jams/{id}/end` | | `204` | `403`, `404` |
-| `POST /api/jams/{id}/commands` | as the guest command below | `202 {seq}` | as below |
+| `POST /api/jams` | `{device_id, device_name, queue: [QueueItem], current_index, guest_playback?}` | `201 State + {qr_url}` | `409 {"detail":"already_active","jam_id":…}` |
+| `GET /api/jams/active` | | `200 State + {is_host_device}` (query `device_id`) or `204` | |
+| `GET /api/jams/{id}/state?since=<rev>` | | `200 State` or `204` when `revision == since` | `403`, `404` |
+| `PATCH /api/jams/{id}` | `{guest_playback}` | `200 State` | `403`, `404`, `410` |
+| `POST /api/jams/{id}/invite` | | `200 {pin, qr_url}`; the old invite is revoked | `403`, `404`, `410` |
+| `DELETE /api/jams/{id}/guests/{guest_id}` | | `204` | `403`, `404`, `410` |
+| `POST /api/jams/{id}/end` | | `204` (also when already ended) | `403`, `404` |
+| `POST /api/jams/{id}/commands` | as the guest command | `202 {seq}` | as the guest command, never `403 playback_off` |
 
-### Host device (owner key, and `device_id` must match `host_device_id`)
-
-| Endpoint | Request | Response | Errors |
-|---|---|---|---|
-| `GET /api/jams/{id}/host/commands?after=<seq>` | | `200 [{seq, kind, target_occurrence, payload}]` | `409 not_host_device`, `410 ended` |
-| `POST /api/jams/{id}/host/report` | `{device_id, applied: [{seq, result}], queue: [{occurrence?, lms_track_id, track_uid}], current_index, status, position_ms, reported_at}` | `200 {revision, occurrences}`; new host queue rows get an occurrence id back | `409 not_host_device`, `410 ended` |
-
-The report is the truth for the queue order and the playback. A report without a change in queue or
-status does not raise the revision; it only updates `host_seen_at`, `position_ms` and `reported_at`.
-Controllers compute the position as `position_ms + (now - reported_at)` while `status = playing`.
-
-### Guest (public, no account)
+### Host Device (owner key; `device_id` must equal `host_device_id`)
 
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
-| `POST /api/jams/join` | `{pin}` or `{token}`, and `{nickname}` (1 to 32 characters) | `200 {jam_id, guest_id, secret}` | `404 not_found`, `409 jam_full`, `422`, `429` |
-| `GET /api/jams/{id}/guest/state?since=<rev>` | | `200 {revision, status, guest_playback, now_playing, position_ms, reported_at, host_online, queue: [{occurrence, title, artist, duration, cover_url, added_by}], me}` or `204` | `401` removed or wrong secret, `410 ended` |
-| `GET /api/jams/{id}/guest/search?q=` | 2 or more characters | `200 [{track_uid, title, artist, duration, cover_url}]`, at most 25 | `401`, `410`, `429` |
+| `GET /api/jams/{id}/host/commands?device_id=&after=<seq>` | | `200 {"commands": [Command], "status": "active"}` | `409 not_host_device`, `410 ended` |
+| `POST /api/jams/{id}/host/report` | Report | `200 {revision, occurrences: [int]}` | `409 not_host_device`, `410 ended`, `422` |
+
+```jsonc
+// QueueItem: one song of the host queue, as the host device knows it.
+{"occurrence": 812 /* null for a song the server has not seen */, "lms_track_id": "4711",
+ "track_uid": "…" /* null when unknown */, "title": "…", "artist": "…", "album": "…",
+ "duration": 214, "cover_art": "<subsonic coverArt id>"}
+
+// Command, as the host device gets it.
+{"seq": 17, "kind": "add" /* play|pause|next|previous|add|remove */, "target_occurrence": 812 /* next, previous, remove */,
+ "song": {"occurrence": 813, "lms_track_id": "4712", "track_uid": "…", "title": "…", "artist": "…",
+          "album": "…", "duration": 190, "cover_art": "…", "added_by": "Sanne"} /* add only */}
+
+// Report.
+{"device_id": "…", "applied": [{"seq": 17, "result": "ok" /* ok|stale|failed */}],
+ "queue_offset": 0, "queue": [QueueItem] /* the current song first, then at most 99 next songs */,
+ "status": "playing", "position_ms": 61000}
+```
+
+`occurrences` in the report answer has one id per `queue` item, in the same order: the given id, or a
+new one for an item without. The host device stores them in its queue (`MediaItem` extras on Android).
+The server sets `reported_at` itself. A report raises the revision only when the queue, the current
+song or the status changed; else it only updates `host_seen_at` and the position.
+
+### Guest (public, `X-Jam-Guest: <guest_id>.<secret>`)
+
+| Endpoint | Request | Response | Errors |
+|---|---|---|---|
+| `POST /api/jams/join` | `{pin}` or `{token}`, and `{nickname}` (1 to 32 characters after trim) | `200 {jam_id, guest_id, secret}` | `404 not_found`, `409 jam_full`, `422`, `429` |
+| `GET /api/jams/{id}/guest/state?since=<rev>` | | `200 State` or `204` | `401` removed or wrong secret, `410 ended` |
+| `GET /api/jams/{id}/guest/search?q=` | 2 or more characters | `200 {"results": [{track_uid, title, artist, duration, cover_url, in_queue}]}`, at most 25 | `401`, `410`, `429` |
 | `POST /api/jams/{id}/guest/commands` | `{idempotency_key, kind, target_occurrence?, track_uid?}` | `202 {seq}`; a repeated key returns the first `seq` | `401`, `403 playback_off`, `409 guest_limit`, `409 duplicate`, `409 not_playable`, `410`, `429` |
-| `GET /api/jams/{id}/guest/cover/{track_uid}` | | the cover image, 300 px | `401`, `404` |
+| `POST /api/jams/{id}/guest/leave` | | `204` | `401` |
+| `GET /api/jams/{id}/guest/cover/{occurrence}` and `…/guest/cover/t/{track_uid}` | | the cover image | `401`, `404` |
+
+The guest secret may also come as the query parameter `g` on the two cover paths only, because an
+`<img>` cannot send a header.
 
 `next` and `previous` carry `target_occurrence`, the song that the guest saw. The host device applies
 the command only while that occurrence still plays, else it reports `result = stale`. So a late or
 repeated tap skips one song. `remove` is allowed for the guest that added the song, and only while it
-is `queued`.
+is pending or queued; a `remove` of a pending add cancels the add on the server, and the host device
+never sees it.
 
 The state never has a file path, a stream URL, an LMS id, a user id or the name of the owner. The cover
-goes through music-manager; the guest never talks to LMS.
+goes through music-manager, which fetches it from LMS with the system Subsonic key
+(`LmsEndpoint.resolve_lms_api_key()`); the guest never talks to LMS.
 
 ### Queue Order
 

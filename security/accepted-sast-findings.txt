@@ -202,6 +202,10 @@ b6758acb30b1330e x9  # renovate-missing-minimum-release-age renovate.json
 # Table and column names cannot be bound as parameters, and every site
 # interpolates an internal constant rather than request data. Revisit any
 # new site that interpolates something reaching it from outside.
+# jams/library.py and jams/store.py (audited 2026-12-02, issue #294): the
+# added text is the module's column list, ' FOR UPDATE' or
+# ', revision = revision + 1'; the guest's search text and every id are bound
+# as %s parameters.
 # SoundcloudArchive.py and the third events.py hit arrived with the
 # whole-tree ruff format, and are worth explaining because they look like
 # the reformat introduced them. It did not: both sites are older than the
@@ -256,6 +260,8 @@ f35f52870209024a x1  # sqlalchemy-execute-raw-query services/music_manager/artis
 35eb162d5ce2e690 x3  # sqlalchemy-execute-raw-query services/music_manager/bpm/priors.py
 01ca007bc1b77609 x1  # sqlalchemy-execute-raw-query services/music_manager/bpm/refold.py
 93f7b2efc61d4e3f x1  # sqlalchemy-execute-raw-query services/music_manager/events_retention.py
+ccc36e6c37073676 x2  # sqlalchemy-execute-raw-query services/music_manager/jams/library.py
+7d9c1cb013a45c0f x3  # sqlalchemy-execute-raw-query services/music_manager/jams/store.py
 8fe19b12e68c7562 x8  # sqlalchemy-execute-raw-query services/music_manager/orphan_purge.py
 e518aee4780aeb3c x3  # sqlalchemy-execute-raw-query services/music_manager/routers/artist_curation.py
 5799c7eeef5cb448 x2  # sqlalchemy-execute-raw-query services/music_manager/routers/artist_images.py

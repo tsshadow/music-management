@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## Global Version 7.26.0 (2026-12-02)
+
+- Offline, the genre and label filter on Artiesten works on your downloads.
+
 ## Global Version 7.25.0 (2026-11-26)
 
 - Export to Spotify: the playlist page and the lineup lists get a Spotify button that turns the

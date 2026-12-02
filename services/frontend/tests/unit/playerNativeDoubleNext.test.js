@@ -138,7 +138,7 @@ vi.mock("@capacitor/core", () => ({
 window.Capacitor = { isNativePlatform: () => true };
 
 const { default: Player } = await import("../../src/lib/Player.svelte");
-const { currentTrack, isMobile, nowPlayingOpen, playerState, playlist, radioChannel, syncMode } =
+const { currentTrack, isMobile, nowPlayingOpen, playerState, playlist, radioChannel } =
   await import("../../src/lib/store.js");
 
 const TRACKS = Array.from({ length: 6 }, (_, i) => ({
@@ -173,7 +173,6 @@ async function renderOnFirst() {
 describe("Player on the native shell: rapid transport taps (bug 095)", () => {
   beforeEach(() => {
     playerState.set({ playing: true, repeat: "none", shuffle: false, volume: 50 });
-    syncMode.set("off");
     radioChannel.set(null);
     isMobile.set(false);
     nowPlayingOpen.set(false);

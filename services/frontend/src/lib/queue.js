@@ -12,7 +12,7 @@ import { subsonicError } from "./utils.js";
  * view -- a genre, an artist, a playlist, a feed -- now calls this instead,
  * so `queueSource` can never point at the previous queue's place by accident.
  *
- * A restore of an existing queue (the jam sync in `Player.svelte`, session
+ * A restore of an existing queue (session
  * rehydration on launch in `nativeSession.js`) is not a new start: those
  * callers pass `{ view: null }` explicitly, which clears `queueSource`
  * rather than attributing the restored tracks to whatever view happens to be

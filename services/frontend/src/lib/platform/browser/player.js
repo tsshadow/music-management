@@ -14,7 +14,7 @@ import { resolveDuration } from "../../playerProgress.js";
  * implementation ignores `attach()` altogether -- there, the platform service
  * owns the engine and no `<audio>` element exists at all.
  *
- * Nothing here knows about the queue, radio, the news, jam sync or shuffle;
+ * Nothing here knows about the queue, radio, the news, the jam or shuffle;
  * those stay in `Player.svelte`, which drives this engine.
  */
 
@@ -524,8 +524,38 @@ export function createBrowserPlayer() {
    */
   async function setRating() {}
 
+  /**
+   * The web player hosts a jam itself, in `jam/jamHost.js`; there is no service to ask. Answers
+   * "no jam", so a caller can ask without checking the shell first.
+   *
+   * @returns {Promise<null>}
+   */
+  async function jamState() {
+    return null;
+  }
+
+  /** @see jamState. Rejects: in a browser the jam sheet starts the jam through music-manager. */
+  async function startJam() {
+    throw new Error("A browser starts a jam through music-manager");
+  }
+
+  /** @see startJam */
+  async function endJam() {
+    throw new Error("A browser ends a jam through music-manager");
+  }
+
+  /** @see jamState. Never fires. */
+  function onJamChanged() {
+    return () => {};
+  }
+
   return {
     ownsQueue: false,
+    hostsJam: false,
+    jamState,
+    startJam,
+    endJam,
+    onJamChanged,
     setQueue,
     queueState,
     setMode,

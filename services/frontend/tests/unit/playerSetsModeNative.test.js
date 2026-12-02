@@ -61,7 +61,6 @@ const {
   playerState,
   playlist,
   radioChannel,
-  syncMode,
 } = await import("../../src/lib/store.js");
 const { dismissAll, notifications } = await import("../../src/lib/notifications.js");
 
@@ -92,7 +91,6 @@ describe("Player in sets mode on the native shell", () => {
     playlist.set([SET]);
     currentTrack.set(SET);
     playerState.set({ playing: false, repeat: "none", shuffle: false, volume: 50 });
-    syncMode.set("off");
     radioChannel.set(null);
     isMobile.set(false);
     nowPlayingOpen.set(false);

@@ -173,7 +173,6 @@
     "previous": "Veurige",
     "repeat": "Nog 's",
     "seek": "Deur 't nummer schoevn",
-    "syncOff": "Nait gekoppeld",
     "volume": "Herd"
   },
   "queue": {
@@ -259,5 +258,12 @@
     "heading": "Nummer",
     "versionCount": "{count} versies",
     "notFound": "Dit nummer hef gin versies um te laoten zien."
+  },
+  "jam": {
+    "start": "Jam begunnen",
+    "end": "Jam stoppen",
+    "guest": {
+      "join": "Metdoen"
+    }
   }
 }

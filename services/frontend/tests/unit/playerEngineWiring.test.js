@@ -11,7 +11,6 @@ import {
   playerState,
   playlist,
   radioChannel,
-  syncMode,
 } from "../../src/lib/store.js";
 import * as equalizer from "../../src/lib/equalizer.js";
 import { EQ_PRESETS } from "../../src/lib/equalizerPresets.js";
@@ -55,7 +54,6 @@ describe("Player and the playback engine", () => {
     playlist.set([TRACK]);
     currentTrack.set(TRACK);
     playerState.set({ playing: false, repeat: "none", shuffle: false, volume: 50, progress: 0 });
-    syncMode.set("off");
     radioChannel.set(null);
     isMobile.set(false);
     globalThis.fetch = vi.fn(async () => ({

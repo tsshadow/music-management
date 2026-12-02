@@ -207,6 +207,10 @@ The system is split into specialized services, each handling a specific part of 
 - **Purpose**: guests without an account share the queue of one device. They join on the public
   `/jam` page with a six-digit PIN or a QR token, then search songs (`form = 'track'` only), add,
   and control playback while the host allows it. Replaces the old sync button (`syncMode`).
+- **Guest browser**: the picker lists the newest songs before a guest types, narrows them with one
+  genre (aliases fold into the canonical genre, blocked genres never show) and one label, and needs
+  every typed word in the title or the artist; 25 a page, at most 200. `guest/facets` is cached 10
+  minutes per process ([docs/designs/jam-guest-browser/](docs/designs/jam-guest-browser/technical.md)).
 - **Who plays**: one host device -- the native `JamController` in `PlaybackService` (phone and
   car), or `jamHost.js` in the web player. It polls `host/commands` every second, applies them to
   its own queue and reports the current song plus 99 next. Only that report writes the playback

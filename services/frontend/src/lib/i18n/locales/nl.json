@@ -3269,7 +3269,18 @@
         "playbackOff": "De host heeft het afspelen door gasten uitgezet.",
         "invalid": "Controleer de code en je naam.",
         "generic": "Dat lukte niet. Probeer het opnieuw."
-      }
+      },
+      "searchPlaceholder": "Zoek op artiest of titel",
+      "clearSearch": "Zoekveld leegmaken",
+      "genre": "Genre",
+      "label": "Label",
+      "clearFilter": "{name} weghalen",
+      "clearFilters": "Filters weghalen",
+      "filterList": "Filter de lijst",
+      "noResults": "Geen nummers gevonden",
+      "newest": "Nieuw in de bibliotheek",
+      "more": "Meer nummers",
+      "adding": "Toevoegen…"
     }
   }
 }

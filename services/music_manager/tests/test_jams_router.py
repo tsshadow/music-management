@@ -378,6 +378,48 @@ def test_a_search_lists_songs_only_and_marks_what_is_queued(anonymous):
     assert "t.form = 'track'" in cursor.statements_matching('FROM library_tracks t')[0][0]
 
 
+def test_a_search_without_text_browses_with_filters_and_pages(anonymous):
+    found = [{'id': n, 'track_uid': f'uid-{n}', 'title': 'T', 'artist': 'A', 'duration_secs': 1} for n in range(25)]
+    patcher, cursor = use_rules([*jam_rules(), ('FROM library_tracks t', None, found)])
+    with patcher:
+        response = anonymous.get(f'/api/jams/{JAM}/guest/search?genre_id=4&label_id=9&offset=25', headers=HEADER)
+    assert response.status_code == 200, response.text
+    assert response.json()['next_offset'] == 50
+    sql, params = cursor.statements_matching('FROM library_tracks t')[0]
+    assert 'ORDER BY t.created_at DESC' in sql
+    assert params == (4, 4, 9, library.SEARCH_LIMIT, 25)
+
+
+def test_a_search_refuses_an_offset_past_the_cap(anonymous):
+    patcher, _cursor = use_rules(jam_rules())
+    with patcher:
+        response = anonymous.get(f'/api/jams/{JAM}/guest/search?offset=1000', headers=HEADER)
+    assert response.status_code == 422
+
+
+def test_a_guest_gets_the_genre_and_label_facets(anonymous):
+    library.clear_facet_cache()
+    patcher, _cursor = use_rules(
+        [
+            *jam_rules(),
+            ('FROM library_track_genres', None, [{'id': 4, 'name': 'Hardstyle', 'count': 12}]),
+            ('FROM library_track_labels', None, [{'id': 9, 'name': 'Scantraxx', 'count': 5}]),
+        ]
+    )
+    with patcher:
+        response = anonymous.get(f'/api/jams/{JAM}/guest/facets', headers=HEADER)
+    library.clear_facet_cache()
+    assert response.status_code == 200, response.text
+    assert response.json()['genres'] == [{'id': 4, 'name': 'Hardstyle', 'count': 12}]
+    assert response.json()['labels'][0]['name'] == 'Scantraxx'
+
+
+def test_the_facets_need_a_guest(anonymous):
+    patcher, _cursor = use_rules(jam_rules())
+    with patcher:
+        assert anonymous.get(f'/api/jams/{JAM}/guest/facets').status_code == 401
+
+
 def test_an_add_of_a_song_lms_lacks_is_409_not_playable(anonymous):
     patcher, _cursor = use_rules(jam_rules())
     with patcher, patch.object(library, 'playable_song', return_value=None):

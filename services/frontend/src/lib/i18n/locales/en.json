@@ -3269,7 +3269,18 @@
         "playbackOff": "The host has switched off guest playback.",
         "invalid": "Check the code and your name.",
         "generic": "That did not work. Try again."
-      }
+      },
+      "searchPlaceholder": "Search artist or title",
+      "clearSearch": "Clear search",
+      "genre": "Genre",
+      "label": "Label",
+      "clearFilter": "Remove {name}",
+      "clearFilters": "Clear filters",
+      "filterList": "Filter the list",
+      "noResults": "No songs found",
+      "newest": "New in the library",
+      "more": "More songs",
+      "adding": "Adding…"
     }
   }
 }

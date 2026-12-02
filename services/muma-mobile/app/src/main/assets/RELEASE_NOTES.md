@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## Global Version 7.28.0 (2026-12-02)
+
+- A song that a jam guest adds now plays, with its cover.
+
 ## Global Version 7.27.0 (2026-12-02)
 
 - **Jam in the car.** Tap Jam on Now Playing; passengers type the code on the screen and add songs.

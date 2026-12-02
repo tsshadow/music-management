@@ -2,16 +2,15 @@
   /**
    * The public guest page at `/jam` (docs/designs/jam/functional.md, "Guest"). It needs no
    * account and mounts no player: a guest joins with the QR code (`#t=<token>`) or the PIN and a
-   * nickname, sees what plays and what comes next, searches and adds songs, removes their own,
+   * nickname, sees what plays and what comes next, browses, searches and adds songs, removes their own,
    * and controls playback when the owner allows it. Everything goes through `jamGuest.js`.
    */
   import { onMount } from 'svelte';
   import { t } from '../i18n/index.js';
   import { formatTime } from '../playerProgress.js';
+  import JamGuestPicker from './JamGuestPicker.svelte';
   import {
     GUEST_POLL_MS,
-    MIN_SEARCH_LENGTH,
-    SEARCH_DEBOUNCE_MS,
     JAM_PATH,
     canRemove,
     cleanNickname,
@@ -36,15 +35,10 @@
   let message = $state(null);
   let busy = $state(false);
   let now = $state(Date.now());
-  let query = $state('');
-  let results = $state([]);
-  let searching = $state(false);
   /** Track uids added from this page while the state does not show them yet. */
   let justAdded = $state([]);
 
   let pollTimer = null;
-  let searchTimer = null;
-  let searchRound = 0;
 
   const canJoin = $derived(
     !busy && cleanNickname(nickname) !== null && (token !== null || isValidPin(pin)),
@@ -52,6 +46,11 @@
   const nowPlaying = $derived(jam?.now_playing ?? null);
   const position = $derived(extrapolatePosition(jam?.playback, now, nowPlaying?.duration));
   const playing = $derived(jam?.playback?.status === 'playing');
+  /** What the picker shows as "In the queue": the queue, and adds the state does not show yet. */
+  const queuedUids = $derived([
+    ...[nowPlaying, ...(jam?.queue ?? [])].filter(Boolean).map((song) => song.track_uid),
+    ...justAdded,
+  ]);
 
   /**
    * Stops the session for good: the jam ended, the owner removed this guest, or they left.
@@ -152,11 +151,12 @@
    * Adds a search result to the queue.
    *
    * @param {{track_uid: string}} result
+   * @returns {Promise<boolean>} Whether the server took it.
    */
   async function add(result) {
-    if (await send({ kind: 'add', track_uid: result.track_uid })) {
-      justAdded = [...justAdded, result.track_uid];
-    }
+    if (!(await send({ kind: 'add', track_uid: result.track_uid }))) return false;
+    justAdded = [...justAdded, result.track_uid];
+    return true;
   }
 
   /**
@@ -181,29 +181,6 @@
     }
   }
 
-  /** Searches after the guest stops typing. */
-  function onQueryInput() {
-    if (searchTimer) clearTimeout(searchTimer);
-    const q = query.trim();
-    if (q.length < MIN_SEARCH_LENGTH) {
-      results = [];
-      searching = false;
-      return;
-    }
-    searchTimer = setTimeout(async () => {
-      const round = ++searchRound;
-      searching = true;
-      try {
-        const found = await guestApi.search(session, q);
-        if (round === searchRound) results = found;
-      } catch (error) {
-        if (round === searchRound) handleError(error);
-      } finally {
-        if (round === searchRound) searching = false;
-      }
-    }, SEARCH_DEBOUNCE_MS);
-  }
-
   onMount(() => {
     token = tokenFromHash(window.location.hash);
     // The token must not stay in the address bar, the history or a shared screenshot.
@@ -218,7 +195,6 @@
     return () => {
       clearInterval(clock);
       if (pollTimer) clearInterval(pollTimer);
-      if (searchTimer) clearTimeout(searchTimer);
     };
   });
 </script>
@@ -319,37 +295,8 @@
       {/if}
 
       <section class="flex flex-col gap-2">
-        <label class="flex flex-col gap-1">
-          <span class="text-sm text-muma-spotify-text">{$t('jam.guest.search')}</span>
-          <input
-            class="bg-white/10 rounded-lg px-4 py-2 border-none text-white"
-            type="search"
-            bind:value={query}
-            oninput={onQueryInput}
-            data-testid="jam-search-input"
-          />
-        </label>
-        {#if searching}
-          <p class="m-0 text-sm text-muma-spotify-text">{$t('jam.guest.searching')}</p>
-        {/if}
-        <ul class="list-none m-0 p-0 flex flex-col gap-1">
-          {#each results as result (result.track_uid)}
-            {@const queued = result.in_queue || justAdded.includes(result.track_uid)}
-            <li class="flex items-center gap-3">
-              <div class="min-w-0 flex-1">
-                <p class="m-0 truncate">{result.title}</p>
-                <p class="m-0 text-sm text-muma-spotify-text truncate">{result.artist}</p>
-              </div>
-              <button
-                class="jam-ctl shrink-0 disabled:opacity-50"
-                disabled={queued}
-                onclick={() => add(result)}
-              >
-                {queued ? $t('jam.guest.inQueue') : $t('jam.guest.add')}
-              </button>
-            </li>
-          {/each}
-        </ul>
+        <h2 class="text-base font-bold m-0">{$t('jam.guest.search')}</h2>
+        <JamGuestPicker {session} queued={queuedUids} onadd={add} onerror={handleError} />
       </section>
 
       <section>

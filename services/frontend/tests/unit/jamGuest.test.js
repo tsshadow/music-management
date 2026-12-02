@@ -10,7 +10,10 @@ import {
   guestApi,
   guestCoverUrl,
   guestCredential,
+  filterFacets,
   isJamGuestPath,
+  isSearchable,
+  searchPath,
   isValidPin,
   loadGuestSession,
   saveGuestSession,
@@ -179,10 +182,22 @@ describe("guest calls", () => {
     expect(fetchMock.mock.calls[1][0]).toBe("/muma/api/jams/j%201/guest/state");
   });
 
-  it("searches and returns the results", async () => {
-    fetchMock.mockResolvedValue(answer(200, { results: [{ track_uid: "u" }] }));
-    expect(await guestApi.search(SESSION, "a b")).toEqual([{ track_uid: "u" }]);
-    expect(fetchMock.mock.calls[0][0]).toBe("/muma/api/jams/j%201/guest/search?q=a%20b");
+  it("searches with filters and returns the page", async () => {
+    fetchMock.mockResolvedValue(answer(200, { results: [{ track_uid: "u" }], next_offset: 25 }));
+    expect(await guestApi.search(SESSION, "a b", { genreId: 4 })).toEqual({
+      results: [{ track_uid: "u" }],
+      nextOffset: 25,
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe("/muma/api/jams/j%201/guest/search?q=a+b&genre_id=4");
+  });
+
+  it("reads the facets", async () => {
+    fetchMock.mockResolvedValue(answer(200, { genres: [{ id: 1, name: "G", count: 2 }] }));
+    expect(await guestApi.facets(SESSION)).toEqual({
+      genres: [{ id: 1, name: "G", count: 2 }],
+      labels: [],
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe("/muma/api/jams/j%201/guest/facets");
   });
 
   it("sends a command with an idempotency key", async () => {
@@ -202,5 +217,26 @@ describe("guest calls", () => {
     });
     fetchMock.mockResolvedValue(answer(500));
     await expect(guestApi.leave(SESSION)).rejects.toMatchObject({ status: 500, detail: null });
+  });
+});
+
+describe("guest search helpers", () => {
+  it("leaves empty values out of the search path", () => {
+    expect(searchPath("j1", "  ")).toBe("/j1/guest/search");
+    expect(searchPath("j1", " fist ", { genreId: 3, labelId: 9, offset: 25 })).toBe(
+      "/j1/guest/search?q=fist&genre_id=3&label_id=9&offset=25",
+    );
+  });
+
+  it("answers an empty search and one of two characters, not one character", () => {
+    expect(isSearchable("")).toBe(true);
+    expect(isSearchable(" a ")).toBe(false);
+    expect(isSearchable("ab")).toBe(true);
+  });
+
+  it("filters facets by name, ignoring case", () => {
+    const entries = [{ name: "Hardstyle" }, { name: "Techno" }];
+    expect(filterFacets(entries, "HARD")).toEqual([{ name: "Hardstyle" }]);
+    expect(filterFacets(entries, "")).toBe(entries);
   });
 });

@@ -238,6 +238,52 @@ async function guestRequest(
 
 const id = encodeURIComponent;
 
+/**
+ * The path of a guest search, after `/api/jams`. An empty value and offset 0 are left out.
+ *
+ * @param {string} jamId
+ * @param {string} q
+ * @param {{genreId?: number|null, labelId?: number|null, offset?: number}} [filters]
+ * @returns {string}
+ */
+export function searchPath(jamId, q, { genreId = null, labelId = null, offset = 0 } = {}) {
+  const params = new URLSearchParams();
+  const text = String(q ?? "").trim();
+  if (text) params.set("q", text);
+  if (genreId) params.set("genre_id", String(genreId));
+  if (labelId) params.set("label_id", String(labelId));
+  if (offset) params.set("offset", String(offset));
+  const query = params.toString();
+  return `/${id(jamId)}/guest/search${query ? `?${query}` : ""}`;
+}
+
+/**
+ * Whether a typed search is one the server answers: empty (browse) or 2 or more characters.
+ *
+ * @param {string} q
+ * @returns {boolean}
+ */
+export function isSearchable(q) {
+  const text = String(q ?? "").trim();
+  return text.length === 0 || text.length >= MIN_SEARCH_LENGTH;
+}
+
+/**
+ * The facet entries whose name contains `filter`, case-insensitive.
+ *
+ * @template {{name: string}} T
+ * @param {T[]} entries
+ * @param {string} filter
+ * @returns {T[]}
+ */
+export function filterFacets(entries, filter) {
+  const needle = String(filter ?? "")
+    .trim()
+    .toLowerCase();
+  if (!needle) return entries;
+  return entries.filter((entry) => String(entry.name).toLowerCase().includes(needle));
+}
+
 /** The guest calls, one function each; a module object so a test can replace any of them. */
 export const guestApi = {
   /**
@@ -263,18 +309,27 @@ export const guestApi = {
   },
 
   /**
-   * Searches songs in the library.
+   * One page of songs: the newest when `q` is empty, else the songs that match every word.
    *
    * @param {object} session
    * @param {string} q
-   * @returns {Promise<object[]>}
+   * @param {{genreId?: number|null, labelId?: number|null, offset?: number}} [filters]
+   * @returns {Promise<{results: object[], nextOffset: number|null}>}
    */
-  async search(session, q) {
-    const { data } = await guestRequest(
-      `/${id(session.jam_id)}/guest/search?q=${encodeURIComponent(q)}`,
-      { session },
-    );
-    return data?.results ?? [];
+  async search(session, q, filters = {}) {
+    const { data } = await guestRequest(searchPath(session.jam_id, q, filters), { session });
+    return { results: data?.results ?? [], nextOffset: data?.next_offset ?? null };
+  },
+
+  /**
+   * The genres and labels a guest can filter on.
+   *
+   * @param {object} session
+   * @returns {Promise<{genres: {id: number, name: string, count: number}[], labels: {id: number, name: string, count: number}[]}>}
+   */
+  async facets(session) {
+    const { data } = await guestRequest(`/${id(session.jam_id)}/guest/facets`, { session });
+    return { genres: data?.genres ?? [], labels: data?.labels ?? [] };
   },
 
   /**

@@ -3992,6 +3992,61 @@ class JamSqlTest:
         assert response.status_code == 200, response.text
         assert [r['track_uid'] for r in response.json()['results']] == ['uid-a']
 
+    def test_a_guest_browses_by_genre_and_label_and_gets_the_facets(self, api, headers, db):
+        from services.music_manager.jams import library
+
+        library.clear_facet_cache()
+        run_sql(
+            db,
+            'INSERT INTO library_tracks (track_uid, title, duration_secs, form) VALUES '
+            "('uid-g1', 'Raise Your Fist', 200, 'track'), ('uid-g2', 'Other Song', 210, 'track'), "
+            "('uid-g3', 'Raise Set', 3600, 'set')",
+        )
+        run_sql(
+            db,
+            "INSERT INTO rules_genres (name, normalized_name, state) VALUES ('Jamstyle', 'jamstyle', 'white'), "
+            "('Jamstyle Alias', 'jamstyle alias', 'white'), ('Jamblocked', 'jamblocked', 'black')",
+        )
+        run_sql(
+            db,
+            "UPDATE rules_genres a JOIN rules_genres c ON c.normalized_name = 'jamstyle' "
+            "SET a.canonical_id = c.id WHERE a.normalized_name = 'jamstyle alias'",
+        )
+        run_sql(db, "INSERT INTO library_labels (name) VALUES ('Jam Label')")
+        run_sql(
+            db,
+            'INSERT INTO library_track_genres (track_id, genre_id) '
+            "SELECT t.id, g.id FROM library_tracks t JOIN rules_genres g ON g.normalized_name IN "
+            "('jamstyle alias', 'jamblocked') WHERE t.track_uid IN ('uid-g1', 'uid-g3')",
+        )
+        run_sql(
+            db,
+            'INSERT INTO library_track_labels (track_id, label_id) SELECT t.id, l.id FROM library_tracks t '
+            "JOIN library_labels l ON l.name = 'Jam Label' WHERE t.track_uid IN ('uid-g1', 'uid-g2')",
+        )
+        genre_id = run_sql(db, "SELECT id FROM rules_genres WHERE normalized_name = 'jamstyle'")[0]['id']
+        label_id = run_sql(db, "SELECT id FROM library_labels WHERE name = 'Jam Label'")[0]['id']
+        _user_id, own = self._owner(api, headers)
+        started = self._start(api, own)
+        guest = self._join(api, started['pin'])
+        base = f'/api/jams/{started["jam_id"]}/guest'
+
+        browse = api.get(f'{base}/search?genre_id={genre_id}&label_id={label_id}', headers=guest)
+        assert browse.status_code == 200, browse.text
+        assert [r['track_uid'] for r in browse.json()['results']] == ['uid-g1']
+        assert browse.json()['next_offset'] is None
+
+        words = api.get(f'{base}/search?q=fist%20raise', headers=guest)
+        assert [r['track_uid'] for r in words.json()['results']] == ['uid-g1']
+
+        facets = api.get(f'{base}/facets', headers=guest)
+        assert facets.status_code == 200, facets.text
+        genres = {g['name']: g['count'] for g in facets.json()['genres']}
+        assert genres.get('Jamstyle') == 1
+        assert 'Jamstyle Alias' not in genres and 'Jamblocked' not in genres
+        assert {'id': label_id, 'name': 'Jam Label', 'count': 2} in facets.json()['labels']
+        library.clear_facet_cache()
+
     def test_expiry_ends_and_then_deletes(self, api, headers, db):
         from datetime import datetime
 

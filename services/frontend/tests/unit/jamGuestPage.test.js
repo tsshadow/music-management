@@ -58,6 +58,8 @@ describe("jam guest page", () => {
   beforeEach(() => {
     sessionStorage.clear();
     window.history.replaceState(null, "", "/jam");
+    vi.spyOn(guestApi, "search").mockResolvedValue({ results: [], nextOffset: null });
+    vi.spyOn(guestApi, "facets").mockResolvedValue({ genres: [], labels: [] });
   });
 
   afterEach(() => {
@@ -130,16 +132,33 @@ describe("jam guest page", () => {
     expect(command).toHaveBeenLastCalledWith(SESSION, { kind: "play" });
   });
 
-  it("searches after typing stops and adds a song", async () => {
-    vi.useFakeTimers();
+  it("lists the newest songs before the guest types", async () => {
     sessionStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(SESSION));
     vi.spyOn(guestApi, "state").mockResolvedValue(state());
-    const search = vi
-      .spyOn(guestApi, "search")
-      .mockResolvedValue([{ track_uid: "u9", title: "Found", artist: "C", in_queue: false }]);
-    const command = vi.spyOn(guestApi, "command").mockResolvedValue({ seq: 2 });
+    const search = vi.spyOn(guestApi, "search").mockResolvedValue({
+      results: [{ track_uid: "u8", title: "Newest", artist: "N", duration: 185, cover_url: null }],
+      nextOffset: null,
+    });
     render(JamGuestPage);
 
+    expect(await screen.findByText("Newest")).toBeTruthy();
+    expect(screen.getByText("Nieuw in de bibliotheek")).toBeTruthy();
+    expect(screen.getByText(/3:05/)).toBeTruthy();
+    expect(search).toHaveBeenCalledWith(SESSION, "", { genreId: null, labelId: null, offset: 0 });
+  });
+
+  it("searches after typing stops and adds a song", async () => {
+    sessionStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(SESSION));
+    vi.spyOn(guestApi, "state").mockResolvedValue(state());
+    const search = vi.spyOn(guestApi, "search").mockResolvedValue({
+      results: [{ track_uid: "u9", title: "Found", artist: "C" }],
+      nextOffset: null,
+    });
+    const command = vi.spyOn(guestApi, "command").mockResolvedValue({ seq: 2 });
+    render(JamGuestPage);
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
+
+    vi.useFakeTimers();
     const input = screen.getByTestId("jam-search-input");
     await fireEvent.input(input, { target: { value: "f" } });
     await fireEvent.input(input, { target: { value: "fo" } });
@@ -147,11 +166,87 @@ describe("jam guest page", () => {
     await vi.advanceTimersByTimeAsync(400);
     vi.useRealTimers();
 
-    expect(search).toHaveBeenCalledTimes(1);
-    expect(search).toHaveBeenCalledWith(SESSION, "fou");
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search).toHaveBeenLastCalledWith(SESSION, "fou", {
+      genreId: null,
+      labelId: null,
+      offset: 0,
+    });
     await fireEvent.click(await screen.findByText("Toevoegen"));
     expect(command).toHaveBeenCalledWith(SESSION, { kind: "add", track_uid: "u9" });
     await waitFor(() => expect(screen.getByText("In de wachtrij")).toBeTruthy());
+  });
+
+  it("narrows the list with a genre from the sheet and clears it again", async () => {
+    sessionStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(SESSION));
+    vi.spyOn(guestApi, "state").mockResolvedValue(state());
+    vi.spyOn(guestApi, "facets").mockResolvedValue({
+      genres: [
+        { id: 4, name: "Hardstyle", count: 12 },
+        { id: 5, name: "Techno", count: 3 },
+      ],
+      labels: [],
+    });
+    const search = vi.spyOn(guestApi, "search").mockResolvedValue({
+      results: [{ track_uid: "u9", title: "Found", artist: "C" }],
+      nextOffset: null,
+    });
+    render(JamGuestPage);
+
+    await fireEvent.click(await screen.findByTestId("jam-chip-genre"));
+    await fireEvent.input(screen.getByTestId("jam-sheet-filter"), { target: { value: "hard" } });
+    expect(screen.queryByText("Techno")).toBeNull();
+    await fireEvent.click(screen.getByText("Hardstyle"));
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith(SESSION, "", {
+        genreId: 4,
+        labelId: null,
+        offset: 0,
+      }),
+    );
+
+    await fireEvent.click(screen.getByTestId("jam-clear-genre"));
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith(SESSION, "", {
+        genreId: null,
+        labelId: null,
+        offset: 0,
+      }),
+    );
+  });
+
+  it("loads the next page below the first", async () => {
+    sessionStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(SESSION));
+    vi.spyOn(guestApi, "state").mockResolvedValue(state());
+    vi.spyOn(guestApi, "search")
+      .mockResolvedValueOnce({
+        results: [{ track_uid: "a", title: "First", artist: "" }],
+        nextOffset: 25,
+      })
+      .mockResolvedValueOnce({
+        results: [{ track_uid: "b", title: "Second", artist: "" }],
+        nextOffset: null,
+      });
+    render(JamGuestPage);
+
+    await fireEvent.click(await screen.findByTestId("jam-load-more"));
+    expect(await screen.findByText("Second")).toBeTruthy();
+    expect(screen.getByText("First")).toBeTruthy();
+    expect(screen.queryByTestId("jam-load-more")).toBeNull();
+  });
+
+  it("offers to clear the filters when nothing matches", async () => {
+    sessionStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(SESSION));
+    vi.spyOn(guestApi, "state").mockResolvedValue(state());
+    vi.spyOn(guestApi, "facets").mockResolvedValue({
+      genres: [],
+      labels: [{ id: 9, name: "Scantraxx", count: 5 }],
+    });
+    render(JamGuestPage);
+
+    await fireEvent.click(await screen.findByTestId("jam-chip-label"));
+    await fireEvent.click(screen.getByText("Scantraxx"));
+    expect(await screen.findByText("Filters weghalen")).toBeTruthy();
   });
 
   it("says when the host device is away", async () => {

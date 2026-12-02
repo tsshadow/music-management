@@ -399,16 +399,26 @@ def guest_jam_state(jam_id: str, since: int | None = None, guest: JamGuest = Dep
 
 
 @router.get('/{jam_id}/guest/search')
-def guest_search(jam_id: str, q: str = '', guest: JamGuest = Depends(verify_jam_guest)):
-    """Songs (form `track` only) whose title or artist contains `q`, at most 25."""
+def guest_search(
+    jam_id: str,
+    q: str = Query('', max_length=library.MAX_QUERY),
+    genre_id: int | None = Query(None, ge=1),
+    label_id: int | None = Query(None, ge=1),
+    offset: int = Query(0, ge=0, le=library.MAX_OFFSET),
+    guest: JamGuest = Depends(verify_jam_guest),
+):
+    """Songs (form `track` only), 25 per page: the newest without `q`, else every word in title or artist.
+
+    `genre_id` and `label_id` narrow the list (docs/designs/jam-guest-browser/).
+    """
     query = q.strip()
-    if len(query) < library.MIN_QUERY:
-        raise HTTPException(status_code=422, detail='q must be 2 or more characters')
+    if query and len(query) < library.MIN_QUERY:
+        raise HTTPException(status_code=422, detail='q must be empty or 2 or more characters')
     limits.spend(limits.search_limiter, str(guest.guest['id']))
 
     def work(conn: Any) -> dict[str, Any]:
         with conn.cursor() as cursor:
-            rows = library.search(cursor, query)
+            rows = library.search(cursor, query, genre_id=genre_id, label_id=label_id, offset=offset)
             queued = store.queued_track_uids(cursor, jam_id)
         return {
             'results': [
@@ -421,8 +431,22 @@ def guest_search(jam_id: str, q: str = '', guest: JamGuest = Depends(verify_jam_
                     'in_queue': row['track_uid'] in queued,
                 }
                 for row in rows
-            ]
+            ],
+            'next_offset': library.next_offset(offset, len(rows)),
         }
+
+    return _with_connection(work)
+
+
+@router.get('/{jam_id}/guest/facets')
+def guest_facets(jam_id: str, guest: JamGuest = Depends(verify_jam_guest)):
+    """The genres and labels a guest can filter on, each with its number of songs."""
+    del jam_id  # verify_jam_guest already checked that the guest belongs to this jam
+    limits.spend(limits.search_limiter, str(guest.guest['id']))
+
+    def work(conn: Any) -> dict[str, Any]:
+        with conn.cursor() as cursor:
+            return library.facets(cursor)
 
     return _with_connection(work)
 

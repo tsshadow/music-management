@@ -1,13 +1,16 @@
 <script>
   import { openSong, pressEntity, seedFromTrack } from './entitySeeds.js';
   import { t, locale } from './i18n/index.js';
-  import { currentTrack, playerState, authParams, playlist, isMobile, trackListLines, highlightedTrackId, mumaApiUrl, restUrl, showConfirmationDialog, isAdmin } from './store.js';
+  import { currentTrack, playerState, authParams, playlist, isMobile, trackListLines, highlightedTrackId, mumaApiUrl, restUrl, showConfirmationDialog, isAdmin, trackListHiddenColumns } from './store.js';
   import { startQueue } from './queue.js';
   import ArtistList from './ArtistList.svelte';
   // Opened from a row's menu or a long press, never on the first screen: its own chunk
   // (lazyViews.js, issue #114).
   import LazyView from './LazyView.svelte';
   import Modal from './Modal.svelte';
+  import TrackListHeader from './TrackListHeader.svelte';
+  import TrackListColumnsDialog from './TrackListColumnsDialog.svelte';
+  import { isNewList, loadWidths, nextSort, saveWidths, sortTracks } from './trackTableColumns.js';
   import { notify } from './notifications.js';
   import { releaseDateLabel } from './trackDate.js';
   import { queuePosition, queuePositionWidth } from './queuePosition.js';
@@ -165,6 +168,50 @@
   let detailsTrack = $state(null);
   let detailsIndex = $state(-1);
 
+  // The header controls (docs/designs/track-table-columns/). The sort is a quick look at the list
+  // on screen: not stored, and cleared when another list arrives. A next page keeps it, and its
+  // rows join the sort.
+  let sort = $state(null);
+  let widths = $state(loadWidths());
+  let columnsOpen = $state(false);
+  let previousTracks = [];
+
+  $effect.pre(() => {
+    if (isNewList(previousTracks, tracks)) sort = null;
+    previousTracks = tracks;
+  });
+
+  const hidden = $derived(Array.isArray($trackListHiddenColumns) ? $trackListHiddenColumns : []);
+  const shows = (key) => !hidden.includes(key);
+  // A sort on a column the listener has since hidden stops: the rows then show no reason for
+  // their order. The queue never sorts.
+  const activeSort = $derived(!isQueue && sort && shows(sort.key) ? sort : null);
+  // Each row with its index in `tracks`, so remove (playlist) and the details sheet act on the
+  // right track while the view is sorted.
+  const rows = $derived(sortTracks(tracks, activeSort, {
+    locale: $locale,
+    showDate,
+    ratingOf: (track) => ratingFor($ratings, track),
+  }));
+
+  /** A click on the heading of `key`. */
+  function changeSort(key) {
+    sort = nextSort(activeSort, key);
+  }
+
+  /** A column dragged or stepped to `width` pixels. */
+  function resizeColumn(key, width) {
+    widths = { ...widths, [key]: width };
+  }
+
+  /** A double-click on a handle: the column goes back to its standard width. */
+  function resetColumnWidth(key) {
+    const rest = { ...widths };
+    delete rest[key];
+    widths = rest;
+    saveWidths(widths);
+  }
+
   /** Close before navigating so the sheet never covers the destination. */
   function detailsNavigate(view) {
     detailsTrack = null;
@@ -255,7 +302,12 @@
   function playTrack(track) {
     currentTrack.set(track);
     if (!isQueue) {
-        startQueue(tracks, { name: sourceName, continuation });
+        // A sorted view plays in the sorted order, and does not top up from the list: the next
+        // page would come in the list's own order.
+        startQueue(activeSort ? rows.map((row) => row.track) : tracks, {
+          name: sourceName,
+          continuation: activeSort ? null : continuation,
+        });
     }
     playerState.update(s => ({ ...s, playing: true }));
   }
@@ -413,32 +465,28 @@
      the title keeps what is left. Touch devices never get the rating column: their stars
      sit under the artist, so the column stayed empty there. -->
 <div class="@container w-full">
+{#if activeSort && continuation}
+  <!-- A paged list sorts what is loaded; the next page joins the sort as it arrives. -->
+  <p class="text-xs text-muma-spotify-text m-0 px-4 pb-2" data-testid="sort-loaded-only">{$t('trackTable.sortLoadedOnly', { count: tracks.length })}</p>
+{/if}
 <table class="w-full table-fixed border-collapse text-muma-spotify-text text-sm">
   <thead class="border-b border-white/10">
-    <tr>
-      <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em] w-[50px] text-right hidden @2xl:table-cell">#</th>
-      <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em]">{#if !$isMobile}{$t('track.title')}{/if}</th>
-      {#if !isQueue}
-        <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em] w-[26%] hidden @xl:table-cell">{$t('common.album')}</th>
-        <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em] w-[18%] hidden @3xl:table-cell">{$t('nav.genres')}</th>
-        <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em] w-28 hidden @2xl:table-cell">{$t('track.date')}</th>
-        <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em] w-16 hidden @5xl:table-cell text-center">{$t('track.plays')}</th>
-        {#if !$isMobile}
-          <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em] w-32 hidden @4xl:table-cell text-center">{$t('filter.rating')}</th>
-        {/if}
-      {/if}
-      <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em] w-[56px] @2xl:w-[88px] text-right">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" class="inline">
-          <path d="M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM0 8a8 8 0 1116 0A8 8 0 010 8z"></path>
-          <path d="M8 4a.5.5 0 01.5.5v3h3a.5.5 0 010 1H8a.5.5 0 01-.5-.5v-4A.5.5 0 018 4z"></path>
-        </svg>
-      </th>
-      <!-- Phone rows reserve one touch target for the details sheet; desktop keeps hover actions. -->
-      <th class="text-left p-2 px-4 font-normal uppercase text-[11px] tracking-[0.1em] text-center {$isMobile ? (isQueue || playlistId ? 'w-[84px]' : 'w-[48px]') : isQueue || playlistId ? 'w-[84px] md:w-[100px]' : 'w-[48px] md:w-[100px]'}"></th>
-    </tr>
+    <TrackListHeader
+      {isQueue}
+      {playlistId}
+      {hidden}
+      sort={activeSort}
+      {widths}
+      onsort={changeSort}
+      onresize={resizeColumn}
+      onresizeend={() => saveWidths(widths)}
+      onresetwidth={resetColumnWidth}
+      oncolumns={() => (columnsOpen = true)}
+    />
   </thead>
   <tbody>
-    {#each tracks as track, i (track.id + '-' + i)}
+    {#each rows as row, i (row.track.id + '-' + row.index)}
+      {@const track = row.track}
       <tr
         role="button"
         tabindex="0"
@@ -448,6 +496,7 @@
         ondblclick={() => { if (!$isMobile) playTrack(track); }}
         onkeydown={(e) => e.target === e.currentTarget && e.key === 'Enter' && playTrack(track)}
       >
+        {#if shows('index')}
         <td class="p-2 px-4 text-right relative hidden @2xl:table-cell">
             <span class="block group-hover:hidden">{i + 1}</span>
             <button
@@ -460,6 +509,7 @@
                 </svg>
             </button>
         </td>
+        {/if}
         <td class="p-2 px-4">
           <div class="flex items-center gap-3">
             <!-- The same cover -> artist portrait -> tinted panel chain the cards, the
@@ -567,6 +617,7 @@
           </div>
         </td>
         {#if !isQueue}
+          {#if shows('album')}
           <td class="p-2 px-4 hidden @xl:table-cell truncate" title={track.album || ''}>
             <span
               role="link"
@@ -577,6 +628,8 @@
               onkeydown={(e) => { if (e.key === 'Enter') { seedFromTrack(track); onnavigate?.(`album:${track.albumId}`); } }}
             >{track.album || ''}</span>
           </td>
+          {/if}
+          {#if shows('genres')}
           <td class="p-2 px-4 text-xs italic opacity-80 truncate hidden @3xl:table-cell" title={track.genre || ''}>
             {#each genreSegments(track.genre) as segment, i (i)}{#if segment.name}<span
                 role="link"
@@ -586,6 +639,8 @@
                 onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); if (onnavigate) onnavigate(`genre:${segment.name}`); } }}
               >{segment.text}</span>{:else}{segment.text}{/if}{/each}
           </td>
+          {/if}
+          {#if shows('date')}
           <td class="p-2 px-4 hidden @2xl:table-cell whitespace-nowrap tabular-nums">
             {#if showDate}
               {formatDate(track.listenedAt)}
@@ -593,10 +648,13 @@
               {releaseDateLabel(track)}
             {/if}
           </td>
+          {/if}
+          {#if shows('plays')}
           <td class="p-2 px-4 hidden @5xl:table-cell text-center text-xs opacity-70">
             {track.globalPlayCount || ''}
           </td>
-          {#if !$isMobile}
+          {/if}
+          {#if !$isMobile && shows('rating')}
           <td class="p-2 px-4 hidden @4xl:table-cell">
               <div class="flex gap-0.5 justify-center">
                 {#each [1, 2, 3, 4, 5] as star (star)}
@@ -617,7 +675,7 @@
         <td class="p-2 px-4 text-right text-xs md:text-sm whitespace-nowrap tabular-nums">{durationCellText(track)}</td>
         <td class="p-1 md:px-4 text-center">
           {#if $isMobile}
-            <button class="w-10 h-10 bg-transparent border-none text-white text-xl cursor-pointer" aria-label={$t('track.details')} onclick={(e) => { e.stopPropagation(); detailsIndex = i; detailsTrack = track; }}>⋯</button>
+            <button class="w-10 h-10 bg-transparent border-none text-white text-xl cursor-pointer" aria-label={$t('track.details')} onclick={(e) => { e.stopPropagation(); detailsIndex = row.index; detailsTrack = track; }}>⋯</button>
           {/if}
           <!-- Hover-only actions: a touch screen has no hover to reveal them, and on a tablet
                (`md` by viewport) they took 100px of invisible width from the title. -->
@@ -652,7 +710,7 @@
                     aria-label={$t('common.remove')}
                     title={$t('common.remove')}
                     class="bg-transparent border-none text-muma-spotify-text cursor-pointer p-1 flex items-center justify-center rounded hover:bg-muma-spotify-hover hover:text-white hover:text-pink-500"
-                    onclick={(e) => removeTrack(e, i)}
+                    onclick={(e) => removeTrack(e, row.index)}
                   >
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                           <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path>
@@ -786,6 +844,10 @@
     ondownload: () => { download({ stopPropagation() {} }, detailsTrack); detailsTrack = null; },
     onremovedownload: () => { removeDownload({ stopPropagation() {} }, detailsTrack); detailsTrack = null; },
   }} />
+{/if}
+
+{#if columnsOpen}
+  <TrackListColumnsDialog onclose={() => (columnsOpen = false)} />
 {/if}
 
 {#if pendingSet}

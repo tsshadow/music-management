@@ -3097,5 +3097,14 @@
       "disconnectFailed": "Could not disconnect Spotify.",
       "revokeHelp": "Playlists on Spotify stay. To remove MuMa's access on Spotify too, open your Spotify account page and go to Manage apps."
     }
+  },
+  "trackTable": {
+    "columnIndex": "Number (#)",
+    "columns": "Columns",
+    "columnsNote": "A column that is on shows once the table is wide enough for it. Your choice applies on all your devices.",
+    "listOrder": "Back to the list's own order",
+    "resize": "Width of {column}",
+    "sortDuration": "Sort by duration",
+    "sortLoadedOnly": "Sorted: the {count} songs loaded so far."
   }
 }

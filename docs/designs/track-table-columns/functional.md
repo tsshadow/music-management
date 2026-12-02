@@ -44,15 +44,17 @@ Sortable columns: title, album, genres (by the first genre), date (the date the 
 release date, or the listen date in the history), plays, rating and duration. Text sorts as a
 person would: case does not matter and "Track 2" comes before "Track 10".
 
-The phone layout has no header row, so it gets no sort in this version.
+The controls need a mouse. A touch screen (a phone, and a tablet in the desktop layout) shows
+the header as it does now: the phone has no header row, and a tablet has no hover to find a
+resize edge with.
 
 ## Playlists
 
 | Situation | Observable outcome |
 |---|---|
 | You sort a playlist | Only the view changes. The playlist on the server keeps its order. |
-| The playlist is sorted | The buttons that move a song up or down are hidden, because a move in a sorted view has no clear meaning. Remove still works. |
-| You click the heading until the arrow goes away | The playlist shows in its own order again, and the move buttons come back. |
+| You remove a song from a sorted playlist | The song you clicked goes, not the song that had that place in the playlist's own order. |
+| You click the heading until the arrow goes away | The playlist shows in its own order again. |
 
 Saving a sorted order as the new playlist order is not in this version.
 
@@ -93,7 +95,7 @@ dragged.
    the top, and a third click gives the order of the search again.
 2. Songs without a date are at the bottom after a sort on date, ascending and descending.
 3. After a sort in a playlist and a reload of the page, the playlist has its old order.
-4. In a sorted playlist the move buttons are not there. With no sort, they are.
+4. In a sorted playlist, remove on the first row removes that song.
 5. A play of the third row of a list sorted on title plays the songs in title order.
 6. When you turn "Plays" off in the dialog in the web player, it is also off in the web player on a
    second computer after sign-in.
@@ -101,7 +103,7 @@ dragged.
    double-click on the edge.
 8. A drag never makes the title column narrower than 200 pixels.
 9. The queue has no sort arrows and no gear.
-10. On a phone the song list looks and works as it does now.
+10. On a phone or a tablet the song list looks and works as it does now.
 
 ## Open Questions / Not Yet Decided
 

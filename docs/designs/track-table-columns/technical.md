@@ -30,8 +30,12 @@ Pure functions, so the logic is tested without a component:
   `undefined`, `''`) go last in both directions. Text compares with
   `Intl.Collator(locale, { numeric: true, sensitivity: 'base' })`. `ctx` has the locale, the
   rating lookup (`ratingFor` from `ratings.js`, so a star you just set counts) and `showDate`.
-- `clampWidths(widths, tableWidth, minTitle = 200)`: drops unknown keys and keeps each width
-  between 48 pixels and what leaves the title its minimum.
+- `dragWidth(start, delta, titleWidth)`: the width after a drag, at least 48 pixels and never so
+  wide that the title column gets under 200 pixels.
+- `cleanWidths`, `loadWidths`, `saveWidths`: the stored widths, unknown keys and odd values
+  dropped, storage errors ignored.
+- `isNewList(prev, next)`: true for another list (another first row, or fewer rows), false for a
+  next page. A new list clears the sort.
 
 Sort values: title `track.title`, album `track.album`, genres the first `genreSegments` name, date
 `track.listenedAt` when `showDate` is set, else the date `preferredReleaseDate` picks, plays
@@ -48,11 +52,14 @@ Sort values: title `track.title`, album `track.album`, genres the first `genreSe
   as an inline `width` style. The container breakpoint classes stay, so a column still needs room
   to show.
 - Play while sorted: `playTrack` passes `sortedTracks` and `continuation: null` to `startQueue`.
-- Move buttons (`moveTrack`) are not rendered when `playlistId` is set and a sort is active.
+- Rows render from `sortTracks`, which keeps each row's index in `tracks`. Remove and the details
+  sheet pass that index to `onremove`, so a sorted playlist removes the song that was clicked.
+  Only the queue has move buttons, and the queue never sorts.
 - `isQueue`: no sort buttons, no gear, no handles.
-- Resize: pointer events on a handle, only when `matchMedia('(pointer: fine)')` matches. The width
+- Header controls only when `isMobile` is false (a touch screen of any width sets it).
+- Resize: pointer events on a handle, measured with `getBoundingClientRect` when the drag starts. The width
   is written to `localStorage` on `pointerup`, not on each move. The handle is focusable
-  (`role="separator"`, `aria-orientation="vertical"`, `aria-valuenow`) and takes the arrow keys.
+  (a `<button>` with the column name as its label) and takes the left and right arrow keys.
 - Hint line under the header when a sort is active and `continuation` is set, i18n key
   `trackList.sortLoadedOnly`.
 
@@ -84,12 +91,13 @@ the label), the resize handle (4 pixel hit area, 1 pixel `white/20` line on hove
 2. `sortTracks` keeps empty values last for `asc` and `desc`, and is stable for equal values.
 3. `sortTracks` puts "Track 2" before "Track 10" and treats "abc" and "ABC" as equal.
 4. `sortTracks` on `date` uses `listenedAt` when `showDate` is true.
-5. `clampWidths` never leaves the title under 200 pixels and drops unknown keys.
+5. `dragWidth` never leaves the title under 200 pixels; `cleanWidths` drops unknown keys.
 6. Component test: a click on the album heading sorts the rows and sets `aria-sort`; a third
    click gives the prop order.
 7. Component test: a new `tracks` prop with another first row clears the sort; a longer array with
    the same rows at the start keeps it.
-8. Component test: with `playlistId` and a sort, no move buttons; without a sort, move buttons.
+8. Component test: in a sorted playlist, remove on a row calls `onremove` with that song's index
+   in the playlist.
 9. Component test: with `isQueue`, no sort buttons and no gear.
 10. Component test: a column in `trackListHiddenColumns` has no `<th>` and no `<td>`.
 11. Component test: playing a row of a sorted list calls `startQueue` with the sorted array and

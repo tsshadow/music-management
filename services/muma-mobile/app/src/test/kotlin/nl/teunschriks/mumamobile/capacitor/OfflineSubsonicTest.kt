@@ -236,6 +236,24 @@ class OfflineSubsonicTest {
     }
 
     @Test
+    fun `genre and label filter the artist list on one track`() {
+        artistIdsOf(answer("getArtistList", "type" to "alphabetical", "genre" to "techno")) shouldBeEqualTo listOf("ar-2")
+        artistIdsOf(answer("getArtistList", "type" to "alphabetical", "label" to "q-dance")) shouldBeEqualTo listOf("ar-1")
+        artistIdsOf(answer("getArtistList", "genre" to "Techno", "label" to "Q-dance")) shouldBeEqualTo emptyList()
+    }
+
+    @Test
+    fun `the artist list ignores a form the device does not know`() {
+        artistIdsOf(answer("getArtistList", "type" to "alphabetical", "form" to "set,liveset,podcast")) shouldBeEqualTo
+            listOf("ar-1", "ar-2")
+    }
+
+    private fun artistIdsOf(json: String): List<String> {
+        val artists = JSONObject(json).getJSONObject(OfflineSubsonic.RESPONSE).getJSONObject("artistList").getJSONArray("artist")
+        return (0 until artists.length()).map { artists.getJSONObject(it).getString("id") }
+    }
+
+    @Test
     fun `size and offset page an album list`() {
         val body = JSONObject(answer("getAlbumList2", "type" to "alphabeticalByName", "size" to 1, "offset" to 1))
         val albums = body.getJSONObject(OfflineSubsonic.RESPONSE).getJSONObject("albumList2").getJSONArray("album")

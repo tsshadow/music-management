@@ -752,3 +752,63 @@ class RecordApprovalsTest(ArtistCurationTestCase):
     def test_refresh_reloads_both_tagger_snapshots(self):
         artist_curation.refresh_artist_trust()
         self.assertEqual(self.reloaded_helpers(), ['rules_ignored_artists', 'library_artists'])
+
+
+class StatusTest(ArtistCurationTestCase):
+    """POST /status: the tag the artists browser shows (docs/designs/artist-browse-filters/)."""
+
+    rules = (
+        (
+            'FROM library_artists a LEFT JOIN rules_artists r ON r.name = a.name LEFT JOIN rules_artist_legacy_trust',
+            None,
+            [
+                {'name': 'Angerfist', 'state': 'white', 'legacy': 0},
+                {'name': 'Dr. Peacock', 'state': None, 'legacy': 1},
+                {'name': 'Premiere', 'state': None, 'legacy': 0},
+                {'name': 'Free Download', 'state': 'black', 'legacy': 1},
+                {'name': 'Gone Name', 'state': 'black', 'legacy': 0},
+            ],
+        ),
+    )
+
+    def post(self, names):
+        return self.client.post('/api/rules/artists/status', headers=self.headers, json={'names': names})
+
+    def test_each_name_gets_the_tag_the_tagger_trust_rule_implies(self):
+        response = self.post(['Angerfist', 'Dr. Peacock', 'Premiere', 'Free Download', 'Gone Name', 'Nobody'])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()['statuses'],
+            {
+                'Angerfist': 'trusted',
+                'Dr. Peacock': 'trusted',
+                'Premiere': 'pending',
+                'Free Download': 'rejected',
+                'Gone Name': 'rejected',
+                'Nobody': 'unknown',
+            },
+        )
+
+    def test_a_name_keeps_the_spelling_it_was_asked_in(self):
+        response = self.post(['angerfist'])
+        self.assertEqual(response.json()['statuses'], {'angerfist': 'trusted'})
+
+    def test_both_halves_of_the_query_get_the_names(self):
+        self.post(['Angerfist', 'Premiere'])
+        sql, params = self.statements('UNION ALL')[-1]
+        self.assertEqual(params, ['Angerfist', 'Premiere', 'Angerfist', 'Premiere'])
+        self.assertIn('WHERE a.name IS NULL AND r.name IN (%s, %s)', sql)
+
+    def test_no_names_asks_the_database_nothing(self):
+        response = self.post([])
+        self.assertEqual(response.json(), {'statuses': {}})
+        self.assertEqual(self.cursor.executed, [])
+
+    def test_too_many_names_is_a_bad_request(self):
+        names = [f'artist {index}' for index in range(artist_curation.MAX_STATUS_NAMES + 1)]
+        self.assertEqual(self.post(names).status_code, 400)
+
+    def test_duplicates_are_asked_once(self):
+        self.post(['Premiere', 'Premiere'])
+        _sql, params = self.statements('UNION ALL')[-1]
+        self.assertEqual(params, ['Premiere', 'Premiere'])

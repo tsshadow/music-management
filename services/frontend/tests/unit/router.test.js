@@ -4,6 +4,7 @@ import {
   MANAGEMENT_GROUPS,
   MANAGEMENT_TABS,
   SETTINGS_TABS,
+  canonicalManagementTab,
   modeForView,
   pathToState,
   phoneTabForView,
@@ -285,6 +286,19 @@ describe("pathToState", () => {
 
   it("ignores a management tab that no longer exists", () => {
     expect(pathToState("/management/nope")).toEqual({ view: "management" });
+  });
+
+  it("opens the sources overview from an old downloaders link", () => {
+    expect(pathToState("/management/downloaders")).toEqual({
+      view: "management",
+      managementTab: "sources",
+    });
+  });
+
+  it("maps a persisted old tab to its replacement and an unknown one to the overview", () => {
+    expect(canonicalManagementTab("downloaders")).toBe("sources");
+    expect(canonicalManagementTab("sources-youtube")).toBe("sources-youtube");
+    expect(canonicalManagementTab("nope")).toBe("overview");
   });
 
   it("ignores a trailing slash", () => {

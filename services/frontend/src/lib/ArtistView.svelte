@@ -44,7 +44,7 @@
    * @property {string} artistId - The LMS artist id from the route.
    * @property {(view: string) => void} onnavigate - Opens a view.
    * @property {boolean} [canManage] - Whether the user may (un)link channels (rules.manage).
-   * @property {() => void} [onmanage] - Opens Management > Downloaders > Links.
+   * @property {() => void} [onmanage] - Opens Management > Sources > Links.
    */
   const { artistId, onnavigate, canManage = false, onmanage } = $props();
 

@@ -13,7 +13,7 @@
    * @property {'label'|'artist'} [kind] - What `name` is; picks the endpoint and the empty line.
    * @property {string} name - The label's or artist's name.
    * @property {(view: string) => void} onnavigate - Opens a view (an album, a search).
-   * @property {() => void} [onmanage] - Opens Management > Downloaders > Links.
+   * @property {() => void} [onmanage] - Opens Management > Sources > Links.
    * @property {boolean} [canManage] - Whether the user may (un)link channels.
    * @property {boolean} [canUnlink] - Show an unlink button per channel (the label edit page).
    * @property {(message: string) => void} [onmessage] - Where an unlink reports it went through.

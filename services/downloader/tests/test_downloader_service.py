@@ -115,6 +115,10 @@ class DownloadDispatchTest(unittest.TestCase):
         with patch.object(downloader_service, 'Settings'):
             self.service = DownloaderService()
         self.service.dry_run = True
+        # No Telegram channel in the database, so the configured list is what counts.
+        rows = patch('services.downloader.telegram_channels._database_rows', return_value=[])
+        rows.start()
+        self.addCleanup(rows.stop)
 
     def test_an_unknown_source_is_rejected(self):
         with self.assertRaises(ValueError) as raised:
@@ -142,7 +146,9 @@ class DownloadDispatchTest(unittest.TestCase):
         with stub_telegram_downloader() as downloader:
             self.service.download('telegram', None, break_on_existing=True)
 
-        self.assertEqual(downloader.return_value.run.call_args_list, [call('hardcore'), call('uptempo')])
+        self.assertEqual(
+            downloader.return_value.run.call_args_list, [call('hardcore', force=False), call('uptempo', force=False)]
+        )
 
     def test_an_explicit_telegram_account_wins_over_the_configured_list(self):
         self.service.settings.telegram_accounts = 'hardcore,uptempo'
@@ -150,7 +156,7 @@ class DownloadDispatchTest(unittest.TestCase):
         with stub_telegram_downloader() as downloader:
             self.service.download('telegram', 'gabber', break_on_existing=True)
 
-        downloader.return_value.run.assert_called_once_with('gabber')
+        downloader.return_value.run.assert_called_once_with('gabber', force=True)
 
     def test_telegram_without_any_account_downloads_nothing(self):
         self.service.settings.telegram_accounts = ''
@@ -172,7 +178,11 @@ class MainLoopTest(unittest.TestCase):
         with (
             patch.object(downloader_service, 'DownloaderService', return_value=service),
             patch.object(downloader_service, 'parse_args', return_value=parse_args(argv)),
-            patch.object(downloader_service.shutdown, 'wait', side_effect=sleep, return_value=False) as sleeper,
+            patch.object(downloader_service, 'DatabaseCheckRequestStore', return_value='store'),
+            # The pause between rounds, which also serves the "Nu checken" requests (check_now).
+            patch.object(
+                downloader_service.check_now, 'wait_serving', side_effect=sleep, return_value=False
+            ) as sleeper,
             contextlib.suppress(KeyboardInterrupt),
         ):
             main()
@@ -222,8 +232,21 @@ class MainLoopTest(unittest.TestCase):
             sleep=[None, KeyboardInterrupt()],
         )
 
-        self.assertEqual(sleeper.call_args_list[0].args, (5,))
+        self.assertEqual(sleeper.call_args_list[0].args[:3], (5, ['youtube'], 'store'))
         self.assertEqual(self.sources_run(service), ['youtube', 'youtube'])
+
+    def test_a_check_request_runs_one_account_with_the_round_flags(self):
+        service, sleeper = self.run_main(
+            ['--step', 'soundcloud', '--repeat', '--sleeptime', '5', '--no-break-on-existing'],
+            sleep=[KeyboardInterrupt()],
+        )
+        check_one = sleeper.call_args.args[3]
+        check_one('soundcloud', 'brainimpact')
+
+        self.assertEqual(
+            service.download.call_args,
+            call('soundcloud', account='brainimpact', break_on_existing=False),
+        )
 
     def test_a_stop_during_the_sleep_ends_the_loop_at_once(self):
         # `shutdown.wait` returns True when SIGTERM arrived while it slept; the

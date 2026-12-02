@@ -265,6 +265,76 @@ def summary(_auth: dict = READ):
         conn.close()
 
 
+#: Names one status call may carry: one page of the artists browser, with room to spare.
+MAX_STATUS_NAMES = 200
+#: The tags the artists browser shows (docs/designs/artist-browse-filters/). `trusted` covers
+#: an approval and a grandfathered name alike, the two the tagger trusts (TrustedArtistHelper).
+STATUS_TRUSTED = 'trusted'
+STATUS_REJECTED = 'rejected'
+STATUS_UNKNOWN = 'unknown'
+
+#: Every curation fact about the asked names: the library row, the decision and the legacy
+#: trust. A decision can outlive its library row, so the second half reads the decision
+#: table for the names the library no longer has.
+STATUS_SQL = """
+    SELECT a.name AS name, r.state AS state, (l.name IS NOT NULL) AS legacy
+    FROM library_artists a
+    LEFT JOIN rules_artists r ON r.name = a.name
+    LEFT JOIN rules_artist_legacy_trust l ON l.name = a.name
+    WHERE a.name IN ({placeholders})
+    UNION ALL
+    SELECT r.name AS name, r.state AS state, 0 AS legacy
+    FROM rules_artists r
+    LEFT JOIN library_artists a ON a.name = r.name
+    WHERE a.name IS NULL AND r.name IN ({placeholders})
+"""
+
+
+class StatusRequest(BaseModel):
+    """The body of POST /status: the artist names the browser shows."""
+
+    names: list[str]
+
+
+def status_of(state: str | None, legacy: bool) -> str:
+    """The browser tag of a name that has a row, by the rule TrustedArtistHelper applies.
+
+    A row without a decision is a library row: grandfathered names are trusted, the rest wait.
+    """
+    if state == BLACK:
+        return STATUS_REJECTED
+    if state == WHITE or legacy:
+        return STATUS_TRUSTED
+    return PENDING
+
+
+@router.post('/status')
+def artist_statuses(body: StatusRequest, _auth: dict = READ):
+    """The curation tag of each asked name: `pending`, `rejected`, `trusted` or `unknown`.
+
+    The artists browser asks this once per loaded page, so a listener sees which names nobody
+    approved yet. The names are matched the way the database collates them, and every asked
+    name gets a key spelled as it was asked.
+    """
+    names = [name for name in dict.fromkeys(body.names) if isinstance(name, str) and name]
+    if len(names) > MAX_STATUS_NAMES:
+        raise HTTPException(status_code=400, detail=f'at most {MAX_STATUS_NAMES} names per call')
+    if not names:
+        return {'statuses': {}}
+    placeholders = ', '.join(['%s'] * len(names))
+    conn = _connect()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(STATUS_SQL.format(placeholders=placeholders), [*names, *names])
+            rows = cursor.fetchall() or []
+    finally:
+        conn.close()
+    found: dict[str, str] = {}
+    for row in rows:
+        found[str(row['name']).casefold()] = status_of(row.get('state'), bool(row.get('legacy')))
+    return {'statuses': {name: found.get(name.casefold(), STATUS_UNKNOWN) for name in names}}
+
+
 #: The scheduled evidence run's ledger, newest first (artist_auto_approve_worker).
 EVIDENCE_RUNS_SQL = """
     SELECT id, CAST(started_at AS CHAR) AS started_at, CAST(finished_at AS CHAR) AS finished_at,

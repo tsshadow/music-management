@@ -1297,4 +1297,99 @@ namespace lms::db::tests
             EXPECT_EQ(artists.results[1], manyReleasesArtist.getId());
         }
     }
+    // The Sets view of the artists page (docs/designs/artist-browse-filters/).
+    TEST_F(DatabaseFixture, Artist_findByForm)
+    {
+        ScopedArtist setArtist{ session, "Set artist" };
+        ScopedArtist trackArtist{ session, "Track artist" };
+        ScopedArtist unclassifiedArtist{ session, "Unclassified artist" };
+        ScopedTrack liveset{ session };
+        ScopedTrack track{ session };
+        ScopedTrack unclassified{ session };
+
+        {
+            auto transaction{ session.createWriteTransaction() };
+            session.create<TrackArtistLink>(liveset.get(), setArtist.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(track.get(), setArtist.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(track.get(), trackArtist.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(unclassified.get(), unclassifiedArtist.get(), TrackArtistLinkType::Artist);
+            liveset.get().modify()->setForm("liveset");
+            track.get().modify()->setForm("track");
+        }
+
+        {
+            auto transaction{ session.createReadTransaction() };
+
+            Artist::FindParameters params;
+            params.forms = { "set", "liveset", "podcast" };
+            const auto artists{ Artist::findIds(session, params) };
+            ASSERT_EQ(artists.results.size(), 1);
+            EXPECT_EQ(artists.results.front(), setArtist.getId());
+
+            // An artist with a set and a track is listed once, not once per track.
+            params.forms = { "liveset", "track" };
+            params.setSortMethod(ArtistSortMethod::SortName);
+            const auto both{ Artist::findIds(session, params) };
+            ASSERT_EQ(both.results.size(), 2);
+            EXPECT_EQ(both.results[0], setArtist.getId());
+            EXPECT_EQ(both.results[1], trackArtist.getId());
+        }
+    }
+
+    // A genre and a label narrow on one track together: an artist with a Hardcore track on
+    // one label and an Uptempo track on another does not match "Uptempo on that label".
+    TEST_F(DatabaseFixture, Artist_findByGenreAndLabelOnTheSameTrack)
+    {
+        using ScopedLabel = ScopedEntity<db::Label>;
+
+        ScopedClusterType genreType{ session, "GENRE" };
+        ScopedCluster uptempo{ session, genreType.lockAndGet(), "Uptempo" };
+        ScopedCluster hardcore{ session, genreType.lockAndGet(), "Hardcore" };
+        ScopedLabel label{ session, "Barber's Bangers" };
+        ScopedLabel otherLabel{ session, "Dirty Workz" };
+        ScopedRelease release{ session, "Release" };
+        ScopedRelease otherRelease{ session, "OtherRelease" };
+        ScopedArtist match{ session, "Match" };
+        ScopedArtist split{ session, "Split" };
+        ScopedTrack matchTrack{ session };
+        ScopedTrack splitUptempo{ session };
+        ScopedTrack splitOnLabel{ session };
+
+        {
+            auto transaction{ session.createWriteTransaction() };
+            release.get().modify()->addLabel(label.get());
+            otherRelease.get().modify()->addLabel(otherLabel.get());
+
+            matchTrack.get().modify()->setRelease(release.get());
+            uptempo.get().modify()->addTrack(matchTrack.get());
+            session.create<TrackArtistLink>(matchTrack.get(), match.get(), TrackArtistLinkType::Artist);
+
+            splitUptempo.get().modify()->setRelease(otherRelease.get());
+            uptempo.get().modify()->addTrack(splitUptempo.get());
+            splitOnLabel.get().modify()->setRelease(release.get());
+            hardcore.get().modify()->addTrack(splitOnLabel.get());
+            session.create<TrackArtistLink>(splitUptempo.get(), split.get(), TrackArtistLinkType::Artist);
+            session.create<TrackArtistLink>(splitOnLabel.get(), split.get(), TrackArtistLinkType::Artist);
+        }
+
+        {
+            auto transaction{ session.createReadTransaction() };
+
+            Artist::FindParameters params;
+            params.filters.setClusters(std::initializer_list<ClusterId>{ uptempo.getId() });
+            params.filters.setLabel(label.getId());
+            const auto artists{ Artist::findIds(session, params) };
+            ASSERT_EQ(artists.results.size(), 1);
+            EXPECT_EQ(artists.results.front(), match.getId());
+
+            // Each filter alone still finds both.
+            Artist::FindParameters genreOnly;
+            genreOnly.filters.setClusters(std::initializer_list<ClusterId>{ uptempo.getId() });
+            EXPECT_EQ(Artist::findIds(session, genreOnly).results.size(), 2);
+
+            Artist::FindParameters labelOnly;
+            labelOnly.filters.setLabel(label.getId());
+            EXPECT_EQ(Artist::findIds(session, labelOnly).results.size(), 2);
+        }
+    }
 } // namespace lms::db::tests

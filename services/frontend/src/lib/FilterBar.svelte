@@ -22,6 +22,9 @@
     form = $bindable(''),
     showForm = false,
     role = $bindable('all'),
+    // A record label by name, '' for all. Only the artists view offers it
+    // (docs/designs/artist-browse-filters/).
+    label = $bindable(''),
     view = 'songs',
     showGenre = true,
     // A year page is already a year filter; offering the picker there lets the two
@@ -32,6 +35,10 @@
 
   let genres = $state([]);
   let years = $state([]);
+  let labels = $state([]);
+
+  // Views that offer the genre picker: the track lists, albums and artists.
+  const genreViews = ['songs', 'albums', 'artists'];
 
   // Phone-only: which bottom sheet is open, and whether the compact search
   // chip has expanded into a real input. Both start closed -- the whole
@@ -86,9 +93,24 @@
     }
   }
 
+  /**
+   * Fetches the record labels with at least 10 tracks, for the artists view's label picker.
+   * Only that view asks: the label list is the longest list LMS has.
+   */
+  async function loadLabels() {
+    if (!$authParams || view !== 'artists') return;
+    try {
+        labels = listOf(await subsonicJson('getRecordLabels'), 'recordLabels.recordLabel')
+            .filter(l => Number(l.songCount) >= 10)
+            .sort((a, b) => a.value.localeCompare(b.value));
+    } catch (e) {
+        console.error("Failed to fetch labels:", e);
+    }
+  }
+
   $effect(() => {
     if ($authParams) {
-      void Promise.all([loadGenres(), loadYears()]);
+      void Promise.all([loadGenres(), loadYears(), loadLabels()]);
     }
   });
 
@@ -96,7 +118,7 @@
    * Notifies the parent component of filter/sort changes.
    */
   function handleChange() {
-    if (onchange) onchange({ genre, sort, year, search, role, minRating, includeUnrated, minQuality, form });
+    if (onchange) onchange({ genre, sort, year, search, role, minRating, includeUnrated, minQuality, form, label });
   }
 
   let searchTimeout;
@@ -138,6 +160,11 @@
     openSheet = null;
     handleChange();
   }
+  function selectLabel(value) {
+    label = value;
+    openSheet = null;
+    handleChange();
+  }
   function selectRole(value) {
     role = value;
     openSheet = null;
@@ -173,6 +200,10 @@
   }
   function clearYear() {
     year = '';
+    handleChange();
+  }
+  function clearLabel() {
+    label = '';
     handleChange();
   }
   function clearRole() {
@@ -301,7 +332,7 @@
         </button>
       {/if}
 
-      {#if (view === 'songs' || view === 'albums') && showGenre}
+      {#if genreViews.includes(view) && showGenre}
         {@render filterChip('genre', $t('filter.genre'), genre, () => (openSheet = 'genre'), clearGenre)}
       {/if}
 
@@ -314,6 +345,7 @@
       {/if}
 
       {#if view === 'artists'}
+        {@render filterChip('label', $t('nav.labels'), label, () => (openSheet = 'label'), clearLabel)}
         {@render filterChip('role', $t('filter.role'), currentRoleLabel, () => (openSheet = 'role'), clearRole)}
       {/if}
 
@@ -378,6 +410,15 @@
         {/each}
       </div>
     </BottomSheet>
+  {:else if openSheet === 'label'}
+    <BottomSheet title={$t('nav.labels')} onclose={() => (openSheet = null)}>
+      <div role="listbox" aria-label={$t('nav.labels')}>
+        {@render sheetOption($t('filter.allLabels'), label === '', () => selectLabel(''))}
+        {#each labels as l (l.value)}
+          {@render sheetOption(`${l.value} (${l.songCount})`, label === l.value, () => selectLabel(l.value))}
+        {/each}
+      </div>
+    </BottomSheet>
   {:else if openSheet === 'role'}
     <BottomSheet title={$t('filter.role')} onclose={() => (openSheet = null)}>
       <div role="listbox" aria-label={$t('filter.role')}>
@@ -429,7 +470,7 @@
     </div>
 
     <div class="flex flex-wrap gap-x-6 gap-y-4 items-center">
-      {#if (view === 'songs' || view === 'albums') && showGenre}
+      {#if genreViews.includes(view) && showGenre}
         <div class="flex items-center gap-2">
           <label for="genre" class="text-[11px] font-bold text-muma-spotify-text uppercase tracking-wider">{$t('nav.genres')}</label>
           <select id="genre" class="bg-muma-spotify-light text-white border-none px-3 py-1.5 rounded text-sm cursor-pointer focus:outline focus:outline-1 focus:outline-brand" bind:value={genre} onchange={handleChange}>
@@ -466,6 +507,16 @@
       {/if}
 
       {#if view === 'artists'}
+        <div class="flex items-center gap-2">
+          <label for="label" class="text-[11px] font-bold text-muma-spotify-text uppercase tracking-wider">{$t('nav.labels')}</label>
+          <select id="label" class="bg-muma-spotify-light text-white border-none px-3 py-1.5 rounded text-sm cursor-pointer focus:outline focus:outline-1 focus:outline-brand max-w-[220px]" bind:value={label} onchange={handleChange}>
+            <option value="">{$t('filter.allLabels')}</option>
+            {#each labels as l (l.value)}
+              <option value={l.value}>{l.value} ({l.songCount})</option>
+            {/each}
+          </select>
+        </div>
+
         <div class="flex items-center gap-2">
           <label for="role" class="text-[11px] font-bold text-muma-spotify-text uppercase tracking-wider">{$t('filter.role')}</label>
           <select id="role" class="bg-muma-spotify-light text-white border-none px-3 py-1.5 rounded text-sm cursor-pointer focus:outline focus:outline-1 focus:outline-brand" bind:value={role} onchange={handleChange}>

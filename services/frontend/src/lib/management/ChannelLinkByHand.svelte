@@ -1,5 +1,5 @@
 <!--
-  The "Link by hand" panel at the top of Management > Downloaders > Links: link a channel
+  The "Link by hand" panel at the top of Management > Sources > Links: link a channel
   the search proposed nothing for to a label or an approved artist, picked by typing part of either
   name. `initialChannel` preselects the channel when the panel is opened from a row of the
   Coverage table. See docs/designs/channel-links/functional.md, "Linking by hand".

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.26.0] - 2026-12-02
+
+### Added
+- **Offline, the artist list obeys the genre and label filter.** `OfflineSubsonic` keeps the
+  downloaded artists with one track in that genre on that label, as the server does. The `form`
+  filter of the sets view is ignored offline: the device does not store a track's form.
+
 ## [7.25.0] - 2026-11-26
 
 ### Added

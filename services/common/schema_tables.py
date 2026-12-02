@@ -142,7 +142,38 @@ CREATE TABLE IF NOT EXISTS `downloads_settings` (
 CREATE TABLE IF NOT EXISTS `downloads_soundcloud_accounts` (
   `name` varchar(255) NOT NULL,
   `soundcloud_id` bigint(20) DEFAULT NULL,
+  `active` tinyint(1) DEFAULT 1,
   PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    (
+        'downloads_telegram_accounts',
+        """
+CREATE TABLE IF NOT EXISTS `downloads_telegram_accounts` (
+  `name` varchar(255) NOT NULL,
+  `active` tinyint(1) DEFAULT 1,
+  `added_at` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    (
+        'downloads_check_requests',
+        """
+CREATE TABLE IF NOT EXISTS `downloads_check_requests` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `source` varchar(32) NOT NULL,
+  `account` varchar(255) NOT NULL,
+  `state` varchar(16) NOT NULL DEFAULT 'queued',
+  `requested_by` varchar(255) DEFAULT NULL,
+  `requested_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `started_at` datetime DEFAULT NULL,
+  `finished_at` datetime DEFAULT NULL,
+  `detail` varchar(512) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_source_state` (`source`,`state`),
+  KEY `idx_source_account` (`source`,`account`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
 """,
     ),

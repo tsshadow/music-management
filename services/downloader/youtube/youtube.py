@@ -915,7 +915,7 @@ class YoutubeDownloader:
 
     def _get_accounts(self, account: str | None) -> list[YoutubeAccount]:
         try:
-            rows = [YoutubeAccount(name=account)] if account else self.get_accounts_from_db()
+            rows = self._named_rows(account) if account else self.get_accounts_from_db()
         except Exception as e:
             logging.error(f'Database error while fetching YouTube accounts: {e}')
             return []
@@ -929,6 +929,20 @@ class YoutubeDownloader:
         rows = [row for row in rows if row.active]
         rows.sort(key=lambda row: (row.download_type, row.name))
         return rows
+
+    def _named_rows(self, account: str) -> list[YoutubeAccount]:
+        """The rows of one named channel, audio and video, active or paused.
+
+        A channel named on its own ("Nu checken" in Beheer > Bronnen, --account) is checked in
+        every form it is followed in, with its own minimum duration. A name that is not in the
+        table is checked as an audio channel with the defaults, as before.
+        """
+        rows = [
+            YoutubeAccount(name=row.name, download_type=row.download_type, min_duration=row.min_duration, active=True)
+            for row in map(self._as_account, self.get_accounts_from_db())
+            if row.name == account
+        ]
+        return rows or [YoutubeAccount(name=account)]
 
     @staticmethod
     def _as_account(row) -> YoutubeAccount:

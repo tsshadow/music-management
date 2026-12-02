@@ -389,7 +389,7 @@ passes the name from `getArtist` (or its seed). No schema change. Unlink uses th
 - `LabelChannels.svelte` takes `kind` (`label` | `artist`, default `label`) and `name` in place of
   `label`, plus `canUnlink`, `onmessage` and `onerror` for the edit page.
 - `ArtistView.svelte` renders it with `kind="artist"` once `display.name` is known; `Dashboard`
-  passes it `canManage` and `onmanage` (Management > Downloaders > Links).
+  passes it `canManage` and `onmanage` (Management > Sources > Links).
 - `LabelEdit.svelte` renders it with `canManage canUnlink` and the page's own message and error
   lines. `Dashboard` now passes the edit page `onnavigate` and `onmanage`, which it did not have.
 - i18n: `labelChannels.noneArtist|unlink|unlinked|unlinkFailed` (nl, en).

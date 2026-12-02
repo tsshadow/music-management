@@ -11,8 +11,22 @@ const GENRES = [
 
 const YEARS = [{ value: "2023" }, { value: "2024" }];
 
-function subsonic({ genres = GENRES, years = YEARS } = {}) {
+const LABELS = [
+  { value: "Scantraxx", songCount: 900 },
+  { value: "Barber's Bangers", songCount: 120 },
+  { value: "Tiny Label", songCount: 2 },
+];
+
+function subsonic({ genres = GENRES, years = YEARS, labels = LABELS } = {}) {
   return vi.fn(async (url) => {
+    if (url.includes("/rest/getRecordLabels")) {
+      return {
+        ok: true,
+        json: async () => ({
+          "subsonic-response": { status: "ok", recordLabels: { recordLabel: labels } },
+        }),
+      };
+    }
     if (url.includes("/rest/getGenres")) {
       return {
         ok: true,
@@ -367,13 +381,27 @@ describe("FilterBar phone chips", () => {
     vi.useRealTimers();
   });
 
-  it("only offers genre/year/rating chips on the songs view", async () => {
+  it("offers genre, label and role chips on the artists view, not year or rating", async () => {
     await renderMobile({ view: "artists" });
 
-    expect(screen.queryByTestId("chip-genre")).toBeNull();
+    expect(screen.getByTestId("chip-genre")).toBeTruthy();
+    expect(screen.getByTestId("chip-label")).toBeTruthy();
     expect(screen.queryByTestId("chip-year")).toBeNull();
     expect(screen.queryByTestId("chip-rating")).toBeNull();
     expect(screen.queryByTestId("chip-quality")).toBeNull();
     expect(screen.getByTestId("chip-role")).toBeTruthy();
+  });
+
+  it("picks a label from the sheet and reports it", async () => {
+    const onchange = vi.fn();
+    await renderMobile({ view: "artists", onchange });
+
+    await fireEvent.click(screen.getByTestId("chip-label"));
+    const sheet = await screen.findByRole("listbox", { name: "Labels" });
+    await waitFor(() => expect(within(sheet).getByText("Scantraxx (900)")).toBeTruthy());
+    expect(within(sheet).queryByText("Tiny Label (2)")).toBeNull();
+    await fireEvent.click(within(sheet).getByText("Scantraxx (900)"));
+
+    expect(onchange).toHaveBeenLastCalledWith(expect.objectContaining({ label: "Scantraxx" }));
   });
 });

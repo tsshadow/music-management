@@ -72,10 +72,14 @@ def account_from_url(url: str) -> str:
 
 
 def get_accounts_from_db():
-    """The SoundCloud account names in downloads_soundcloud_accounts; empty on a database error."""
+    """The active SoundCloud account names in downloads_soundcloud_accounts; empty on a database error.
+
+    A paused account (Beheer > Bronnen) stays in the table, with its schedule and coverage, and
+    is left out of the rounds. Named on its own ("Nu checken", --account) it still runs.
+    """
     try:
         with DatabaseConnector().connection() as db, db.cursor() as cursor:
-            cursor.execute('SELECT name FROM downloads_soundcloud_accounts')
+            cursor.execute('SELECT name FROM downloads_soundcloud_accounts WHERE COALESCE(active, 1) = 1')
             accounts = [row[0] for row in cursor.fetchall()]
         return accounts
     except Exception as e:

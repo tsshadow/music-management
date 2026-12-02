@@ -209,6 +209,12 @@ The system key passes every check. Routes not marked otherwise need any authenti
   See docs/designs/artist-curation/technical.md, "Wiring the queue". Added, additive: `decided_by=<name>`
   narrows a decided list to one decider, and `sort=decided` orders it newest decision first --
   `?state=white&decided_by=auto-external&sort=decided` is the review list of the scheduled evidence run.
+- **POST `/api/rules/artists/status`** (added; `music.read`): body `{"names": [...]}`, at most 200 names
+  (more is a `400`). Response `{"statuses": {<name>: "pending"|"rejected"|"trusted"|"unknown"}}`, keyed by
+  the spelling asked; the match ignores case. `trusted` is approved or legacy-trusted, `pending` is in the
+  library and undecided, `unknown` is neither in the library nor decided. The Artiesten page asks it per
+  page for its pending and rejected tags; LMS `getArtistList` takes the optional `genre`, `label` and
+  `form` filters for the same page. See docs/designs/artist-browse-filters/technical.md.
 - **GET `/api/rules/artists/auto-approve/runs`** (added; any authenticated account; `limit` 1-365, default
   30): the scheduled evidence run's ledger, `{"runs": [{"id", "started_at", "finished_at", "dry_run",
   "new_names", "backlog_names", "approved", "applied", "unresolved", "skipped", "incomplete", "requests",
@@ -269,6 +275,31 @@ The system key passes every check. Routes not marked otherwise need any authenti
   `ratings`, `pinned` and `reviewed_labels`). The totals without `kept_list` are also written as
   an `INFO` event titled "Orphaned tracks purged".
 - **GET `/api/scanner/purge-orphans`** (admin only): `{"running": bool, "progress": ..., "last": ...}`.
+
+### 📥 Download sources (`/api/sources`)
+Beheer > Bronnen ([docs/designs/sources/](designs/sources/technical.md)). Reads need an API key,
+writes the admin role. `{source}` is `youtube`, `soundcloud` or `telegram`; another value is `404`.
+An account name goes in the body or the query, never in the path (`channel/UC...` has a slash).
+- **GET `/api/sources`**: `{sources: [{key, label, url_template, add_example, coverage, modes, links,
+  rate_state, totals, error, open_proposals}]}`, one card per source. A source whose accounts
+  cannot be read has `totals: null` and `error` set.
+- **GET `/api/sources/{source}`**: `{source, rate_state, totals, accounts}`. A row has `name, active,
+  modes, min_duration, soundcloud_id, url, forms, listed, held, excluded, remaining, coverage,
+  counted, last_checked_at, last_download_at, last_deep_sweep_at, channel, check`. A YouTube channel
+  is one row; `forms` has one entry per form (`mode` `audio`/`video`), and the numbers are sums over
+  them. `check` is the latest "Nu checken" request or `null`. `503` when the accounts cannot be read.
+- **POST `/api/sources/{source}/accounts`** `{input, modes?}`: `input` is free text, one URL, handle
+  or name per line, space or comma. Returns `{added, known, invalid}`. `400` for more than 200
+  names, an empty `modes` or a mode the source does not have.
+- **PATCH `/api/sources/{source}/accounts`** `{name, active?, modes?, min_duration?}`: pause or resume,
+  set the YouTube forms, or their minimum duration in seconds (`{mode: 0..86400}`, YouTube only).
+  Returns the account. `400` for an empty or unknown mode; `404` for an account not followed.
+- **DELETE `/api/sources/{source}/accounts?name=`**: stop following, in every form. The schedule,
+  archive and coverage rows stay. `404` for an account not followed.
+- **POST `/api/sources/{source}/check`** `{name}`: queue a check of one account now. Returns the
+  request `{id, source, account, state, requested_by, requested_at, started_at, finished_at,
+  detail}`; a second call while one is open returns the open one. `409` with `{reason: "parked",
+  cooldown_remaining, cooldown_until}` while the source is parked, `404` for an account not followed.
 
 ### 🎚 Song versions (`/api/songs`)
 Which of a song's versions plays, and the Versions page in Management that corrects it

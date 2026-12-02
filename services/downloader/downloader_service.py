@@ -8,8 +8,10 @@ from typing import Any
 
 from services.common.config_store import ConfigStore as Settings
 from services.common.Helpers.logging_setup import setup_logging
-from services.downloader import shutdown
+from services.downloader import check_now, shutdown
+from services.downloader.check_requests import DatabaseCheckRequestStore
 from services.downloader.sweep import SweepPolicy
+from services.downloader.telegram_channels import telegram_channels
 
 faulthandler.register(signal.SIGUSR1)
 
@@ -118,17 +120,19 @@ class DownloaderService:
             if account:
                 accounts = [account]
             else:
-                telegram_accounts = getattr(self.settings, 'telegram_accounts', os.getenv('telegram_accounts', ''))
-                if telegram_accounts:
-                    accounts = [a.strip() for a in telegram_accounts.split(',') if a.strip()]
-                else:
+                accounts = telegram_channels(
+                    getattr(self.settings, 'telegram_accounts', os.getenv('telegram_accounts', ''))
+                )
+                if not accounts:
                     logging.warning(
-                        'Telegram selected but no --account or telegram_accounts env var provided; skipping Telegram downloader.'
+                        'Telegram selected but no channel is followed (Beheer > Bronnen > Telegram) and no '
+                        'telegram_accounts env var is set; skipping Telegram downloader.'
                     )
                     return
             for acc in accounts:
                 logging.info(f'Starting Telegram download for channel: {acc}')
-                telegram_downloader.run(acc)
+                # A named channel is checked now, like a named SoundCloud or YouTube account.
+                telegram_downloader.run(acc, force=bool(account))
         else:
             raise ValueError(f'Unknown source: {source}')
 
@@ -146,6 +150,11 @@ def main() -> None:
         steps = {s.strip() for s in args.step.split(',') if s.strip()}
     else:
         steps = {'youtube', 'soundcloud', 'telegram'}
+    check_store = DatabaseCheckRequestStore()
+
+    def check_one(source: str, account: str) -> None:
+        downloader_service.download(source, account=account, break_on_existing=args.break_on_existing)
+
     while True:
         if shutdown.is_requested():
             break
@@ -168,8 +177,9 @@ def main() -> None:
         sleeptime = sweep_sleep_seconds(sorted(steps), args.sleeptime)
         logging.info('Sleeping for %d seconds before next run.', sleeptime)
         # Wakes on SIGTERM. A plain sleep sat out the whole interval -- up to an
-        # hour -- so a deploy during the pause always ended in SIGKILL.
-        if shutdown.wait(sleeptime):
+        # hour -- so a deploy during the pause always ended in SIGKILL. While it
+        # waits it runs the "Nu checken" requests of Beheer > Bronnen.
+        if check_now.wait_serving(sleeptime, sorted(steps), check_store, check_one):
             logging.info('Shutting down; stopped waiting for the next round.')
             break
 

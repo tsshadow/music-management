@@ -1,4 +1,4 @@
-// Linking a channel by hand in Beheer -> Downloaders -> Koppelingen (issue #58,
+// Linking a channel by hand in Beheer -> Bronnen -> Koppelingen (issue #58,
 // docs/designs/channel-links/functional.md "Linking by hand").
 //
 // The unit tests drive the panel in jsdom; this is the same walk in a real browser with the real
@@ -48,8 +48,7 @@ test("a channel without a proposal is linked to an approved artist by typing", a
     });
   });
 
-  await page.goto("/management/downloaders");
-  await page.getByRole("button", { name: "Koppelingen" }).click();
+  await page.goto("/management/sources-links");
   await expect(page.getByRole("heading", { name: "Handmatig koppelen" })).toBeVisible({
     timeout: 20_000,
   });

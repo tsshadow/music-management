@@ -251,6 +251,10 @@ class OfflineSubsonic(
     private fun artistList(params: JSONObject): JSONArray {
         var list = artists(downloaded())
         params.text("query")?.let { query -> list = list.filter { matchesAll(query, it.name) } }
+        // Genre and label match on one track, as LMS does; `form` is not on the device and is ignored.
+        if (params.text("genre") != null || params.text("label") != null) {
+            list = list.filter { artist -> filtered(artist.tracks, params.onlyKeys("genre", "label")).isNotEmpty() }
+        }
         list = when (params.text("type")?.lowercase(Locale.ROOT)) {
             "trackcount" -> list.sortedByDescending { it.tracks.size }
             "random" -> list.shuffled()
@@ -593,6 +597,9 @@ class OfflineSubsonic(
         val haystack = fields.filterNotNull().joinToString(" ").lowercase(Locale.ROOT)
         return keywords.all { haystack.contains(it.lowercase(Locale.ROOT)) }
     }
+
+    /** A copy with only [keys], so a shared filter sees no paging or sort parameters. */
+    private fun JSONObject.onlyKeys(vararg keys: String): JSONObject = JSONObject().also { copy -> keys.forEach { key -> opt(key)?.let { copy.put(key, it) } } }
 
     private fun JSONObject.text(key: String): String? {
         if (!has(key) || isNull(key)) return null

@@ -33,7 +33,7 @@
    * @property {string} name - The label's name, from the route.
    * @property {() => void} onback - Back to the label page.
    * @property {(view: string) => void} [onnavigate] - Opens a view (a channel's track list).
-   * @property {() => void} [onmanage] - Opens Management > Downloaders > Links.
+   * @property {() => void} [onmanage] - Opens Management > Sources > Links.
    */
   let { name, onback, onnavigate, onmanage } = $props();
 

@@ -203,12 +203,14 @@ Many hardstyle and hardcore tracks come out on the YouTube and SoundCloud channe
 artists before a store has them, or never reach a store. The downloaders follow those channels.
 
 - **YouTube and SoundCloud** use [yt-dlp](https://github.com/yt-dlp/yt-dlp). You add the channels
-  on Management > Downloaders. Each worker does a round every 15 minutes. It checks a channel that
+  on Management > Sources: paste profile links, and one row per channel shows how complete its
+  archive is. Each worker does a round every 15 minutes. It checks a channel that
   uploaded recently every 6 hours, and a quiet channel less often. Once a month a deep sweep fills
   gaps in the back catalog of a channel. A per-channel archive makes sure MuMa never downloads the
-  same item twice.
-- **Telegram** downloads files from Telegram channels you take part in, every hour. You set the
-  channels in the configuration and log in once with `./run_telegram_auth.sh`.
+  same item twice. "Check now" on a row has the worker check that channel within a minute, unless
+  the source is parked after a rate limit.
+- **Telegram** downloads files from Telegram channels you take part in, every hour. You add the
+  channels on Management > Sources > Telegram and log in once with `./run_telegram_auth.sh`.
 - The YouTube and SoundCloud logins live in a Firefox container that you open in a browser. When
   YouTube asks for a bot check, log in again there.
 
@@ -235,8 +237,8 @@ Obey the terms of service of each platform, and download only what you are allow
 Design: [docs/designs/downloader/](docs/designs/downloader/functional.md) and
 [services/downloader/README.md](services/downloader/README.md).
 
-> **Screenshot to add:** `docs/images/readme/downloaders.png`. Management > Downloaders with the
-> channel list and the Timing tab, with public label channels only.
+> **Screenshot to add:** `docs/images/readme/downloaders.png`. Management > Sources > SoundCloud with
+> the account table and the timing panel, with public label channels only.
 
 ### Scanner
 

@@ -252,7 +252,11 @@ export const MANAGEMENT_TABS = [
   "festivals",
   "lineups",
   "song-versions",
-  "downloaders",
+  "sources",
+  "sources-youtube",
+  "sources-soundcloud",
+  "sources-telegram",
+  "sources-links",
   "radio",
   "news",
   "users",
@@ -263,6 +267,26 @@ export const MANAGEMENT_TABS = [
   "libraries",
   "config",
 ];
+
+/**
+ * Management tabs that were renamed, mapped to the tab that replaced them.
+ *
+ * A bookmark, a link in an old notification or the tab persisted in the browser still
+ * names the old id; it opens the new page instead of falling back to the overview.
+ */
+export const MANAGEMENT_TAB_ALIASES = { downloaders: "sources" };
+
+/**
+ * The current id of a management tab: the tab itself, its replacement, or the overview
+ * when the id names nothing.
+ *
+ * @param {string} tab - A tab id, possibly an old one.
+ * @returns {string} A tab in `MANAGEMENT_TABS`.
+ */
+export function canonicalManagementTab(tab) {
+  const current = MANAGEMENT_TAB_ALIASES[tab] ?? tab;
+  return MANAGEMENT_TABS.includes(current) ? current : "overview";
+}
 
 /**
  * How the management tabs are grouped in the sidebar.
@@ -303,7 +327,19 @@ export const MANAGEMENT_GROUPS = [
       "song-versions",
     ],
   },
-  { id: "downloaders", labelKey: null, pages: ["downloaders"] },
+  {
+    id: "sources",
+    labelKey: "management.groups.sources",
+    // Where music comes in from: an overview, one page per source, and the channel links
+    // that tie a download channel to a label or an artist.
+    pages: [
+      "sources",
+      "sources-youtube",
+      "sources-soundcloud",
+      "sources-telegram",
+      "sources-links",
+    ],
+  },
   { id: "channels", labelKey: "management.groups.channels", pages: ["radio", "news"] },
   { id: "access", labelKey: "management.groups.access", pages: ["users", "user-requests"] },
   { id: "system", labelKey: "management.groups.system", pages: ["health", "events", "scrobble"] },
@@ -431,7 +467,8 @@ function tabbedState(view, path, known, field) {
   if (!path.startsWith(`/${view}/`)) return null;
 
   const raw = path.slice(view.length + 2);
-  const tab = view === "settings" ? canonicalSettingsTab(raw) : raw;
+  const tab =
+    view === "settings" ? canonicalSettingsTab(raw) : (MANAGEMENT_TAB_ALIASES[raw] ?? raw);
   return known.includes(tab) ? { view, [field]: tab } : { view };
 }
 

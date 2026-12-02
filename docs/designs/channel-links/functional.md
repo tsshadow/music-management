@@ -194,7 +194,7 @@ proposals are confirmed.
 | Tapping a card | Opens the channel's tracks: the album the downloads are filed under (`Soundcloud (<channel>)`, `Youtube (<channel>)`). When the library has no album of exactly that name (the platform reported the uploader in another spelling), the account's page on the platform opens instead, if a followed account carries the channel's name. Failing both, a library search for the channel's name. |
 | A label nothing is linked to (almost every label today) | No section, for a listener. |
 | The same, for a curator (rule-management permission) | The section with "Nog geen kanaal aan dit label gekoppeld." and a **Manage links** link. |
-| A curator, any label | **Manage links** next to the heading opens Management > Downloaders on the Links tab, where channels are linked and (from the Coverage table) unlinked. |
+| A curator, any label | **Manage links** next to the heading opens Management > Sources > Links, where channels are linked and (from the Coverage table) unlinked. |
 | The first visit to a label page | A curator sees three card-shaped placeholders until the answer arrives. A listener sees nothing until then: a placeholder on every label page that then disappears would move the track list for nothing. |
 | A revisit in the same session | The last answer shows at once and is refreshed behind it. |
 | The channels cannot be loaded | The section says so with **Opnieuw**, for everyone; the track list is unaffected. |

@@ -79,6 +79,8 @@ class BackgroundWorkersEnabledTest(unittest.TestCase):
                 'artist-auto-approve',
                 # Top tracks of the artists listeners like, for the "Oude hitjes" feed.
                 'popular-tracks',
+                # Ends jams past their time limit or without their host device.
+                'jam-expiry',
             },
             registered,
         )

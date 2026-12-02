@@ -248,6 +248,20 @@ The system is split into specialized services, each handling a specific part of 
   (accept, pick, link, reject) is kept until the track's tags change. Three requests a second for
   the whole process ([docs/designs/spotify-playlist-export/](docs/designs/spotify-playlist-export/technical.md)).
 
+### Jam sessions (`services/music_manager/jams/`, `routers/jams.py`, `/api/jams`)
+- **Purpose**: a listener shares the queue that plays on one of their devices. Guests join with a
+  6-digit PIN or a QR link and a nickname, without an account, and add songs (form `track` only)
+  or, when the owner allows it, control playback.
+- **Model**: the host device plays and stays the truth. The server keeps a mirror of the queue
+  window (`jam_queue`) and a command queue (`jam_commands`). The host polls the commands and
+  reports its player; every change raises `jam_sessions.revision`, so a poll with `since` answers
+  204 when nothing changed. A guest sends `X-Jam-Guest: <guest_id>.<secret>`, valid only on the
+  `/guest/*` routes of its own jam.
+- **Limits**: settings group Jam (`jam_guest_queue_limit`, `jam_max_guests`, `jam_max_hours`,
+  `jam_host_timeout_minutes`, ...). The `jam-expiry` loop ends a jam past its time limit or without
+  a host report, and deletes ended jams after 7 days
+  ([docs/designs/jam/](docs/designs/jam/technical.md)).
+
 ### 5. `ml-analyzer` (`services/ml-analyzer`)
 - **Deprecated — see [services/ml-analyzer/DEPRECATED.md](services/ml-analyzer/DEPRECATED.md).**
   Disabled since 2026-09-25 with the code kept: it was never deployed, has no owner time, and
@@ -379,7 +393,7 @@ affects the status code, because /health is also music-manager's own container h
   not make the check wait. `/health` therefore always answers within about two seconds.
 - `threads` has one boolean per long-running loop — `tagger`, `scanner`, `radio`, `news`,
   `events-retention`, `scrobble-rematch`, `song-versions`, `feeds-refresh`, `lms-db-sync`,
-  `lms-listen-backfill`, `artist-auto-approve` — plus `events` for the event worker and writer. A loop is `true` when its thread is alive **and** its
+  `lms-listen-backfill`, `artist-auto-approve`, `jam-expiry` — plus `events` for the event worker and writer. A loop is `true` when its thread is alive **and** its
   heartbeat (the last *completed* tick) is younger than its window: three intervals with a one-hour
   floor, except `tagger` 24 h (a round may include the daily walk), `scanner` 12 h, `news` 3 h
   (it sleeps up to an hour inside its tick), `lms-listen-backfill` 72 h (its interval is a

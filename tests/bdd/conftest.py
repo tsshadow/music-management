@@ -58,6 +58,7 @@ FEATURE_ORDER = [
     'test_user_throttled_steps',
     'test_label_import_steps',
     'test_genre_rejected_steps',
+    'test_jam_steps',
 ]
 
 

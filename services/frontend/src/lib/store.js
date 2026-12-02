@@ -453,11 +453,6 @@ persist("lms_active_settings_tab", activeSettingsTab);
 export const activeManagementTab = writable("overview");
 persist("lms_active_management_tab", activeManagementTab);
 
-// A sub-tab another page asked Management > Downloaders to open on (the label page's "Links
-// beheren" asks for 'links', issue #122). DownloadersTab takes it once and clears it; not
-// persisted, since it is a one-off request, not a place.
-export const downloaderSubTabRequest = writable(/** @type {string|null} */ (null));
-
 // The settings and management sidebars are the only way to reach their tabs,
 // and the sidebar column is desktop-only. On a narrow screen they are opened
 // as a drawer instead; deliberately not persisted -- an overlay that survives
@@ -599,8 +594,7 @@ export const NOW_PLAYING_CLOSE_TIMEOUT_MS = 400;
  * that `popstate` actually arrives, `nowPlayingOpen` already reads `false`, so
  * the listener in `App.svelte` takes its ordinary branch instead of closing
  * anything a second time; it still does the one thing that matters there,
- * decrementing `pushedHistoryEntries` to match. See `SidebarHeader.svelte` for
- * the same back-consuming pattern used for a real navigation entry.
+ * decrementing `pushedHistoryEntries` to match.
  *
  * The returned promise settles once that `popstate` has been handled (or at
  * once, when there was no entry to consume). A caller that navigates straight
@@ -1254,6 +1248,9 @@ function accountSetting(key, defaultValue) {
 // predates this change.
 export const homeShortcutCount = accountSetting("homeShortcutCount", 8);
 export const homeListCount = accountSetting("homeListCount", 5);
+// The optional song-table columns this listener turned off, by key (`trackTableColumns.js`). A list
+// of hidden columns rather than shown ones, so a column added later is on for every account.
+export const trackListHiddenColumns = accountSetting("trackListHiddenColumns", []);
 export const separateHomeHistory = accountSetting("separateHomeHistory", true);
 export const homeModeReleaseRadar = accountSetting("homeModeReleaseRadar", "BUTTON");
 export const homeModeDailyMix = accountSetting("homeModeDailyMix", "BUTTON");

@@ -60,6 +60,7 @@ from services.music_manager.routers import (
     scanner,
     scrobbler,
     songs,
+    sources,
     spotify,
     stats,
     tagger,
@@ -106,6 +107,8 @@ app.include_router(tagger.router, prefix="/api/tagger")
 app.include_router(scanner.router, prefix="/api/scanner")
 app.include_router(config.router, prefix="/api/config")
 app.include_router(downloaders.router, prefix="/api/downloaders")
+# Beheer > Bronnen (docs/designs/sources/): accounts, coverage and "Nu checken" per source.
+app.include_router(sources.router, prefix="/api/sources")
 app.include_router(user_requests.router, prefix="/api")  # /api/auth/google, /api/user-requests/*
 app.include_router(radio.router, prefix="/api/radio")
 app.include_router(news.router, prefix="/api/news")

@@ -14,7 +14,11 @@
     Podcast,
     Newspaper,
     Radio,
-    Download,
+    LayoutGrid,
+    SquarePlay,
+    Cloud,
+    Send,
+    Link,
     History,
     HeartPulse,
     ScanLine,
@@ -32,7 +36,7 @@
 
   // `onselect` lets the mobile drawer close itself once a tab was picked; on
   // the desktop sidebar it is simply not passed.
-  const { onselect } = $props();
+  const { onselect, onnavigate } = $props();
 
   /**
    * What each page shows in the sidebar, and what it takes to see it.
@@ -55,7 +59,11 @@
     'festivals': { labelKey: 'management.tabs.festivals', icon: Tent },
     'lineups': { labelKey: 'management.tabs.lineups', icon: ListTree },
     'song-versions': { labelKey: 'management.tabs.songVersions', icon: Layers },
-    'downloaders': { labelKey: 'management.tabs.downloaders', icon: Download },
+    'sources': { labelKey: 'management.tabs.sources', icon: LayoutGrid },
+    'sources-youtube': { labelKey: 'management.tabs.sourcesYoutube', icon: SquarePlay },
+    'sources-soundcloud': { labelKey: 'management.tabs.sourcesSoundcloud', icon: Cloud },
+    'sources-telegram': { labelKey: 'management.tabs.sourcesTelegram', icon: Send },
+    'sources-links': { labelKey: 'management.tabs.sourcesLinks', icon: Link },
     'radio': { labelKey: 'management.tabs.radio', icon: Radio, permission: 'radio.manage' },
     'news': { labelKey: 'management.tabs.news', icon: Newspaper, permission: 'news.manage' },
     'users': { labelKey: 'management.tabs.users', icon: Users, permission: 'users.read' },
@@ -132,7 +140,7 @@
 </script>
 
 <nav class="flex flex-col gap-6 h-full bg-black">
-  <SidebarHeader />
+  <SidebarHeader {onnavigate} />
 
   <div class="flex flex-col gap-1 overflow-y-auto scrollbar-thin px-3">
     {#each groups as group (group.id)}

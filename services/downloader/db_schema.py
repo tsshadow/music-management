@@ -17,6 +17,8 @@ DOWNLOADER_TABLES = (
     'downloads_rate_state',
     'downloads_account_checks',
     'downloads_soundcloud_unavailable',
+    'downloads_telegram_accounts',
+    'downloads_check_requests',
 )
 
 _lock = threading.Lock()

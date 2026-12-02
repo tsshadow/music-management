@@ -336,7 +336,7 @@ describe("Player", () => {
     it("closes on its own chevron", async () => {
       // closeNowPlaying() also consumes the history entry openNowPlaying()
       // pushed; a real history.back() in jsdom is not what this test is
-      // about, so it is stubbed the same way SidebarHeader's test does.
+      // about, so it is stubbed.
       vi.spyOn(window.history, "back").mockImplementation(() => {});
       isMobile.set(true);
       renderPlayer();

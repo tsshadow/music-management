@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.104.0] - 2026-12-02
+
+### Added
+- **The Artiesten page filters by genre and label.** The filter bar has a genre and a label choice
+  (labels with 10 or more tracks); together they keep the artists with one track in that genre on
+  that label. LMS `getArtistList` takes the new optional `genre`, `label` and `form` parameters, and
+  the sets view sends `form=set,liveset,podcast`, so it lists only artists with a set.
+- **An artist tile shows its track and release count, and a tag when curation has not trusted the
+  name.** Pending names are yellow, rejected names red, as in Beheer. The tags come from the new
+  `POST /api/rules/artists/status` (200 names per call); when it fails, the tiles show without tags.
+
+- Song table header controls in the web player: click a heading (title, album, genres, date,
+  plays, rating, duration) to sort the songs on screen, ascending, descending, then back to the
+  list's own order. The sort is not remembered, and in a playlist it changes only the view. Drag
+  the edge of a heading to make a column wider (double-click resets it; the widths stay with the
+  device). The gear at the right end of the header chooses which columns show, for every device
+  you sign in on. Mouse layouts only; the phone and the queue look as before.
+
+### Changed
+- **The MuMa logo at the top of the sidebar always goes to Home,** also from Beheer and
+  Instellingen, so the separate "Terug" button there is gone.
+
+- **Beheer > Downloaders is now Beheer > Bronnen.** The sidebar group has Alle bronnen, one page
+  per source (YouTube, SoundCloud, Telegram) and Koppelingen. A source page has the backoff state,
+  the timing settings, an Add box that takes profile URLs, and one table with completeness,
+  activity, channel link, pause and "Nu checken" per account. A YouTube channel followed as audio
+  and video is one row with both forms as switches. The old route `/management/downloaders` opens
+  the new overview (`/api/sources`, `docs/designs/sources/`).
+- **"Nu checken" downloads one account within about 15 seconds of an idle worker.** The API stores
+  a request in `downloads_check_requests` and the worker of that source claims it between rounds.
+  A parked source refuses the request with 409 and the minutes left.
+- **Telegram channels are kept in the database** (`downloads_telegram_accounts`). The
+  `telegram_accounts` environment variable is read only while that table is empty.
+- **A SoundCloud account can be paused** (`downloads_soundcloud_accounts.active`) without losing its
+  coverage or history.
+
+### Fixed
+- **A playlist saved with `public=false` became public, and an update without `public` made it
+  private.** `updatePlaylist` tested whether the parameter was sent, not its value. Removing a song
+  in the web player therefore unshared a public playlist, and editing a private one in the app
+  (which always sends `public=false`) shared it. Port of upstream LMS `fdd58486`.
+- **A stream the client stopped kept its file or transcoder open.** An aborted request now closes
+  it at once (upstream `0ef4f440`); a request proxied to MuMa is left alone.
+- **Smaller fixes from upstream LMS:** the scanner's abort flag is atomic (`07013e0b`, a data race
+  when a scan is aborted from the web), a file with a negative duration counts as unreadable
+  (`63b2335e`), a failed zip download no longer looks complete (`169d726c`), `getStarred2` keeps
+  starred artists to the asked music folder (`ab4a2d34`), and the `alphabeticalByName` and
+  `byGenre` album lists sort by sort name (`5e958f7e`, `3caaca0d`).
+
 ## [0.103.0] - 2026-11-26
 
 ### Added

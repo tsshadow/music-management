@@ -35,7 +35,11 @@ ONLY_ON_PRODUCTION: dict[str, str] = {}
 
 # Lines a fresh database has and production does not, each with its reason: a declaration the
 # next deploy's reconcile adds, or one a script in tools/ adds.
-ONLY_ON_FRESH: dict[str, str] = {}
+ONLY_ON_FRESH: dict[str, str] = {
+    'C\tdownloads_soundcloud_accounts\tactive\ttinyint(1)\tYES\t1\t\t<none>': (
+        'pause per account (docs/designs/sources/)'
+    ),
+}
 
 # Whole tables the code declares and production does not have yet, each with its reason. The next
 # deploy's reconcile creates them; refresh the snapshot after it and remove them here.
@@ -43,6 +47,8 @@ NEW_TABLES = {
     'user_spotify_accounts': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
     'spotify_track_matches': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
     'spotify_playlist_exports': 'Spotify playlist export (docs/designs/spotify-playlist-export/)',
+    'downloads_telegram_accounts': 'Telegram channels in the database (docs/designs/sources/)',
+    'downloads_check_requests': 'check an account now (docs/designs/sources/)',
 }
 
 

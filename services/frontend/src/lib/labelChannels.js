@@ -3,7 +3,7 @@
  * (issue #122), the artist page and the label edit page (issue #126).
  *
  * A channel is the SoundCloud, YouTube or Telegram account a file came in through; a curator
- * links it to its label or artist under Management > Downloaders > Links
+ * links it to its label or artist under Management > Sources > Links
  * (docs/designs/channel-links). The answer is cached per kind and name for the session, so going
  * back to a page shows its channels at once and refreshes them behind the scenes (styleguide,
  * Loading States: Refresh).

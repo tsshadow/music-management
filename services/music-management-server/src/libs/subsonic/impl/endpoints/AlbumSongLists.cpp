@@ -81,7 +81,7 @@ namespace lms::api::subsonic
             if (type == "alphabeticalByName" || type == "alphabetical")
             {
                 Release::FindParameters params;
-                params.setSortMethod(ReleaseSortMethod::Name);
+                params.setSortMethod(ReleaseSortMethod::SortName);
                 params.setRange(range);
                 params.filters.setMediaLibrary(mediaLibraryId);
                 params.setKeywords(keywords);
@@ -120,7 +120,7 @@ namespace lms::api::subsonic
                         Release::FindParameters params;
                         params.filters.setMediaLibrary(mediaLibraryId);
                         params.filters.setClusters(std::initializer_list<ClusterId>{ cluster->getId() });
-                        params.setSortMethod(ReleaseSortMethod::Name);
+                        params.setSortMethod(ReleaseSortMethod::SortName);
                         params.setRange(range);
                         params.setKeywords(keywords);
 
@@ -246,6 +246,7 @@ namespace lms::api::subsonic
                 feedback::IFeedbackService::ArtistFindParameters artistFindParams;
                 artistFindParams.setUser(context.getUser()->getId());
                 artistFindParams.setSortMethod(ArtistSortMethod::SortName);
+                artistFindParams.filters.setMediaLibrary(mediaLibrary);
                 for (const ArtistId artistId : feedbackService.findFavoriteArtists(artistFindParams).results)
                 {
                     if (auto artist{ Artist::find(context.getDbSession(), artistId) })

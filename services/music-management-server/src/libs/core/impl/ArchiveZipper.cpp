@@ -134,34 +134,45 @@ namespace lms::zip
         _currentOutputStream = &output;
         _bytesWrittenInCurrentOutputStream = 0;
 
-        while (_bytesWrittenInCurrentOutputStream == 0)
+        try
         {
-            if (!_currentArchiveEntry)
+            while (_bytesWrittenInCurrentOutputStream == 0)
             {
-                if (_currentEntry == std::cend(_entries))
+                if (!_currentArchiveEntry)
                 {
-                    if (::archive_write_close(_archive.get()) != ARCHIVE_OK)
-                        throw ArchiveException{ _archive.get() };
+                    if (_currentEntry == std::cend(_entries))
+                    {
+                        if (::archive_write_close(_archive.get()) != ARCHIVE_OK)
+                            throw ArchiveException{ _archive.get() };
 
-                    _archive.reset();
-                    break;
+                        _archive.reset();
+                        break;
+                    }
+
+                    _currentArchiveEntry = createArchiveEntry(*_currentEntry);
+                    _currentEntryOffset = 0;
+                    if (::archive_write_header(_archive.get(), _currentArchiveEntry.get()) != ARCHIVE_OK)
+                        throw ArchiveException{ _archive.get() };
                 }
 
-                _currentArchiveEntry = createArchiveEntry(*_currentEntry);
-                _currentEntryOffset = 0;
-                if (::archive_write_header(_archive.get(), _currentArchiveEntry.get()) != ARCHIVE_OK)
-                    throw ArchiveException{ _archive.get() };
-            }
+                if (writeSomeCurrentFileData())
+                {
+                    // entry complete
+                    if (::archive_write_finish_entry(_archive.get()) != ARCHIVE_OK)
+                        throw ArchiveException{ _archive.get() };
 
-            if (writeSomeCurrentFileData())
-            {
-                // entry complete
-                if (::archive_write_finish_entry(_archive.get()) != ARCHIVE_OK)
-                    throw ArchiveException{ _archive.get() };
-
-                _currentArchiveEntry.reset();
-                _currentEntry++;
+                    _currentArchiveEntry.reset();
+                    _currentEntry++;
+                }
             }
+        }
+        catch (...)
+        {
+            // a failed zip must not get its central directory: unzip tools would open it as
+            // complete, silently missing entries (port of upstream LMS 169d726c)
+            _currentOutputStream = nullptr;
+            abort();
+            throw;
         }
 
         _currentOutputStream = nullptr;
@@ -293,7 +304,12 @@ namespace lms::zip
 
         _currentOutputStream->write(reinterpret_cast<const char*>(buffer), bufferSize);
         if (!*_currentOutputStream)
-            throw Exception{ "Failed to write " + std::to_string(bufferSize) + " bytes in final archive output!" };
+        {
+            // called from libarchive's C code: an exception must not cross it, report through archive_set_error
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): libarchive's only way to report an error from a callback
+            ::archive_set_error(_archive.get(), EIO, "IO error: cannot write final archive output");
+            return -1;
+        }
 
         _bytesWrittenInCurrentOutputStream += bufferSize;
 

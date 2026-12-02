@@ -96,6 +96,11 @@ READ_ENDPOINTS = [
     # timestamp the YouTube table only has since migrate_v31.
     ('/api/downloaders/coverage/soundcloud', 200),
     ('/api/downloaders/coverage/youtube', 200),
+    # Beheer > Bronnen: the cards run every source page, each with its coverage queries.
+    ('/api/sources', 200),
+    ('/api/sources/youtube', 200),
+    ('/api/sources/soundcloud', 200),
+    ('/api/sources/telegram', 200),
     ('/api/channel-links/proposals', 200),
     ('/api/channel-links/proposals?status=rejected&kind=artist', 200),
     ('/api/channel-links/proposals?status=maybe', 400),
@@ -1213,6 +1218,77 @@ class LibraryReadsTest:
         assert body['added_at']
 
 
+class SourcesTest:
+    """docs/designs/sources: accounts written through the page, and a check request the worker claims."""
+
+    @pytest.fixture(autouse=True)
+    def _request_store(self, monkeypatch):
+        from services.downloader.check_requests import DatabaseCheckRequestStore
+        from services.music_manager.routers import sources
+
+        self.store = DatabaseCheckRequestStore(connect=_connect)
+        monkeypatch.setattr(sources, 'check_request_store', self.store)
+
+    def test_a_youtube_channel_in_two_forms_is_one_row(self, api, headers, db):
+        added = api.post(
+            '/api/sources/youtube/accounts',
+            headers=headers,
+            json={'input': 'https://www.youtube.com/@qdance/videos', 'modes': ['audio', 'video']},
+        )
+        assert added.json() == {'added': ['@qdance'], 'known': [], 'invalid': []}, added.text
+        assert run_sql(
+            db, "SELECT download_type, min_duration FROM downloads_youtube_accounts ORDER BY download_type"
+        ) == [{'download_type': 'audio', 'min_duration': 60}, {'download_type': 'video', 'min_duration': 1200}]
+
+        again = api.post('/api/sources/youtube/accounts', headers=headers, json={'input': '@qdance'}).json()
+        assert again['known'] == ['@qdance']
+
+        rows = api.get('/api/sources/youtube', headers=headers).json()['accounts']
+        assert [(row['name'], row['modes'], len(row['forms'])) for row in rows] == [('@qdance', ['audio', 'video'], 2)]
+
+        paused = api.patch('/api/sources/youtube/accounts', headers=headers, json={'name': '@qdance', 'active': False})
+        assert paused.json()['active'] is False, paused.text
+        assert run_sql(db, 'SELECT DISTINCT active FROM downloads_youtube_accounts') == [{'active': 0}]
+
+        api.patch('/api/sources/youtube/accounts', headers=headers, json={'name': '@qdance', 'modes': ['video']})
+        assert run_sql(db, 'SELECT download_type FROM downloads_youtube_accounts') == [{'download_type': 'video'}]
+
+        removed = api.delete('/api/sources/youtube/accounts', headers=headers, params={'name': '@qdance'})
+        assert removed.status_code == 200, removed.text
+        assert not run_sql(db, 'SELECT name FROM downloads_youtube_accounts')
+
+    def test_soundcloud_pause_and_telegram_channels_land_in_their_tables(self, api, headers, db):
+        api.post('/api/sources/soundcloud/accounts', headers=headers, json={'input': 'soundcloud.com/brainimpact'})
+        api.patch('/api/sources/soundcloud/accounts', headers=headers, json={'name': 'brainimpact', 'active': False})
+        assert run_sql(db, 'SELECT name, active FROM downloads_soundcloud_accounts') == [
+            {'name': 'brainimpact', 'active': 0}
+        ]
+
+        api.post('/api/sources/telegram/accounts', headers=headers, json={'input': 'https://t.me/somechannel'})
+        from services.downloader.telegram_channels import _database_rows, telegram_channels
+
+        assert telegram_channels('fallback', load=lambda: _database_rows(connect=_connect)) == ['somechannel']
+
+    def test_a_check_request_is_queued_once_and_claimed_once(self, api, headers, db):
+        api.post('/api/sources/soundcloud/accounts', headers=headers, json={'input': 'brainimpact'})
+        first = api.post('/api/sources/soundcloud/check', headers=headers, json={'name': 'brainimpact'})
+        assert first.status_code == 200, first.text
+        second = api.post('/api/sources/soundcloud/check', headers=headers, json={'name': 'brainimpact'}).json()
+        assert second['id'] == first.json()['id']
+
+        claimed = self.store.claim(['soundcloud'])
+        assert claimed.account == 'brainimpact'
+        assert self.store.claim(['soundcloud']) is None
+        self.store.finish(claimed.id, 'done', None)
+
+        row = api.get('/api/sources/soundcloud', headers=headers).json()['accounts'][0]
+        assert row['check']['state'] == 'done'
+
+    def test_a_check_of_an_account_not_followed_is_a_404(self, api, headers, db):
+        response = api.post('/api/sources/soundcloud/check', headers=headers, json={'name': 'nobody'})
+        assert response.status_code == 404
+
+
 class ChannelLinksTest:
     """docs/designs/channel-links: the search, a decision, and the link on the coverage page."""
 
@@ -1530,6 +1606,37 @@ class DownloadAccountsTest:
         assert [row['name'] for row in api.get('/api/youtube', headers=headers).json()] == ['channel']
         api.delete('/api/youtube/channel', headers=headers)
         assert api.get('/api/youtube', headers=headers).json() == []
+
+
+class ArtistStatusTest:
+    """The artists browser's pending tag (docs/designs/artist-browse-filters/)."""
+
+    def test_each_name_gets_its_curation_tag(self, api, headers, db):
+        with db.cursor() as cursor:
+            cursor.executemany(
+                'INSERT INTO library_artists (name) VALUES (%s)',
+                [('Angerfist',), ('Dr. Peacock',), ('Premiere',)],
+            )
+            cursor.execute("INSERT INTO rules_artist_legacy_trust (name) VALUES ('Dr. Peacock')")
+            # A decision outlives its library row: 'Gone Name' has no library_artists row.
+            cursor.executemany(
+                'INSERT INTO rules_artists (name, state) VALUES (%s, %s)',
+                [('Angerfist', 'white'), ('Gone Name', 'black')],
+            )
+
+        response = api.post(
+            '/api/rules/artists/status',
+            headers=headers,
+            json={'names': ['Angerfist', 'Dr. Peacock', 'Premiere', 'Gone Name', 'Nobody']},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()['statuses'] == {
+            'Angerfist': 'trusted',
+            'Dr. Peacock': 'trusted',
+            'Premiere': 'pending',
+            'Gone Name': 'rejected',
+            'Nobody': 'unknown',
+        }
 
 
 class ArtistRedirectsTest:

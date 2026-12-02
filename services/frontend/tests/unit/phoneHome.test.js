@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from "@testing-library/svelte";
 import PhoneHome from "../../src/lib/PhoneHome.svelte";
 import {
   memoriesOnHomeEnabled,
+  wrappedOnHomeEnabled,
   homeModeReleaseRadar,
   homeModeDailyMix,
   homeModeFavorites,
@@ -30,6 +31,12 @@ vi.mock("../../src/lib/homeRankings.js", () => ({
   loadTopLabels: vi.fn(async () => []),
   resolveArtistView: vi.fn(async () => null),
 }));
+
+// The Wrapped tile joins the quick-access grid in December and January only, so every tile
+// count below would change with the calendar. It is off here; the tile has its own tests.
+beforeEach(() => {
+  wrappedOnHomeEnabled.set(false);
+});
 
 /** Each account mode controls placement, independent of whether a source is empty. */
 describe("phone home modes", () => {

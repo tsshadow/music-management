@@ -77,7 +77,7 @@ test("the curator's link lands on Koppelingen", async ({ page }, testInfo) => {
   );
   const { section } = await openLabel(page);
   await section.getByTestId("label-channels-manage").click();
-  await expect(page).toHaveURL(/\/management\/downloaders$/);
+  await expect(page).toHaveURL(/\/management\/sources-links$/);
   await expect(page.getByRole("heading", { name: "Handmatig koppelen" })).toBeVisible({
     timeout: 20_000,
   });

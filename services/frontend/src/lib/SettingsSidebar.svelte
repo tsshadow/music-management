@@ -7,7 +7,7 @@
 
   // `onselect` lets the mobile drawer close itself once a tab was picked; on
   // the desktop sidebar it is simply not passed.
-  const { onselect } = $props();
+  const { onselect, onnavigate } = $props();
 
   // Settings are what affects only you or only this device. Everything that changes the
   // server for every listener lives in Beheer (docs/designs/admin-vs-personal-navigation/).
@@ -49,7 +49,7 @@
 </script>
 
 <nav class="flex flex-col gap-6 h-full bg-black">
-  <SidebarHeader />
+  <SidebarHeader {onnavigate} />
 
   <div class="flex flex-col gap-1 px-3">
     {#each tabs as tab, index (tab.id)}

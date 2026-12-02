@@ -2,6 +2,7 @@
   import { openSong, seedFromTrack } from './entitySeeds.js';
   import { t } from './i18n/index.js';
   import { fly } from 'svelte/transition';
+  import { Users } from '@lucide/svelte';
   import { formatTime, formatClock, progressPercent } from './playerProgress.js';
   import BottomSheet from './BottomSheet.svelte';
   import ArtistList from './ArtistList.svelte';
@@ -68,8 +69,6 @@
     outputRoute = null,
     isSetMode = false,
     lyricsLines = [],
-    // `playLocked` is apart from `transportLocked`: on radio the play button still works.
-    playLocked = false,
     // A live station has no track behind it: no rating, no position, no queue and no skip.
     isLiveStation = false,
     // The news bulletin: `newsActive` tints the button while one plays (`Player.svelte`'s
@@ -77,6 +76,10 @@
     // this button; the phone lost it when the full-screen view moved into this component.
     newsActive = false,
     ontoggleNews = null,
+    // The jam (docs/designs/jam/): `onjam` opens the jam sheet, `jamActive` tints its button
+    // while a jam runs. Null hides the button.
+    jamActive = false,
+    onjam = null,
     // "Zwevende speler" in the header's menu (#178): the app floats as a window. Null in a
     // browser tab, which hides the entry.
     onfloat = null,
@@ -682,9 +685,8 @@
             {/if}
             {/if}
             <button
-              class="w-16 h-16 bg-white rounded-full text-black flex items-center justify-center cursor-pointer transition-transform hover:scale-105 {playLocked ? 'opacity-50 cursor-not-allowed' : ''}"
+              class="w-16 h-16 bg-white rounded-full text-black flex items-center justify-center cursor-pointer transition-transform hover:scale-105"
               onclick={ontogglePlay}
-              disabled={playLocked}
               aria-label={playing ? $t('nowPlaying.pause') : $t('nowPlaying.play')}
             >
               {#if buffering}
@@ -790,6 +792,18 @@
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
                   <path d="M20 3H4a2 2 0 0 0-2 2v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V5a2 2 0 0 0-2-2zM5 18a1 1 0 0 1-1-1V5h12v12a3 3 0 0 0 .17 1zm14 0a1 1 0 0 1-1-1V5h2v12a1 1 0 0 1-1 1zM6 7h8v2H6zm0 4h8v2H6zm0 4h5v2H6z"></path>
                 </svg>
+              </button>
+            {/if}
+            {#if onjam}
+              <button
+                class="shrink-0 bg-transparent border-none p-2 cursor-pointer transition-colors hover:text-white {jamActive ? 'text-brand' : 'text-muma-spotify-text'}"
+                data-testid="now-playing-jam"
+                onclick={onjam}
+                title={jamActive ? $t('jam.active') : $t('jam.title')}
+                aria-label={$t('jam.title')}
+                aria-pressed={jamActive}
+              >
+                <Users size={24} aria-hidden="true" />
               </button>
             {/if}
             {#if track?.workId}

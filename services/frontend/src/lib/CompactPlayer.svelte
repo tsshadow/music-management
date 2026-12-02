@@ -38,7 +38,6 @@
     artistUrl = null,
     tint = null,
     transportLocked = false,
-    playLocked = false,
     isLiveStation = false,
     restoringQueue = false,
     showRating = true,
@@ -113,7 +112,7 @@
       <button
         class="{large ? 'w-20 h-20' : 'w-9 h-9'} rounded-full bg-white text-black border-none flex items-center justify-center cursor-pointer hover:scale-105 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
         onclick={ontogglePlay}
-        disabled={playLocked || (!track && !restoringQueue)}
+        disabled={!track && !restoringQueue}
         aria-label={playing ? $t('player.pause') : $t('common.play')}
         data-testid="compact-play"
       >

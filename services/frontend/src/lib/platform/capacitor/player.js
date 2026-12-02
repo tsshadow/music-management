@@ -15,7 +15,7 @@ import { listen, fireAndForget } from "./listen.js";
  *
  * **`state()` is synchronous, and the bridge is not.** Every caller in the web
  * module reads `platform.player.state().position` inline -- in a progress bar,
- * in a scrobble, in the jam sync loop -- and a promise there would be a rewrite
+ * in a scrobble, in the jam host loop -- and a promise there would be a rewrite
  * of all of them for no gain. So the snapshot is cached: every event the plugin
  * sends carries the full state, `timeupdate` arrives four times a second while
  * playing, and `refresh()` pulls one on demand (the boot path uses it). What
@@ -187,6 +187,9 @@ export function createCapacitorPlayer(plugin) {
      * on this one flag.
      */
     ownsQueue: true,
+
+    /** The native service is the jam host device; `jam/jamHost.js` never runs here. */
+    hostsJam: true,
 
     /** Browser-only. There is no element to hand over and none is made. */
     attach() {},
@@ -419,6 +422,44 @@ export function createCapacitorPlayer(plugin) {
       if (!set) throw new Error(`Unknown player event: ${event}`);
       set.add(handler);
       return () => set.delete(handler);
+    },
+
+    /**
+     * The jam the native `PlaybackService` hosts, or null (docs/designs/jam/technical.md).
+     *
+     * The service is the host device in the app: it polls the commands and reports, also when
+     * the car started the jam and no Activity runs. Rejects on an APK without the jam methods,
+     * which the caller reads as "ask music-manager instead".
+     *
+     * @returns {Promise<object|null>} The state as the plugin gives it.
+     */
+    async jamState() {
+      return (await plugin.jamState()) ?? null;
+    },
+
+    /**
+     * Starts a jam with the queue the service plays.
+     *
+     * @param {{guestPlayback?: boolean}} [options]
+     * @returns {Promise<object|null>} The state, with `qr_url`.
+     */
+    async startJam(options = {}) {
+      return (await plugin.startJam(options)) ?? null;
+    },
+
+    /** Ends the jam the service hosts. The music plays on. */
+    async endJam() {
+      await plugin.endJam();
+    },
+
+    /**
+     * Follows the jam the service hosts: started, changed, or ended (null).
+     *
+     * @param {function(object|null): void} handler
+     * @returns {function(): void} Unsubscribes.
+     */
+    onJamChanged(handler) {
+      return listen(plugin, "jamChanged", (payload) => handler(payload ?? null));
     },
 
     /** The last snapshot the service sent or `refresh()` pulled. */

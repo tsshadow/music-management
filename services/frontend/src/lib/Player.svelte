@@ -2,7 +2,7 @@
   import { seedFromTrack } from './entitySeeds.js';
   import { t } from './i18n/index.js';
   import { onMount, untrack } from 'svelte';
-  import { currentTrack, playerState, authParams, credentials, playlist, isMobile, syncMode, highlightedTrackId, activeView, radioChannel, knownStations, radioNowPlaying, liveStation, favoriteStations, recentStations, mumaApiUrl, mumaApiKey, equalizerSettings, restUrl, nowPlayingOpen, openNowPlaying, closeNowPlaying, flushPersistedStores, compactPlayerProps } from './store.js';
+  import { currentTrack, playerState, authParams, credentials, playlist, isMobile, highlightedTrackId, activeView, radioChannel, knownStations, radioNowPlaying, liveStation, favoriteStations, recentStations, mumaApiUrl, mumaApiKey, equalizerSettings, restUrl, nowPlayingOpen, openNowPlaying, closeNowPlaying, flushPersistedStores, compactPlayerProps } from './store.js';
   import { extendQueue } from './listContinuation.js';
   // Opened from its button only: its own chunk (lazyViews.js, issue #114).
   import LazyView from './LazyView.svelte';
@@ -23,11 +23,9 @@
   import { createRadioController } from './radioController.js';
   import { createRadioStartGuard } from './radioStartGuard.js';
   import { stationAsTrack, stationFromNativeState, stationLogoUrl, withRecentStation } from './liveStation.js';
-  import { shouldPushJamState } from './radioSync.js';
   import { resolveDuration, progressPercent, formatTime, formatClock } from './playerProgress.js';
   import { registerRadioCommands } from './radioCommands.js';
   import { snapshotOf, restoreTarget, bulletinStreamUrl } from './newsQueue.js';
-  import { startQueue } from './queue.js';
   import { queueRestore } from './queueRestore.js';
   import Throbber from './loading/Throbber.svelte';
   import { startTrail, stepBack, stepForward } from './shuffleHistory.js';
@@ -46,10 +44,13 @@
   import { notify } from './notifications.js';
   import { ratings, ratingOf as ratingFor, tapStar } from './ratings.js';
   import { artistImageFallback, coverArtSrc, FALLBACK, localCoverArt, resolveCoverArt } from './coverArt.js';
-  import { offline, subsonicPost } from './subsonic.js';
+  import { offline } from './subsonic.js';
   import { fetchGenreTints, trackTint } from './genreTints.js';
   import { isSupported as isMiniplayerSupported, openMiniplayer, closeMiniplayer } from './miniplayerWindow.js';
-  import { PictureInPicture2 } from '@lucide/svelte';
+  import { PictureInPicture2, Users } from '@lucide/svelte';
+  import Modal from './Modal.svelte';
+  import JamSheet from './jam/JamSheet.svelte';
+  import { activeJam, endJam, hostsActiveJam, initJam, jamSheetOpen, registerJamPlayer } from './jam/jamStore.js';
 
   const { onnavigate, ontoggleQueue } = $props();
 
@@ -76,9 +77,6 @@
   let nativeQueuePositionTick = $state(0);
   let muted = $state(false);
   let lastVolume = $state(50);
-  let lastSyncTime = null;
-  let lastPushTime = 0;
-  let isSyncing = false;
 
   let radioController = null;
   // One guard for "the listener asked for a channel" (drops a repeat tap while the service is
@@ -360,6 +358,7 @@
    * @param {{slug: string}} channel
    */
   async function startRadio(channel) {
+    if (heldByJam(() => startRadio(channel))) return;
     liveStation.set(null);
     // A second tap on the channel that is still starting is the same request, not a new one.
     const ticket = radioStartGuard.begin(channel.slug);
@@ -392,6 +391,7 @@
    * @param {{slug: string, name: string, stream_url: string}} station
    */
   async function startStation(station) {
+    if (heldByJam(() => startStation(station))) return;
     radioStartGuard.invalidate();
     if (!nativePlayback) radioController?.stop();
     endRadioDisplay();
@@ -437,8 +437,8 @@
   let followedTrack = null;
 
   // A track picked while a station or MuMa Radio plays ends the radio, and that track plays.
-  // Writes that are no pick are skipped: the app-start restore, a jam this device follows, and
-  // the service reporting where it is.
+  // Writes that are no pick are skipped: the app-start restore and the service reporting where it
+  // is.
   $effect(() => {
     const picked = $currentTrack;
     const radioOn = Boolean($liveStation) || Boolean($radioChannel);
@@ -448,7 +448,6 @@
     if (firstRun || !newPick || !picked || !radioOn) return;
     if (picked === followedTrack) return;
     if ($queueRestore.status === 'restoring') return;
-    if (String($syncMode).startsWith('follower')) return;
     untrack(() => leaveRadioForTrack());
   });
 
@@ -477,6 +476,7 @@
    * buys the same authentication the rest of the app uses.
    */
   async function toggleNews() {
+    if (!newsSnapshot && heldByJam(() => toggleNews())) return;
     if (nativePlayback) {
       // One call either way: the service already knows whether a bulletin is
       // running, so this is the exact toggle the notification's own news
@@ -570,136 +570,6 @@
   }
 
   /**
-   * Sends the current player state to the server if sync mode is active.
-   * 
-   * @param {boolean|null} overridePlaying - Optional override for the playing state.
-   * @param {string|null} overrideTrackId - Optional override for the current track ID.
-   */
-  async function pushJamState(overridePlaying = null, overrideTrackId = null) {
-    if ($syncMode === 'off' || isSyncing || !$credentials.username || $liveStation) return;
-    lastPushTime = Date.now();
-    try {
-        // Use overrides if provided, otherwise use local state
-        const engine = platform.player.state();
-        const currentId = overrideTrackId !== null ? overrideTrackId : ($currentTrack?.id || '');
-        const isPlaying = overridePlaying !== null ? overridePlaying : engine.status === 'playing';
-        const position = Math.floor(engine.position * 1000);
-
-        // One `id` per queued track: a POST body, because a long queue in the query string
-        // is a request line proxies refuse with 414.
-        const fields = $playlist.map((t) => ['id', t.id]);
-        if (currentId !== '') fields.push(['current', currentId]);
-        fields.push(['playing', isPlaying]);
-        // In follower mode, we NEVER push periodic position to avoid fighting the host.
-        // The 'position' parameter is only included if we are the Host.
-        if ($syncMode === 'host') fields.push(['position', position]);
-
-        await subsonicPost('savePlayQueue', fields, $authParams);
-    } catch (e) {
-        console.error("Jam push failed", e);
-    }
-  }
-
-  /**
-   * Fetches the player state from the server and synchronizes the local player.
-   */
-  async function syncJam() {
-    if ($syncMode === 'off' || isSyncing || !$credentials.username || !platform.player.ready()) return;
-
-    // Don't sync from server if we just pushed our own state (within last 5 seconds)
-    // to avoid "jumps" caused by server having slightly outdated state.
-    if (Date.now() - lastPushTime < 5000) return;
-
-    isSyncing = true;
-    try {
-      const params = $authParams;
-      const response = await fetch(restUrl(`/rest/getPlayQueue?${params}`));
-      const data = await response.json();
-      const playQueue = data['subsonic-response']?.playQueue;
-
-      if (playQueue) {
-        const serverChanged = playQueue.changed;
-        if (serverChanged !== lastSyncTime) {
-          if (playQueue.entry) {
-            const tracks = Array.isArray(playQueue.entry) ? playQueue.entry : [playQueue.entry];
-
-            // Sync playlist. A jam sync restores a queue, it does not start one -- the
-            // 'view: null' here clears queueSource instead of attributing the synced
-            // tracks to whatever screen happens to be open on this device right now.
-            if (JSON.stringify(tracks.map(t => t.id)) !== JSON.stringify($playlist.map(t => t.id))) {
-                startQueue(tracks, { view: null });
-            }
-
-            // Sync current track
-            const currentTrackId = playQueue.current;
-            const serverTrack = tracks.find(t => t.id === currentTrackId);
-            const trackChanged = serverTrack && String($currentTrack?.id) !== String(serverTrack.id);
-
-            const serverPlaying = playQueue.playing === "true" || playQueue.playing === true;
-            const playingChanged = serverPlaying !== (platform.player.state().status === 'playing');
-
-            // HOST LOGIC: Only apply changes if the server state is different from local
-            // (indicating a remote command from a Follower)
-            if ($syncMode === 'host') {
-                if (trackChanged || playingChanged) {
-                    if (trackChanged) currentTrack.set(serverTrack);
-                    if (playingChanged) {
-                        if (serverPlaying) platform.player.play().catch(() => {});
-                        else platform.player.pause();
-                    }
-                }
-                lastSyncTime = serverChanged;
-                return;
-            }
-
-            // JAM FOLLOWER LOGIC: Remote control, no local audio
-            if ($syncMode === 'follower-jam') {
-                if (trackChanged) {
-                    currentTrack.set(serverTrack);
-                }
-                // Update local playing state store so UI reflects host state
-                playerState.update(s => ({ ...s, playing: serverPlaying }));
-                
-                // Ensure audio is stopped
-                if (platform.player.state().status === 'playing') {
-                    platform.player.pause();
-                }
-                lastSyncTime = serverChanged;
-                return;
-            }
-
-            // RADIO FOLLOWER LOGIC: Apply everything from server (Listen along)
-            if (trackChanged) {
-                currentTrack.set(serverTrack);
-            }
-
-            const serverPos = (playQueue.position || 0) / 1000;
-            const engine = platform.player.state();
-
-            // Sync position if difference > 5 seconds
-            if (Math.abs(engine.position - serverPos) > 5) {
-                platform.player.seek(serverPos);
-            }
-
-            // Sync play/pause
-            if (serverPlaying && engine.status !== 'playing') {
-                platform.player.play().catch(() => {});
-            } else if (!serverPlaying && engine.status === 'playing') {
-                platform.player.pause();
-            }
-
-            lastSyncTime = serverChanged;
-          }
-        }
-      }
-    } catch (e) {
-      console.error("Jam sync failed", e);
-    } finally {
-      isSyncing = false;
-    }
-  }
-
-  /**
    * Toggles between play and pause states.
    */
   function togglePlay() {
@@ -711,12 +581,6 @@
     // MuMa Radio plays along with a shared clock, so a pause has no meaning: this leaves it.
     if ($radioChannel) {
         stopAnyRadio();
-        return;
-    }
-
-    if ($syncMode === 'follower-jam') {
-        // Remote control: toggle the state reported by the server
-        pushJamState(!$playerState.playing);
         return;
     }
 
@@ -733,9 +597,6 @@
         console.error("Playback failed", e);
         notify.error($t('notify.playbackFailed'), { detail: e.message });
       });
-    }
-    if ($syncMode !== 'off') {
-      pushJamState();
     }
   }
 
@@ -775,13 +636,11 @@
    * N tracks, shuffle and repeat are the service's own, and the UI follows the reports exactly as
    * it does for the notification or a head unit.
    *
-   * Not for a jam follower, whose "next" is a request to the host rather than to this device.
-   *
    * @param {'next'|'previous'} direction
    * @returns {boolean} True when the service was asked and the caller has nothing left to do.
    */
   function sendTransportIntent(direction) {
-      if (!nativePlayback || $syncMode === 'follower-jam') return false;
+      if (!nativePlayback) return false;
       if (direction === 'next') platform.player.next();
       else platform.player.previous();
       return true;
@@ -822,12 +681,6 @@
 
       const nextTrack = p[nextIndex];
       if (nextTrack) {
-          if ($syncMode === 'follower-jam') {
-              // Remote control: send intent to play next track
-              pushJamState(true, nextTrack.id);
-              return;
-          }
-
           // If it's the same track (e.g. single track playlist), restart it manually
           // because the $effect that watches currentTrack might not trigger on same ID
           if (String($currentTrack?.id) === String(nextTrack.id) && platform.player.ready()) {
@@ -835,9 +688,6 @@
               platform.player.play().catch(() => {});
           }
           currentTrack.set(nextTrack);
-      }
-      if ($syncMode !== 'off') {
-        pushJamState();
       }
   }
 
@@ -884,20 +734,11 @@
 
       const prevTrack = p[prevIndex];
       if (prevTrack) {
-          if ($syncMode === 'follower-jam') {
-              // Remote control: send intent to play previous track
-              pushJamState(true, prevTrack.id);
-              return;
-          }
-
           if (String($currentTrack?.id) === String(prevTrack.id) && platform.player.ready()) {
               platform.player.seek(0);
               platform.player.play().catch(() => {});
           }
           currentTrack.set(prevTrack);
-      }
-      if ($syncMode !== 'off') {
-        pushJamState();
       }
   }
 
@@ -1219,9 +1060,6 @@
     const clamped = Math.max(0, Math.min(duration, seconds));
     logAction('player.seek', { trackId: track?.id ?? null, seconds: Math.round(clamped) });
     platform.player.seek(clamped);
-    if ($syncMode !== 'off') {
-      pushJamState();
-    }
   }
 
   /**
@@ -1302,18 +1140,6 @@
       // A fresh run of shuffle starts its trail here, so the first "previous"
       // after switching it on goes back to the track that was playing.
       shuffleTrail = startTrail($currentTrack?.id);
-  }
-
-  /**
-   * Toggles the sync mode: off -> host -> follower-jam -> follower-radio -> off.
-   */
-  function toggleJamMode() {
-      syncMode.update(m => {
-          if (m === 'off') return 'host';
-          if (m === 'host') return 'follower-jam';
-          if (m === 'follower-jam') return 'follower-radio';
-          return 'off';
-      });
   }
 
   /**
@@ -1441,26 +1267,63 @@
     }
     return $playlist.findIndex((t) => String(t.id) === String($currentTrack?.id));
   });
-  const syncColor = $derived(
-    $syncMode === 'host' ? '#1db954' : 
-    ($syncMode === 'follower-jam' ? '#3d91ff' : 
-    ($syncMode === 'follower-radio' ? '#b266ff' : '#b3b3b3'))
-  );
-  const syncTitle = $derived(
-    $syncMode === 'host' ? $t('player.syncHost') :
-    ($syncMode === 'follower-jam' ? $t('player.syncRemote') :
-    ($syncMode === 'follower-radio' ? $t('player.syncListener') : $t('player.syncOff')))
-  );
   // The Radio page is not inside the player; it reaches these from its click handlers.
   onMount(() => registerRadioCommands({ startRadio, startStation, stop: stopAnyRadio }));
 
+  // The jam (docs/designs/jam/): in a browser this page plays a jam it hosts, so the host loop
+  // drives the same transport as the buttons here.
+  onMount(() => {
+    const unregister = registerJamPlayer({
+      next: playNext,
+      previous: playPrev,
+      play: () => {
+        if (platform.player.state().status !== 'playing') togglePlay();
+      },
+      pause: () => {
+        if (platform.player.state().status === 'playing') togglePlay();
+      },
+      status: () => platform.player.state().status,
+      positionMs: () => Math.round((platform.player.state().position || 0) * 1000),
+    });
+    const stopJam = initJam();
+    return () => {
+      unregister();
+      stopJam();
+    };
+  });
+
+  /** The radio start a listener tapped while this device plays a jam, held until they answer. */
+  let pendingJamAction = $state(null);
+
+  /**
+   * Holds back a radio, station or news start while this device plays a jam: the listener is
+   * asked to end the jam first.
+   *
+   * @param {function(): void} action - The start, run again once the jam has ended.
+   * @returns {boolean} True when the start waits for the answer.
+   */
+  function heldByJam(action) {
+    if (!hostsActiveJam()) return false;
+    pendingJamAction = action;
+    return true;
+  }
+
+  /**
+   * Ends the jam and runs the held start in the same tap, so the browser still lets it play.
+   * The end request runs behind it.
+   */
+  function endJamAndContinue() {
+    const action = pendingJamAction;
+    pendingJamAction = null;
+    endJam().catch((e) => console.error('Could not end the jam', e));
+    action?.();
+  }
+
   const newsColor = $derived(newsSnapshot ? '#b266ff' : '#b3b3b3');
-  // Radio listeners cannot steer the stream, exactly like a follower-radio client.
+  // Radio listeners cannot steer the stream.
   /** True while the app-start queue restore runs behind the mounted app (`queueRestore.js`). */
   const restoringQueue = $derived($queueRestore.status === 'restoring');
-  const transportLocked = $derived($syncMode === 'follower-radio' || $radioChannel !== null || $liveStation !== null);
-  // The play button still works on radio: it pauses a station, and it leaves MuMa Radio.
-  const playLocked = $derived($syncMode === 'follower-radio');
+  const transportLocked = $derived($radioChannel !== null || $liveStation !== null);
   const releaseDate = $derived(track ? releaseDateLabel(track) : '');
   // `coverArtSrc` is the one place that knows whether this device has a local,
   // offline copy of the art; going through it here means the mini player and
@@ -1506,7 +1369,6 @@
       artistUrl,
       tint,
       transportLocked,
-      playLocked,
       isLiveStation: $liveStation !== null,
       restoringQueue,
     });
@@ -1550,28 +1412,6 @@
         : window.location.origin + '/images/spotify-fallback.svg',
       duration: fallbackLength,
     });
-  });
-
-  $effect(() => {
-    let interval;
-    if ($syncMode !== 'off') {
-        interval = setInterval(syncJam, 4000);
-        syncJam();
-    }
-    return () => {
-        if (interval) clearInterval(interval);
-    };
-  });
-
-  $effect(() => {
-    // Explicitly depend on state that should trigger a sync
-    const _p = $playlist;
-    const _t = track;
-    const _pl = playing;
-
-    if (shouldPushJamState($syncMode, isSyncing, $credentials.username)) {
-        pushJamState();
-    }
   });
 
   let lastTrackId = null;
@@ -1739,8 +1579,6 @@
         // Loading a stream URL here as well would be the second engine.
         if (nativePlayback) return;
 
-        // Don't load audio in remote-only jam mode
-        if ($syncMode === 'follower-jam') return;
         // Radio owns the audio element while it is on; the controller decides
         // what to load and at which offset.
         if ($radioChannel) return;
@@ -2021,9 +1859,8 @@
           </button>
         {/if}
         <button
-          class="bg-transparent border-none p-0 text-white hover:scale-105 transition-transform {playLocked ? 'opacity-50 cursor-not-allowed' : ''}"
+          class="bg-transparent border-none p-0 text-white hover:scale-105 transition-transform"
           onclick={togglePlay} 
-          disabled={playLocked}
           aria-label={playing ? $t('player.pause') : $t('common.play')}
         >
           <!-- Buffering: the inline throbber in the icon's 32px box, so the row does not move.
@@ -2105,10 +1942,11 @@
       ontoggleEqualizer={() => (showEqualizer = !showEqualizer)}
       {ontoggleQueue}
       onopenOutputPicker={openOutputPicker}
-      {playLocked}
       isLiveStation={$liveStation !== null}
       newsActive={newsSnapshot !== null}
       ontoggleNews={toggleNews}
+      jamActive={$activeJam !== null}
+      onjam={() => jamSheetOpen.set(true)}
       onfloat={platform.system.isNative ? floatPlayer : null}
       {onnavigate}
     />
@@ -2208,9 +2046,8 @@
         {/if}
         {/if}
         <button
-          class="w-9 h-9 bg-white rounded-full text-black flex items-center justify-center cursor-pointer transition-transform hover:scale-105 {playLocked ? 'opacity-50 cursor-not-allowed' : ''}"
+          class="w-9 h-9 bg-white rounded-full text-black flex items-center justify-center cursor-pointer transition-transform hover:scale-105"
           onclick={togglePlay}
-          disabled={playLocked}
         >
           {#if buffering}
             <span class="flex" data-testid="play-buffering">
@@ -2334,14 +2171,14 @@
         </svg>
       </button>
       <button
-        class="bg-transparent border-none p-0 flex items-center justify-center cursor-pointer transition-colors"
-        onclick={toggleJamMode}
-        title={syncTitle}
-        style="color: {syncColor}"
+        class="bg-transparent border-none p-0 flex items-center justify-center cursor-pointer transition-colors hover:text-white {$activeJam ? 'text-brand' : 'text-muma-spotify-text'}"
+        onclick={() => jamSheetOpen.set(true)}
+        title={$activeJam ? $t('jam.active') : $t('jam.title')}
+        aria-label={$t('jam.title')}
+        aria-pressed={$activeJam !== null}
+        data-testid="jam-button"
       >
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-5.5-8c0 3.03 2.47 5.5 5.5 5.5s5.5-2.47 5.5-5.5-2.47-5.5-5.5-5.5-5.5 2.47-5.5 5.5z"></path>
-          </svg>
+        <Users size={16} aria-hidden="true" />
       </button>
       {#if equalizerSupported}
         <div class="relative">
@@ -2432,6 +2269,33 @@
         <div class="h-full bg-white rounded-sm" style="width: {volume}%"></div>
       </div>
     </div>
+  {/if}
+
+  {#if $jamSheetOpen}
+    <JamSheet onclose={() => jamSheetOpen.set(false)} />
+  {/if}
+
+  {#if pendingJamAction}
+    <Modal title={$t('jam.endFirstTitle')} onclose={() => (pendingJamAction = null)} widthClass="max-w-md">
+      <div class="p-6 flex flex-col gap-4">
+        <p class="m-0 text-muma-spotify-text">{$t('jam.endFirstBody')}</p>
+        <div class="flex justify-end gap-2">
+          <button
+            class="bg-transparent border border-white/20 rounded-full px-4 py-2 cursor-pointer"
+            onclick={() => (pendingJamAction = null)}
+          >
+            {$t('common.cancel')}
+          </button>
+          <button
+            class="bg-brand text-black font-bold rounded-full px-4 py-2 border-none cursor-pointer"
+            onclick={endJamAndContinue}
+            data-testid="jam-end-first"
+          >
+            {$t('jam.endFirstConfirm')}
+          </button>
+        </div>
+      </div>
+    </Modal>
   {/if}
 
   {#if track && releaseDate}

@@ -144,6 +144,8 @@ export function normalizeNativeJam(payload) {
   const raw = /** @type {any} */ (payload);
   const jam = raw.jam ?? raw.state ?? raw;
   if (!jam || typeof jam !== "object" || !jam.jam_id || jam.status === "ended") return null;
+  // The native service sends `active: false` when its jam ended.
+  if (jam.active === false) return null;
   return { ...jam, is_host_device: jam.is_host_device ?? true, qr_url: raw.qr_url ?? jam.qr_url };
 }
 

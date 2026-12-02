@@ -67,6 +67,7 @@ describe("jam store", () => {
   it("reads a native jam in every shape the plugin may send", () => {
     expect(normalizeNativeJam(null)).toBe(null);
     expect(normalizeNativeJam({ jam: null })).toBe(null);
+    expect(normalizeNativeJam({ active: false, jam_id: "j1" })).toBe(null);
     expect(normalizeNativeJam({ ...STATE, status: "ended" })).toBe(null);
     expect(normalizeNativeJam({ jam: STATE, qr_url: "/jam#t=q" })).toMatchObject({
       jam_id: "j1",

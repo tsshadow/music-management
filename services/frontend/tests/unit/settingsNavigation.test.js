@@ -48,7 +48,11 @@ describe("player settings navigation", () => {
   it("only offers the personal tabs -- server administration lives in the management view", () => {
     render(SettingsSidebar, { onnavigate: () => {} });
 
-    const labels = screen.getAllByRole("button").map((button) => button.textContent.trim());
+    // The MuMa logo above the tabs is the button home, not a tab.
+    const labels = screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-label") !== "Home")
+      .map((button) => button.textContent.trim());
     expect(labels).toEqual(["Account", "Weergave", "Over", "Handleiding"]);
     // Over and Handleiding sit under one heading, apart from the account's own settings.
     expect(screen.getByRole("heading", { name: "Over en hulp" })).toBeTruthy();

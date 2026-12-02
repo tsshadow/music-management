@@ -40,6 +40,7 @@
 
 #include "ParameterParsing.hpp"
 #include "SubsonicId.hpp"
+#include "TrackForm.hpp"
 #include "responses/Album.hpp"
 #include "responses/AlbumInfo.hpp"
 #include "responses/Artist.hpp"
@@ -742,10 +743,16 @@ namespace lms::api::subsonic
         const std::size_t offset{ getParameterAs<std::size_t>(context.getParameters(), "offset").value_or(0) };
         const std::size_t count{ getParameterAs<std::size_t>(context.getParameters(), "size").value_or(getParameterAs<std::size_t>(context.getParameters(), "count").value_or(100)) };
         const std::string role{ getParameterAs<std::string>(context.getParameters(), "role").value_or("all") };
+        // MuMa's browse filters (docs/designs/artist-browse-filters/): a genre and a label by
+        // name, and the forms of the Sets view. They narrow on one track together.
+        const std::optional<std::string> genre{ getParameterAs<std::string>(context.getParameters(), "genre") };
+        const std::optional<std::string> label{ getParameterAs<std::string>(context.getParameters(), "label") };
+        std::vector<std::string> forms{ parseTrackForms(context.getParameters()) };
 
         Artist::FindParameters params;
         params.filters.setMediaLibrary(mediaLibrary);
         params.setRange(Range{ offset, count });
+        params.forms = std::move(forms);
 
         // Backs the keywords below: FindParameters::keywords holds string_views into it, so it
         // must outlive every Artist::find call made with these parameters.
@@ -790,10 +797,29 @@ namespace lms::api::subsonic
             params.setSortMethod(ArtistSortMethod::SortName);
 
         auto transaction{ context.getDbSession().createReadTransaction() };
-        const auto artists = Artist::findIds(context.getDbSession(), params);
 
         Response response{ Response::createOkResponse(context.getServerProtocolVersion()) };
         Response::Node& artistListNode{ response.createNode("artistList") };
+
+        // A genre or label the library no longer has is an empty list, not an error: the web
+        // player keeps the last filter, and "no artists" is the honest answer to it.
+        if (genre.has_value() && !genre->empty())
+        {
+            const ClusterType::pointer clusterType{ ClusterType::find(context.getDbSession(), "GENRE") };
+            const Cluster::pointer cluster{ clusterType ? clusterType->getCluster(*genre) : Cluster::pointer{} };
+            if (!cluster)
+                return response;
+            params.filters.setClusters(std::initializer_list<ClusterId>{ cluster->getId() });
+        }
+        if (label.has_value() && !label->empty())
+        {
+            const Label::pointer labelObject{ Label::find(context.getDbSession(), *label) };
+            if (!labelObject)
+                return response;
+            params.filters.setLabel(labelObject->getId());
+        }
+
+        const auto artists = Artist::findIds(context.getDbSession(), params);
 
         for (const ArtistId artistId : artists.results)
         {

@@ -73,6 +73,10 @@ namespace lms::db
             UserId ratingUser;                              // only artists rated by this user
             std::optional<int> minRating;                   // and with at least this rating
             TrackId track;                                  // artists involved in this track
+            //: Only artists credited on a track of one of these forms (track, set, liveset, podcast),
+            //: as muma classified it. Several forms are OR; an unclassified track matches none.
+            //: docs/designs/artist-browse-filters/.
+            std::vector<std::string> forms;
 
             FindParameters& setFilters(const Filters& _filters)
             {

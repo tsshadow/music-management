@@ -209,6 +209,12 @@ The system key passes every check. Routes not marked otherwise need any authenti
   See docs/designs/artist-curation/technical.md, "Wiring the queue". Added, additive: `decided_by=<name>`
   narrows a decided list to one decider, and `sort=decided` orders it newest decision first --
   `?state=white&decided_by=auto-external&sort=decided` is the review list of the scheduled evidence run.
+- **POST `/api/rules/artists/status`** (added; `music.read`): body `{"names": [...]}`, at most 200 names
+  (more is a `400`). Response `{"statuses": {<name>: "pending"|"rejected"|"trusted"|"unknown"}}`, keyed by
+  the spelling asked; the match ignores case. `trusted` is approved or legacy-trusted, `pending` is in the
+  library and undecided, `unknown` is neither in the library nor decided. The Artiesten page asks it per
+  page for its pending and rejected tags; LMS `getArtistList` takes the optional `genre`, `label` and
+  `form` filters for the same page. See docs/designs/artist-browse-filters/technical.md.
 - **GET `/api/rules/artists/auto-approve/runs`** (added; any authenticated account; `limit` 1-365, default
   30): the scheduled evidence run's ledger, `{"runs": [{"id", "started_at", "finished_at", "dry_run",
   "new_names", "backlog_names", "approved", "applied", "unresolved", "skipped", "incomplete", "requests",

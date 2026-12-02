@@ -1532,6 +1532,37 @@ class DownloadAccountsTest:
         assert api.get('/api/youtube', headers=headers).json() == []
 
 
+class ArtistStatusTest:
+    """The artists browser's pending tag (docs/designs/artist-browse-filters/)."""
+
+    def test_each_name_gets_its_curation_tag(self, api, headers, db):
+        with db.cursor() as cursor:
+            cursor.executemany(
+                'INSERT INTO library_artists (name) VALUES (%s)',
+                [('Angerfist',), ('Dr. Peacock',), ('Premiere',)],
+            )
+            cursor.execute("INSERT INTO rules_artist_legacy_trust (name) VALUES ('Dr. Peacock')")
+            # A decision outlives its library row: 'Gone Name' has no library_artists row.
+            cursor.executemany(
+                'INSERT INTO rules_artists (name, state) VALUES (%s, %s)',
+                [('Angerfist', 'white'), ('Gone Name', 'black')],
+            )
+
+        response = api.post(
+            '/api/rules/artists/status',
+            headers=headers,
+            json={'names': ['Angerfist', 'Dr. Peacock', 'Premiere', 'Gone Name', 'Nobody']},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()['statuses'] == {
+            'Angerfist': 'trusted',
+            'Dr. Peacock': 'trusted',
+            'Premiere': 'pending',
+            'Gone Name': 'rejected',
+            'Nobody': 'unknown',
+        }
+
+
 class ArtistRedirectsTest:
     """Bug 080: rejecting or undoing a name must not leave redirects pointing at it."""
 

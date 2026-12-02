@@ -57,7 +57,8 @@ namespace lms::db
                 || params.filters.clusters.size() == 1
                 || params.filters.codec.has_value()
                 || params.filters.label.isValid()
-                || params.filters.releaseType.isValid())
+                || params.filters.releaseType.isValid()
+                || !params.forms.empty())
             {
                 query.join("track_artist_link t_a_l ON t_a_l.artist_id = a.id");
             }
@@ -67,7 +68,8 @@ namespace lms::db
                 || params.writtenAfter.isValid()
                 || params.filters.codec.has_value()
                 || params.filters.label.isValid()
-                || params.filters.releaseType.isValid())
+                || params.filters.releaseType.isValid()
+                || !params.forms.empty())
             {
                 query.join("track t ON t.id = t_a_l.track_id");
 
@@ -87,6 +89,15 @@ namespace lms::db
                 {
                     query.join("release_release_type r_r_t ON r_r_t.release_id = t.release_id");
                     query.where("r_r_t.release_type_id = ?").bind(params.filters.releaseType);
+                }
+
+                // On the same track row as the label and the cluster filters, so "liveset on
+                // Scantraxx" means one track that is both, not two unrelated ones.
+                if (!params.forms.empty())
+                {
+                    query.where("t.form IN (" + utils::createPlaceholders(params.forms.size()) + ")");
+                    for (const std::string& form : params.forms)
+                        query.bind(form);
                 }
             }
 

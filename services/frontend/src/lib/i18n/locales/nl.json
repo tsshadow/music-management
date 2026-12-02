@@ -30,6 +30,20 @@
     "verified": "Geverifieerde artiest",
     "edit": "Artiest bewerken"
   },
+  "artistBrowse": {
+    "releaseCount": {
+      "one": "{count} release",
+      "other": "{count} releases"
+    },
+    "songCount": {
+      "one": "{count} nummer",
+      "other": "{count} nummers"
+    },
+    "tag": {
+      "pending": "pending",
+      "rejected": "afgewezen"
+    }
+  },
   "boot": {
     "connecting": "Verbinden met de server…",
     "offlineStart": "Offline starten…",
@@ -216,6 +230,7 @@
   },
   "filter": {
     "allGenres": "Alle Genres",
+    "allLabels": "Alle labels",
     "allRatings": "Alle",
     "allYears": "Alle Jaren",
     "clearFilter": "{name} wissen",

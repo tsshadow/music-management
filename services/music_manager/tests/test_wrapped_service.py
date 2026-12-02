@@ -129,6 +129,32 @@ class LoadPeriodTest:
         ((_sql, params),) = cursor.statements_matching('SELECT DISTINCT track_id')
         assert params == (datetime(2026, 1, 1), datetime(2027, 1, 1), 'alice')
 
+    def test_user_history_reads_five_whole_years_before_the_period(self):
+        cursor = ScriptedCursor(
+            [
+                (
+                    'WHERE l.username = %s AND l.listened_at >= %s',
+                    None,
+                    [
+                        {
+                            'listened_at': datetime(2024, 12, 31, 23, 30),
+                            'track_id': 7,
+                            'artist_id': 3,
+                            'artist': 'A',
+                            'release_year': 2010,
+                        }
+                    ],
+                ),
+                ('SELECT tg.track_id, rg.name', None, [{'track_id': 7, 'name': 'Hardcore'}]),
+            ]
+        )
+        amsterdam = ListeningScope('alice', date(2026, 3, 1), date(2026, 6, 30), ZoneInfo('Europe/Amsterdam'))
+        history = wd.load_user_history(cursor, amsterdam)
+        ((_sql, params),) = cursor.statements_matching('WHERE l.username = %s AND l.listened_at >= %s')
+        assert params == ('alice', datetime(2020, 12, 31, 23), datetime(2025, 12, 31, 23))
+        assert history.prior_listens[0].local.year == 2025
+        assert history.prior_track_genres == {7: ['Hardcore']}
+
 
 class PayloadTest:
     def test_user_tab_has_every_card_in_order_and_paths(self):

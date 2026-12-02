@@ -84,7 +84,10 @@ class PeriodData:
         Uptempo Hardcore is a subgenre of Hardcore, so an uptempo track has both tags; counting
         both lets the parent win every time (docs/designs/wrapped-specific-genre/).
         """
-        names = self.genres.get(track_id) or []
+        return self.most_specific(self.genres.get(track_id) or [])
+
+    def most_specific(self, names: list[str]) -> list[str]:
+        """`names` without any genre that is a parent of another one in it, sorted."""
         kept = deepest({name.lower() for name in names}, self.genre_parents)
         return sorted({name for name in names if name.lower() in kept})
 
@@ -297,6 +300,21 @@ def load_period(cursor, scope: ListeningScope, library_scope: bool = False) -> P
     return data
 
 
+@dataclass(frozen=True, slots=True)
+class PriorListen:
+    """One linked listen of the reader in the years before the period, in the reader's zone."""
+
+    local: datetime
+    track_id: int
+    artist_id: int | None
+    artist: str | None
+    release_year: int | None
+
+
+#: How many calendar years before the period Time Machine looks back.
+PRIOR_YEARS = 5
+
+
 @dataclass
 class UserHistory:
     """What the User tab compares a period with: the reader's own past and the other listeners."""
@@ -305,6 +323,10 @@ class UserHistory:
     prior_artists: set[int] = field(default_factory=set)
     others_tracks: set[int] = field(default_factory=set)
     ratings: list[dict] = field(default_factory=list)
+    #: Linked listens of the PRIOR_YEARS whole calendar years before the period, oldest first.
+    prior_listens: list[PriorListen] = field(default_factory=list)
+    #: The genres of the tracks in `prior_listens`.
+    prior_track_genres: dict[int, list[str]] = field(default_factory=dict)
 
 
 PRIOR_GENRES_SQL = """
@@ -330,6 +352,30 @@ OTHERS_TRACKS_SQL = """
     WHERE listened_at >= %s AND listened_at < %s AND username <> %s AND track_id IS NOT NULL
 """
 
+# The reader's linked listens of the whole years before the period (docs/designs/wrapped-extra-cards/).
+PRIOR_LISTENS_SQL = (
+    """
+    SELECT l.listened_at, l.track_id, t.primary_artist_id AS artist_id,
+           COALESCE(a.name, t.display_artist) AS artist, """
+    + release_year_sql('t')
+    + """ AS release_year
+    FROM scrobble_listens l
+    JOIN library_tracks t ON t.id = l.track_id
+    LEFT JOIN library_artists a ON a.id = t.primary_artist_id
+    WHERE l.username = %s AND l.listened_at >= %s AND l.listened_at < %s
+    """
+)
+
+PRIOR_GENRES_OF_TRACKS_SQL = """
+    SELECT tg.track_id, rg.name
+    FROM library_track_genres tg
+    JOIN rules_genres rg ON rg.id = tg.genre_id AND rg.state <> 'black'
+    WHERE tg.track_id IN (
+        SELECT track_id FROM scrobble_listens
+        WHERE username = %s AND listened_at >= %s AND listened_at < %s AND track_id IS NOT NULL
+    )
+"""
+
 RATINGS_SQL = """
     SELECT entity_id, rating, updated_at
     FROM rating_tracks
@@ -346,6 +392,24 @@ def load_user_history(cursor, scope: ListeningScope) -> UserHistory:
     history.prior_artists = {row['artist_id'] for row in _fetch(cursor, PRIOR_ARTISTS_SQL, [username, start])}
     history.others_tracks = {row['track_id'] for row in _fetch(cursor, OTHERS_TRACKS_SQL, [start, end, username])}
     history.ratings = _fetch(cursor, RATINGS_SQL, [username])
+    first_year = scope.date_from.year if scope.date_from is not None else start.year
+    prior_start = scope._as_utc(date(first_year - PRIOR_YEARS, 1, 1))
+    prior_end = scope._as_utc(date(first_year, 1, 1))
+    bounds = [username, prior_start, prior_end]
+    for row in _fetch(cursor, PRIOR_LISTENS_SQL, bounds):
+        history.prior_listens.append(
+            PriorListen(
+                local=to_local(row['listened_at'], scope),
+                track_id=row['track_id'],
+                artist_id=row.get('artist_id'),
+                artist=row.get('artist'),
+                release_year=int(row['release_year']) if row.get('release_year') is not None else None,
+            )
+        )
+    history.prior_listens.sort(key=lambda listen: (listen.local, listen.track_id))
+    if history.prior_listens:
+        for row in _fetch(cursor, PRIOR_GENRES_OF_TRACKS_SQL, bounds):
+            history.prior_track_genres.setdefault(row['track_id'], []).append(row['name'])
     return history
 
 

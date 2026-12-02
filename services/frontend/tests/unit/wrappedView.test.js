@@ -63,12 +63,60 @@ describe("WrappedView", () => {
       expect(screen.getAllByTestId("wrapped-card")).toHaveLength(ALL_CARDS.length),
     );
     const kinds = new Set(screen.getAllByTestId("wrapped-card").map((card) => card.dataset.kind));
-    expect([...kinds].sort()).toEqual(["bars", "clock", "fact", "heatmap", "hero", "rank"]);
+    expect([...kinds].sort()).toEqual([
+      "bars",
+      "clock",
+      "fact",
+      "guess",
+      "heatmap",
+      "hero",
+      "rank",
+      "stats",
+    ]);
     expect(screen.getByTestId("wrapped-hours").children).toHaveLength(24);
     expect(screen.getByTestId("wrapped-heatmap").children).toHaveLength(7);
     expect(screen.getAllByTestId("wrapped-legend").length).toBeGreaterThan(0);
     expect(screen.getByTestId("wrapped-coverage")).toBeTruthy();
     expect(screen.getByTestId("wrapped-left-out").children).toHaveLength(2);
+  });
+
+  it("asks older or younger before it shows the listening age", async () => {
+    render(WrappedView, {
+      route: "2026/user",
+      fetcher: api(payloadWith(ALL_CARDS)),
+      platform: fakePlatform(),
+    });
+    const card = await waitFor(() => {
+      const found = document.querySelector('[data-card="listening_age"]');
+      expect(found).toBeTruthy();
+      return found;
+    });
+    expect(card.textContent).toContain("ouder of jonger dan in 2025");
+    expect(card.textContent).not.toContain("6 jaar");
+    await fireEvent.click(screen.getByRole("button", { name: "Jonger" }));
+    expect(card.textContent).toContain("6 jaar");
+    expect(card.textContent).toContain("Goed geraden.");
+  });
+
+  it("shares the listening age answer, also before a guess", async () => {
+    const platform = fakePlatform();
+    const renderImage = vi.fn(() => "data:image/png;base64,AAAA");
+    render(WrappedView, {
+      route: "2026/user",
+      fetcher: api(payloadWith(ALL_CARDS)),
+      platform,
+      renderImage,
+    });
+    const card = await waitFor(() => {
+      const found = document.querySelector('[data-card="listening_age"]');
+      expect(found).toBeTruthy();
+      return found;
+    });
+    await fireEvent.click(card.querySelector("button[aria-label]"));
+    await waitFor(() => expect(platform.system.share).toHaveBeenCalled());
+    const [face] = renderImage.mock.calls[0];
+    expect(face.headline).toBe("6 jaar");
+    expect(face.sentence).toContain("Jonger dan in 2025");
   });
 
   it("tints a genre card with its genre colour", async () => {

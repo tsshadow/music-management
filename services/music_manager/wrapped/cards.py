@@ -17,6 +17,7 @@ BLOCKED = 'blocked'
 NO_ARRIVAL_DATE = 'no_arrival_date'
 NO_REMIXER_CREDITS = 'no_remixer_credits'
 SAME_AS_TOP_ARTIST = 'same_as_top_artist'
+NO_EARLIER_YEAR = 'no_earlier_year'
 
 
 def basis(counted: int, of: int, unit: str = 'listens') -> dict[str, Any]:

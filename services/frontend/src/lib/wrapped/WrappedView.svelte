@@ -42,6 +42,8 @@
   import ClockCard from './ClockCard.svelte';
   import HeatmapCard from './HeatmapCard.svelte';
   import FactCard from './FactCard.svelte';
+  import StatsCard from './StatsCard.svelte';
+  import GuessCard from './GuessCard.svelte';
   import CoverageCard from './CoverageCard.svelte';
 
   const {
@@ -276,6 +278,10 @@
           <BarsCard face={entry.face} tint={entry.tint} {onshare} />
         {:else if entry.face.kind === 'clock'}
           <ClockCard face={entry.face} tint={entry.tint} {onshare} />
+        {:else if entry.face.kind === 'stats'}
+          <StatsCard face={entry.face} tint={entry.tint} {onshare} onlink={openLink} onplay={playCard} />
+        {:else if entry.face.kind === 'guess'}
+          <GuessCard face={entry.face} tint={entry.tint} {onshare} />
         {:else if entry.face.kind === 'heatmap'}
           <HeatmapCard face={entry.face} tint={entry.tint} {onshare} />
         {:else}

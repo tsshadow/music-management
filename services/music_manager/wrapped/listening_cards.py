@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 
 from services.music_manager.wrapped.cards import (
     NO_ARRIVAL_DATE,
+    NO_EARLIER_YEAR,
     NO_REMIXER_CREDITS,
     SAME_AS_TOP_ARTIST,
     basis,
@@ -24,7 +25,7 @@ from services.music_manager.wrapped.cards import (
     gated,
     ok,
 )
-from services.music_manager.wrapped.data import Listen, PeriodData, UserHistory, utc_bounds
+from services.music_manager.wrapped.data import Listen, PeriodData, PriorListen, UserHistory, utc_bounds
 from services.music_manager.wrapped.words import title_words
 
 TOP_N = 5
@@ -916,6 +917,198 @@ def card_unidentified(data: PeriodData) -> dict:
     rows = [listen for listen in data.listens if is_unidentified(listen)]
     distinct = {(listen.track_id, (listen.artist or '').lower()) for listen in rows}
     return gated('unidentified', len(rows), 1, lambda: {'listens': len(rows), 'distinct': len(distinct)})
+
+
+# -- cards from Spotify Wrapped 2026 (docs/designs/wrapped-extra-cards/) ----------------------
+
+#: The linked listens a year needs before Time Machine or Listening Age compares with it.
+MIN_YEAR_LISTENS = 50
+
+#: Sound Status: the share of plays on the top 5 artists from which a listener is devoted or balanced.
+DEVOTED_SHARE = 0.5
+BALANCED_SHARE = 0.2
+
+#: The places Listening Place compares; imported and unknown listens say nothing about a place.
+PLACES = ('web', 'phone', 'car')
+MIN_PLACE_LISTENS = 20
+
+
+def _year_row(year: int, rows: list[tuple[int | None, str | None, list[str]]]) -> dict:
+    """One Time Machine row: listens, top primary artist and top most specific genre."""
+    artists: Counter = Counter()
+    names: dict = {}
+    genres: Counter = Counter()
+    for artist_id, artist, track_genres in rows:
+        if artist_id is not None:
+            artists[artist_id] += 1
+            names.setdefault(artist_id, artist)
+        for genre in track_genres:
+            genres[genre] += 1
+    top_artist = _ranked(artists, names, 1)
+    top_genre = _ranked(genres, {g: g for g in genres}, 1)
+    return {
+        'year': year,
+        'listens': len(rows),
+        'artist_id': top_artist[0] if top_artist else None,
+        'artist': names[top_artist[0]] if top_artist else None,
+        'genre': top_genre[0] if top_genre else None,
+        'current': False,
+    }
+
+
+def _prior_of_year(history: UserHistory, year: int) -> list[PriorListen]:
+    return [listen for listen in history.prior_listens if listen.local.year == year]
+
+
+def card_time_machine(data: PeriodData, history: UserHistory) -> dict:
+    """Your listens, top artist and top genre per earlier calendar year, and for this period."""
+    linked = data.linked
+    if not linked:
+        return empty('time_machine')
+    if len(linked) < MIN_YEAR_LISTENS:
+        return below('time_machine', _linked_basis(data))
+    by_year: dict[int, list] = defaultdict(list)
+    for prior in history.prior_listens:
+        genres = data.most_specific(history.prior_track_genres.get(prior.track_id) or [])
+        by_year[prior.local.year].append((prior.artist_id, prior.artist, genres))
+    years = [_year_row(year, rows) for year, rows in sorted(by_year.items()) if len(rows) >= MIN_YEAR_LISTENS]
+    if not years:
+        return below('time_machine', _linked_basis(data), NO_EARLIER_YEAR)
+    current = _year_row(
+        data.date_to.year,
+        [(listen.artist_id, listen.artist, data.specific_genres(listen.tid)) for listen in linked],
+    )
+    current['current'] = True
+    return ok('time_machine', {'years': [*years, current], 'unmatched': data.unmatched}, _linked_basis(data))
+
+
+def _median_year(years: list[int]) -> int:
+    return int(statistics.median_low(years))
+
+
+def card_listening_age(data: PeriodData, history: UserHistory) -> dict:
+    """How old the music you played was, and the same for the year before when it has enough plays."""
+    years = [listen.release_year for listen in data.linked if listen.release_year]
+
+    def build():
+        median = _median_year(years)
+        age = data.date_to.year - median
+        previous_year = data.date_from.year - 1
+        before = [p.release_year for p in _prior_of_year(history, previous_year) if p.release_year]
+        previous_age = None
+        change = None
+        if len(before) >= MIN_YEAR_LISTENS:
+            previous_age = previous_year - _median_year(before)
+            change = 'older' if age > previous_age else 'younger' if age < previous_age else 'same'
+        return {
+            'age': age,
+            'median_year': median,
+            'counted': len(years),
+            'previous_year': previous_year if previous_age is not None else None,
+            'previous_age': previous_age,
+            'change': change,
+            'unmatched': data.unmatched,
+        }
+
+    return gated('listening_age', len(years), MIN_YEAR_LISTENS, build, _linked_basis(data, len(years)))
+
+
+def sound_status_of(share: float) -> str:
+    """`devoted`, `balanced` or `explorer` for the share of plays on the top 5 artists."""
+    if share >= DEVOTED_SHARE:
+        return 'devoted'
+    if share >= BALANCED_SHARE:
+        return 'balanced'
+    return 'explorer'
+
+
+def card_sound_status(data: PeriodData) -> dict:
+    """The share of your plays that went to your top 5 artists, and the status it gives."""
+    counts: Counter = Counter()
+    names: dict = {}
+    for listen in data.linked:
+        if listen.artist_id is not None:
+            counts[listen.artist_id] += 1
+            names.setdefault(listen.artist_id, listen.artist)
+    total = sum(counts.values())
+    card_basis = _linked_basis(data, total)
+    if not total:
+        return empty('sound_status')
+    if total < MIN_YEAR_LISTENS or len(counts) < TOP_N:
+        return below('sound_status', card_basis)
+    top = sum(counts[artist] for artist in _ranked(counts, names, TOP_N))
+    share = round(top / total, 4)
+    return ok(
+        'sound_status',
+        {
+            'share': share,
+            'status': sound_status_of(share),
+            'top_listens': top,
+            'listens': total,
+            'artists': len(counts),
+            'unmatched': data.unmatched,
+        },
+        card_basis,
+    )
+
+
+def card_listening_place(data: PeriodData) -> dict:
+    """Per place (web, phone, car): the genre you played most there."""
+    genres: dict[str, Counter] = {place: Counter() for place in PLACES}
+    tagged: Counter = Counter()
+    for listen in data.linked:
+        place = origin_of(listen.source)
+        if place not in genres:
+            continue
+        track_genres = data.specific_genres(listen.tid)
+        if track_genres:
+            tagged[place] += 1
+        for genre in track_genres:
+            genres[place][genre] += 1
+    if not tagged:
+        return empty('listening_place')
+    places = []
+    for place in sorted(PLACES, key=lambda p: (-tagged[p], p)):
+        if tagged[place] < MIN_PLACE_LISTENS:
+            continue
+        counts = genres[place]
+        top = _ranked(counts, {g: g for g in counts}, 1)[0]
+        places.append({'origin': place, 'genre': top, 'listens': counts[top], 'tagged': tagged[place]})
+    card_basis = _linked_basis(data, sum(tagged.values()))
+    if len(places) < 2:
+        return below('listening_place', card_basis)
+    return ok('listening_place', {'places': places, 'unmatched': data.unmatched}, card_basis)
+
+
+def card_artist_card(data: PeriodData) -> dict:
+    """Your top artist as a trading card: plays, time, share, months, first play and top track."""
+    with_artist = [listen for listen in data.linked if listen.artist_id is not None]
+    top = top_artist_id(data)
+    if top is None:
+        return empty('artist_card')
+    mine = [listen for listen in with_artist if listen.artist_id == top]
+    card_basis = _linked_basis(data, len(with_artist))
+    if len({listen.artist_id for listen in with_artist}) < 3 or len(mine) < 5:
+        return below('artist_card', card_basis)
+    tracks = Counter(listen.track_id for listen in mine)
+    refs = _first_per_track(mine)
+    best = _ranked(tracks, {t: ref.title for t, ref in refs.items()}, 1)[0]
+    return ok(
+        'artist_card',
+        {
+            'artist_id': top,
+            'artist': mine[0].artist,
+            'listens': len(mine),
+            'share': round(len(mine) / len(with_artist), 4),
+            'estimated_secs': round(sum(listen.length or 0 for listen in mine)),
+            'months': len({listen.local.strftime('%Y-%m') for listen in mine}),
+            'first_listen': _iso(mine[0].local),
+            'tracks': len(tracks),
+            'top_track': {**_track_ref(refs[best]), 'listens': tracks[best]},
+            'unmatched': data.unmatched,
+        },
+        card_basis,
+    )
 
 
 # -- Library tab only --------------------------------------------------------------------

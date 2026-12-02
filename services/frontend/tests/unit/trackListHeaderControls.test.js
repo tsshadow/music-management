@@ -118,6 +118,23 @@ describe("TrackList header controls", () => {
     expect(screen.queryByTestId("columns-button")).toBeNull();
   });
 
+  it("puts the column gear above the table, not in the header row", () => {
+    render(TrackList, { tracks: [B, A], onnavigate: vi.fn() });
+    const gear = screen.getByTestId("columns-button");
+    expect(gear.closest("thead")).toBeNull();
+    expect(gear.closest("table")).toBeNull();
+    expect(gear.closest('[data-testid="track-table-toolbar"]')).toBeTruthy();
+  });
+
+  it("gives the queue and a touch screen no bar above the table", () => {
+    const { unmount } = render(TrackList, { tracks: [B], isQueue: true, onnavigate: vi.fn() });
+    expect(screen.queryByTestId("track-table-toolbar")).toBeNull();
+    unmount();
+    isMobile.set(true);
+    render(TrackList, { tracks: [B], onnavigate: vi.fn() });
+    expect(screen.queryByTestId("track-table-toolbar")).toBeNull();
+  });
+
   it("leaves out a column the listener hid, heading and cells", async () => {
     trackListHiddenColumns.set(["album"]);
     render(TrackList, { tracks: [B], onnavigate: vi.fn() });

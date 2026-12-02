@@ -196,6 +196,19 @@ The system is split into specialized services, each handling a specific part of 
   feed size and split. Each mix is its own `feeds_snapshot` row, kept warm by `feeds-refresh`
   ([docs/designs/custom-daily-mixes/](docs/designs/custom-daily-mixes/technical.md)).
 
+### Jam (`services/music_manager/jams/`, `routers/jams.py`, `/api/jams`)
+- **Purpose**: guests without an account share the queue of one device. They join on the public
+  `/jam` page with a six-digit PIN or a QR token, then search songs (`form = 'track'` only), add,
+  and control playback while the host allows it. Replaces the old sync button (`syncMode`).
+- **Who plays**: one host device -- the native `JamController` in `PlaybackService` (phone and
+  car), or `jamHost.js` in the web player. It polls `host/commands` every second, applies them to
+  its own queue and reports the current song plus 99 next. Only that report writes the playback
+  state; music-manager never plays or streams anything for a guest.
+- **Guards**: a guest credential (`X-Jam-Guest`) works on `/api/jams/{id}/guest/*` of its own jam
+  only. `next`/`previous` name the song the guest saw, so a repeated tap skips once. The limits
+  are settings, group Jam on Beheer > Config
+  ([docs/designs/jam/](docs/designs/jam/technical.md)).
+
 ### 8. Live stations (`radio_stations`, `services/music_manager/routers/radio.py`)
 - **Purpose**: "Radio" in the interface is the list of broadcasters a curator keeps in Beheer. The
   device plays their `https` stream directly, in the app, in the car and in the web player. The

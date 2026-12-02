@@ -65,6 +65,11 @@
     <!-- Android Auto browse tree: the four tabs, their group headings and the rows that have no
          phone-side string of their own. -->
     <string name="auto.start">Start</string>
+    <string name="auto.jam_start">Start jam</string>
+    <string name="auto.jam_end">End jam</string>
+    <string name="auto.jam_title">Jam %1$s</string>
+    <string name="auto.jam_guests">Guests: %1$d</string>
+    <string name="auto.jam_no_guests">No guests yet</string>
     <string name="auto.presets">Presets</string>
     <string name="auto.podcasts">Podcasts</string>
     <string name="auto.festivals">Festivals</string>

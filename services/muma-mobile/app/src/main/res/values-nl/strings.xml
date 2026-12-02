@@ -90,6 +90,10 @@
     <string name="favorites.genres">Favoriete genres</string>
     <string name="favorites.playlists">Favoriete playlists</string>
     <string name="auto.start">Start</string>
+    <string name="auto.jam_start">Jam starten</string>
+    <string name="auto.jam_end">Jam stoppen</string>
+    <string name="auto.jam_guests">Gasten: %1$d</string>
+    <string name="auto.jam_no_guests">Nog geen gasten</string>
     <string name="auto.presets">Presets</string>
     <string name="auto.podcasts">Podcasts</string>
     <string name="auto.festivals">Festivals</string>

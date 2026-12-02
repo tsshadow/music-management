@@ -401,6 +401,61 @@ def _wrapped_fields() -> list[ConfigField]:
     ]
 
 
+def _jam_fields() -> list[ConfigField]:
+    """The limits of a jam (docs/designs/jam/), read on every request."""
+    group = 'Jam'
+    return [
+        ConfigField(
+            key='jam_guest_queue_limit',
+            type='integer',
+            default=5,
+            env='JAM_GUEST_QUEUE_LIMIT',
+            group=group,
+            description='Songs per guest that have not played yet. 0 is no limit.',
+        ),
+        ConfigField(
+            key='jam_refuse_duplicates',
+            type='boolean',
+            default=True,
+            env='JAM_REFUSE_DUPLICATES',
+            group=group,
+            description='Refuse a song that is already waiting, queued or playing in the jam.',
+        ),
+        ConfigField(
+            key='jam_guest_playback_default',
+            type='boolean',
+            default=True,
+            env='JAM_GUEST_PLAYBACK_DEFAULT',
+            group=group,
+            description='Whether guests may play, pause and skip in a new jam. The host can change it per jam.',
+        ),
+        ConfigField(
+            key='jam_max_guests',
+            type='integer',
+            default=20,
+            env='JAM_MAX_GUESTS',
+            group=group,
+            description='Guests per jam.',
+        ),
+        ConfigField(
+            key='jam_max_hours',
+            type='integer',
+            default=8,
+            env='JAM_MAX_HOURS',
+            group=group,
+            description='A jam ends this many hours after it started.',
+        ),
+        ConfigField(
+            key='jam_host_timeout_minutes',
+            type='integer',
+            default=5,
+            env='JAM_HOST_TIMEOUT_MINUTES',
+            group=group,
+            description='A jam ends when the host device has reported nothing for this many minutes.',
+        ),
+    ]
+
+
 def _config_fields() -> list[ConfigField]:
     """Return the ordered list of supported configuration fields."""
     return [
@@ -953,6 +1008,7 @@ def _config_fields() -> list[ConfigField]:
         *_artist_auto_approve_fields(),
         *_importer_release_info_fields(),
         *_wrapped_fields(),
+        *_jam_fields(),
     ]
 
 

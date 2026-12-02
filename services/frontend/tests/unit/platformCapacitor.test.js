@@ -365,6 +365,39 @@ describe("capacitor player", () => {
   });
 });
 
+describe("capacitor jam", () => {
+  it("hosts a jam in the service and passes its calls and events through", async () => {
+    const jam = { jam_id: "j1", status: "active" };
+    const { platform, plugins } = nativePlatform({
+      MumaPlayer: { jamState: { jam }, startJam: { jam } },
+    });
+    expect(platform.player.hostsJam).toBe(true);
+
+    expect(await platform.player.jamState()).toEqual({ jam });
+    expect(await platform.player.startJam({ guestPlayback: false })).toEqual({ jam });
+    await platform.player.endJam();
+    expect(plugins.MumaPlayer.calls.map(([name]) => name)).toEqual([
+      "jamState",
+      "startJam",
+      "endJam",
+    ]);
+    expect(plugins.MumaPlayer.calls[1][1]).toEqual({ guestPlayback: false });
+
+    const seen = [];
+    platform.player.onJamChanged((payload) => seen.push(payload));
+    await Promise.resolve();
+    plugins.MumaPlayer.emit("jamChanged", { jam });
+    plugins.MumaPlayer.emit("jamChanged", undefined);
+    expect(seen).toEqual([{ jam }, null]);
+  });
+
+  it("answers null when the service has no jam", async () => {
+    const { platform } = nativePlatform();
+    expect(await platform.player.jamState()).toBe(null);
+    expect(await platform.player.startJam()).toBe(null);
+  });
+});
+
 describe("capacitor system", () => {
   it("is a native shell", () => {
     const { platform } = nativePlatform();

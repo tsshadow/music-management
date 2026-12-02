@@ -14,6 +14,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import nl.teunschriks.mumamobile.service.MusicService
+import nl.teunschriks.mumamobile.service.jam.JamController
+import nl.teunschriks.mumamobile.service.jam.JamSnapshot
 import nl.teunschriks.mumamobile.util.Settings
 import nl.teunschriks.mumamobile.util.SignedInFixture
 import org.amshove.kluent.`should be equal to`
@@ -71,6 +73,28 @@ class MediaLibraryRootTabsTest {
             base.MEDIA_SETS_ID,
             base.MEDIA_LIBRARY_ID
         )
+    }
+
+    @Test
+    fun `a running jam shows its code above the tabs`() {
+        JamController.current.onNext(
+            JamSnapshot(active = true, jamId = "j1", pin = "482913", address = "music.example.com/jam")
+        )
+        try {
+            val root = children(base.MEDIA_ROOT_ID)
+            root.map { it.mediaId } `should be equal to` listOf(
+                base.MEDIA_JAM_ID,
+                base.MEDIA_START_ID,
+                base.MEDIA_SONGS_ID,
+                base.MEDIA_SETS_ID,
+                base.MEDIA_LIBRARY_ID
+            )
+            root.first().mediaMetadata.title.toString() `should be equal to` "Jam 482 913"
+            root.first().mediaMetadata.subtitle.toString() `should be equal to` "music.example.com/jam"
+            children(base.MEDIA_JAM_ID).single().mediaMetadata.title.toString() `should be equal to` "No guests yet"
+        } finally {
+            JamController.current.onNext(JamSnapshot.NONE)
+        }
     }
 
     @Test

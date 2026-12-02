@@ -1238,6 +1238,123 @@ CREATE TABLE IF NOT EXISTS `spotify_playlist_exports` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
 """,
     ),
+    # A jam (docs/designs/jam/technical.md): one shared queue, played on the owner's host device.
+    # `active_marker` is 1 while the jam runs and NULL after, so the unique key allows one active
+    # jam per owner and any number of ended ones. Times are UTC, written by the code.
+    (
+        'jam_sessions',
+        """
+CREATE TABLE IF NOT EXISTS `jam_sessions` (
+  `id` char(22) NOT NULL,
+  `owner_user_id` int(11) NOT NULL,
+  `status` enum('active','ended') NOT NULL DEFAULT 'active',
+  `active_marker` tinyint(4) GENERATED ALWAYS AS (if(`status` = 'active',1,NULL)) STORED,
+  `guest_playback` tinyint(1) NOT NULL DEFAULT 1,
+  `revision` bigint(20) NOT NULL DEFAULT 0,
+  `host_device_id` varchar(64) DEFAULT NULL,
+  `host_device_name` varchar(128) DEFAULT NULL,
+  `host_seen_at` datetime(3) DEFAULT NULL,
+  `playback_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`playback_json`)),
+  `created_at` datetime NOT NULL,
+  `ends_at` datetime NOT NULL,
+  `ended_at` datetime DEFAULT NULL,
+  `ended_reason` varchar(32) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_jam_owner_active` (`owner_user_id`,`active_marker`),
+  KEY `idx_jam_status` (`status`),
+  CONSTRAINT `jam_sessions_ibfk_1` FOREIGN KEY (`owner_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    # The PIN and the QR token of a jam. Only the SHA-256 of the token is kept. `active_pin` is
+    # the PIN until the invite is revoked, so a PIN is unique among the invites that still work.
+    # Both are varchar, not char: MariaDB refuses a generated column over a CHAR column (error
+    # 1901), because PAD_CHAR_TO_FULL_LENGTH would change its value.
+    (
+        'jam_invites',
+        """
+CREATE TABLE IF NOT EXISTS `jam_invites` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `jam_id` char(22) NOT NULL,
+  `pin` varchar(6) NOT NULL,
+  `token_hash` binary(32) NOT NULL,
+  `created_at` datetime NOT NULL,
+  `revoked_at` datetime DEFAULT NULL,
+  `active_pin` varchar(6) GENERATED ALWAYS AS (if(`revoked_at` is null,`pin`,NULL)) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_jam_invite_active_pin` (`active_pin`),
+  KEY `idx_jam_invite_token` (`token_hash`),
+  KEY `idx_jam_invite_jam` (`jam_id`),
+  CONSTRAINT `jam_invites_ibfk_1` FOREIGN KEY (`jam_id`) REFERENCES `jam_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    # A guest of a jam: no account, a nickname and the SHA-256 of a secret given out once.
+    (
+        'jam_guests',
+        """
+CREATE TABLE IF NOT EXISTS `jam_guests` (
+  `id` char(22) NOT NULL,
+  `jam_id` char(22) NOT NULL,
+  `nickname` varchar(32) NOT NULL,
+  `secret_hash` binary(32) NOT NULL,
+  `joined_at` datetime NOT NULL,
+  `last_seen_at` datetime DEFAULT NULL,
+  `removed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_jam_guest_jam` (`jam_id`),
+  CONSTRAINT `jam_guests_ibfk_1` FOREIGN KEY (`jam_id`) REFERENCES `jam_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    # The jam queue: the pending guest adds, and the window of the host queue the host device
+    # reports (the current song and 99 next). `id` is the occurrence id, so two copies of one song
+    # differ. The song fields are copied in, so the state needs no lookup.
+    (
+        'jam_queue',
+        """
+CREATE TABLE IF NOT EXISTS `jam_queue` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `jam_id` char(22) NOT NULL,
+  `track_uid` varchar(255) DEFAULT NULL,
+  `lms_track_id` varchar(64) DEFAULT NULL,
+  `position` int(11) NOT NULL DEFAULT 0,
+  `added_by_guest_id` char(22) DEFAULT NULL,
+  `state` enum('pending','queued','playing','played','removed') NOT NULL DEFAULT 'queued',
+  `title` varchar(512) DEFAULT NULL,
+  `artist` varchar(512) DEFAULT NULL,
+  `album` varchar(512) DEFAULT NULL,
+  `duration` int(11) DEFAULT NULL,
+  `cover_art` varchar(128) DEFAULT NULL,
+  `added_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_jam_queue_state` (`jam_id`,`state`,`position`),
+  CONSTRAINT `jam_queue_ibfk_1` FOREIGN KEY (`jam_id`) REFERENCES `jam_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
+    # The commands of a jam, in order, for the host device to apply. A repeated idempotency key
+    # returns the first command instead of adding a second one.
+    (
+        'jam_commands',
+        """
+CREATE TABLE IF NOT EXISTS `jam_commands` (
+  `seq` bigint(20) NOT NULL AUTO_INCREMENT,
+  `jam_id` char(22) NOT NULL,
+  `guest_id` char(22) DEFAULT NULL,
+  `kind` enum('play','pause','next','previous','add','remove') NOT NULL,
+  `target_occurrence` bigint(20) DEFAULT NULL,
+  `payload_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`payload_json`)),
+  `idempotency_key` char(36) NOT NULL,
+  `created_at` datetime(3) NOT NULL,
+  `applied_at` datetime(3) DEFAULT NULL,
+  `result` varchar(16) DEFAULT NULL,
+  PRIMARY KEY (`seq`),
+  UNIQUE KEY `uq_jam_command_key` (`jam_id`,`idempotency_key`),
+  CONSTRAINT `jam_commands_ibfk_1` FOREIGN KEY (`jam_id`) REFERENCES `jam_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+""",
+    ),
     # Mirrors artist_external_ids rather than sharing one polymorphic table with it: a table keyed by
     # (entity_type, entity_id) cannot carry a real foreign key, and artist_external_ids is already
     # written to by the image fetcher.

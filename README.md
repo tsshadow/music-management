@@ -344,7 +344,7 @@ has. A dash means the car does not have it, or it does not apply there.
 | News | One button plays the latest news bulletin and then goes back to the music. This works well in the Netherlands: MuMa records the NPO Radio 1 news every hour | Yes | [news mode](docs/news-mode.md) |
 | Artist images | MuMa downloads artist photos automatically from Spotify, or from Last.fm when Spotify has none | - | |
 | Equalizer | A 10-band equalizer with presets, in the browser and in the app | - | |
-| Jam mode (in progress) | One device plays, and other devices follow it and control the same queue | - | [notes](services/music-management-server/todo/radio-and-sync-mode.md) |
+| Jam | Guests join with a code or a QR code, add songs to the queue of the device that plays, and control playback | - | [design](docs/designs/jam/functional.md) |
 | Google sign-in | Sign in with a Google account. A new Google account asks an admin for access first | - | [authentication](docs/authentication.md) |
 
 ### Song versions and deduplication

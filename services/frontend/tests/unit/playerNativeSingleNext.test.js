@@ -134,7 +134,7 @@ vi.mock("@capacitor/core", () => ({
 window.Capacitor = { isNativePlatform: () => true };
 
 const { default: Player } = await import("../../src/lib/Player.svelte");
-const { currentTrack, isMobile, nowPlayingOpen, playerState, playlist, radioChannel, syncMode } =
+const { currentTrack, isMobile, nowPlayingOpen, playerState, playlist, radioChannel } =
   await import("../../src/lib/store.js");
 // Imported after the platform mocks above, like the component. Now Playing is its own chunk
 // (issue #119): loaded up front so the tests that open it see the real view on the first frame,
@@ -189,7 +189,6 @@ function nextButton() {
 
 describe("Player on the native shell: one tap on next (bug 108)", () => {
   beforeEach(() => {
-    syncMode.set("off");
     radioChannel.set(null);
     global.fetch = vi.fn(async () => ({
       ok: true,

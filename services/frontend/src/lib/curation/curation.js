@@ -127,6 +127,34 @@ export function canEditGenre(genre) {
 }
 
 /**
+ * The curation decisions the genre page offers for a genre that is not approved yet.
+ *
+ * Approve is always there: it is the way into the form. It clears a correction, because
+ * an approved name with a correction is still rewritten and the form would edit a genre
+ * no track keeps; `clearsCorrection` names those targets so the page can say so before
+ * the click. Reject is offered only while nobody has decided, and keeps any correction
+ * (`canonicalIds`), since the request replaces the whole target list.
+ *
+ * @param {{state?: string, canonical_targets?: {id: number, name: string}[]}|null|undefined} genre
+ * @returns {{state: string, canonicalIds: number[], clearsCorrection: string[]}[]}
+ */
+export function genreDecisions(genre) {
+  if (!genre || canEditGenre(genre)) return [];
+  const targets = genre.canonical_targets || [];
+  const decisions = [
+    { state: "white", canonicalIds: [], clearsCorrection: targets.map((target) => target.name) },
+  ];
+  if (genre.state === "unknown") {
+    decisions.push({
+      state: "black",
+      canonicalIds: targets.map((target) => target.id),
+      clearsCorrection: [],
+    });
+  }
+  return decisions;
+}
+
+/**
  * Whether a value is storable as a genre's hardness: a whole number 0-100, or
  * empty/null to clear it back to "not scored".
  *

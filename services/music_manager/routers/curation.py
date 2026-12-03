@@ -827,8 +827,8 @@ def get_genre_hierarchy_cycles(_auth: dict = READ):
 def get_genre(name: str, _auth: dict = READ):
     """Where this genre sits in the hierarchy, and whether it may be edited at all.
 
-    A rejected genre still reads back, carrying `editable: false`, so the page can
-    explain why there is nothing to change rather than showing a bare error.
+    A rejected genre still reads back, carrying `editable: false` and its correction
+    (`canonical_targets`), so the page can offer the curation decision in place.
     """
     conn = _connect()
     try:
@@ -846,6 +846,15 @@ def get_genre(name: str, _auth: dict = READ):
                 (genre['name'],),
             )
             children = [row['subgenre'] for row in cursor.fetchall()]
+            # The correction, so the page can say what the tagger writes instead
+            # before a curator approves the name and clears it.
+            cursor.execute(
+                'SELECT t.id, t.name FROM rules_genre_expansions e '
+                'JOIN rules_genres t ON t.id = e.target_id '
+                'WHERE e.genre_id = %s ORDER BY e.position, t.name',
+                (genre['id'],),
+            )
+            canonical_targets = [{'id': row['id'], 'name': row['name']} for row in cursor.fetchall()]
             graph, names = _genre_graph(cursor)
             return {
                 'name': genre['name'],
@@ -857,6 +866,7 @@ def get_genre(name: str, _auth: dict = READ):
                 'parents': parents,
                 'children': children,
                 'descendants': _descendants(genre['name'], graph, names),
+                'canonical_targets': canonical_targets,
             }
     finally:
         conn.close()

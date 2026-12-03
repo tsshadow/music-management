@@ -746,6 +746,20 @@ class RejectedGenreSubjectTest(CurationTestCase):
         self.assertFalse(response.json()['editable'])
 
 
+class CorrectedGenreReadTest(CurationTestCase):
+    rules = (
+        ('FROM rules_genres WHERE normalized_name', None, {'id': 7, 'name': 'uptempo', 'state': 'black'}),
+        ('FROM rules_genre_expansions', None, [{'id': 14, 'name': 'Uptempo Hardcore'}]),
+    )
+
+    def test_the_page_reads_what_the_tagger_writes_instead(self):
+        response = self.client.get('/api/curation/genres/uptempo', headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['genre_id'], 7)
+        self.assertEqual(response.json()['canonical_targets'], [{'id': 14, 'name': 'Uptempo Hardcore'}])
+        self.assertEqual(self.statements('FROM rules_genre_expansions')[0][1], (7,))
+
+
 class PermissionTest(unittest.TestCase):
     """A user without rules.manage may read these pages and change nothing on them."""
 

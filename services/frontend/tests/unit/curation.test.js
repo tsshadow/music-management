@@ -8,6 +8,7 @@ import {
   removeParent,
   affectedLabel,
   canEditGenre,
+  genreDecisions,
 } from "../../src/lib/curation/curation";
 
 describe("isMbid", () => {
@@ -141,5 +142,34 @@ describe("canEditGenre", () => {
 
   it("nothing at all cannot be edited", () => {
     expect(canEditGenre(null)).toBe(false);
+  });
+});
+
+describe("genreDecisions", () => {
+  const correction = [{ id: 14, name: "Uptempo Hardcore" }];
+
+  it("an approved genre gets the form, not a decision", () => {
+    expect(genreDecisions({ state: "white" })).toEqual([]);
+  });
+
+  it("a rejected genre can only be approved, which clears its correction", () => {
+    expect(genreDecisions({ state: "black", canonical_targets: correction })).toEqual([
+      { state: "white", canonicalIds: [], clearsCorrection: ["Uptempo Hardcore"] },
+    ]);
+  });
+
+  it("an undecided genre can be approved or rejected, and rejecting keeps the correction", () => {
+    expect(genreDecisions({ state: "unknown", canonical_targets: correction })).toEqual([
+      { state: "white", canonicalIds: [], clearsCorrection: ["Uptempo Hardcore"] },
+      { state: "black", canonicalIds: [14], clearsCorrection: [] },
+    ]);
+  });
+
+  it("a genre without a correction clears nothing", () => {
+    expect(genreDecisions({ state: "black" })[0].clearsCorrection).toEqual([]);
+  });
+
+  it("nothing at all offers nothing", () => {
+    expect(genreDecisions(null)).toEqual([]);
   });
 });

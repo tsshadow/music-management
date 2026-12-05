@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## Global Version 7.29.0 (2026-12-05)
+
+- A `?` button in the top bar opens help for the page you are on.
+
 ## Global Version 7.28.0 (2026-12-02)
 
 - A song that a jam guest adds now plays, with its cover.

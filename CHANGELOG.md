@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.107.0] - 2026-12-05
+
+### Added
+- **Help per page: a `?` button in the top bar, F1 or `?` on the keyboard.** It opens a panel with
+  the help for the page you are on, without leaving it: a typed search stays. Beheer > Labels,
+  Genre curatie and Bronnen (the overview and each source) have their own article, in Dutch and
+  English; every other page opens its section of the manual. A small `?` beside the Labels search
+  opens the article at that section. Back, Escape and the close button close the panel; a link
+  such as `/management/labels?help=management-labels#search` opens it. Instellingen > Help lists
+  the articles per page. Design: `docs/designs/in-page-help/`.
+
+### Changed
+- **A genre that is not approved can be approved on its own page.** The genre page used to show
+  only "review it first under Management → Genre curation" for a rejected or undecided genre. It
+  now says what the tagger does with the name (for example "Replaced by Uptempo Hardcore") and has
+  an Approve button, plus Reject while nobody has decided. Approving clears a replacement, and the
+  page says so before the click. `GET /api/curation/genres/{name}` also returns
+  `canonical_targets`.
+
 ## [0.106.0] - 2026-12-02
 
 ### Added

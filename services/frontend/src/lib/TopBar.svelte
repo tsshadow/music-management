@@ -4,6 +4,7 @@
   import SearchBar from './SearchBar.svelte';
   import ModeChips from './ModeChips.svelte';
   import ReleaseNotesModal from './ReleaseNotesModal.svelte';
+  import HelpButton from './help/HelpButton.svelte';
   import { activeView, authParams, activeModal, sidebarDrawerOpen, searchResultsOpen, restUrl, isMobile, isWideLayout } from './store.js';
   import { phoneTabForView } from './router.js';
   import { t } from './i18n/index.js';
@@ -141,6 +142,7 @@
       <ModeChips />
     {/if}
 
+    <HelpButton />
     <ProfileButton onNavigate={handleNavigate} />
   </div>
 {:else}
@@ -160,6 +162,7 @@
     </div>
 
     <div class="flex items-center gap-4">
+      <HelpButton />
       <ProfileButton onNavigate={handleNavigate} />
     </div>
   </div>

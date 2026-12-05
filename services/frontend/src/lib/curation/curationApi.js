@@ -77,6 +77,28 @@ export const setGenreParents = (name, parents) =>
 export const setGenreHardness = (name, hardness) =>
   write(`/genres/${seg(name)}/hardness`, "PUT", { hardness });
 
+/**
+ * The curation decision itself, the same call Management's genre queue makes. It lives
+ * under /api/rules, not /api/curation, so it goes past `request`'s prefix.
+ */
+export async function decideGenre(genreId, state, canonicalIds = []) {
+  const response = await fetch(`${apiBase()}/api/rules/genres/${genreId}/decide`, {
+    method: "POST",
+    headers: jsonHeaders(),
+    body: JSON.stringify({ state, canonical_ids: canonicalIds }),
+  });
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    throw new Error((body && body.detail) || `Request failed (${response.status})`);
+  }
+  return body;
+}
+
 export const retag = (scope, name) => write("/retag", "POST", { scope, name });
 
 /** The genres a rule may point at: the ones curation has accepted. */

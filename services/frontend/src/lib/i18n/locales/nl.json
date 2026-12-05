@@ -2423,6 +2423,141 @@
     "carMode": {
       "title": "Hoe de automodus aangaat",
       "body": "De telefoon aansluiten op Android Auto opent het autoscherm helemaal zelf. De schakelaar \"Automodus\" op het tabblad Dit apparaat is alleen voor rijden zonder gekoppelde auto — die zet handmatig aan wat Android Auto anders zelf had aangezet."
+    },
+    "panel": {
+      "heading": "Hulp",
+      "open": "Hulp bij deze pagina (F1)",
+      "about": "Uitleg hierover",
+      "close": "Hulp sluiten",
+      "all": "Alle hulp",
+      "perPage": "Hulp per pagina",
+      "perPageBody": "Uitleg bij één pagina. Die open je ook met de ? bovenin die pagina, of met F1.",
+      "manual": "Handleiding",
+      "notFound": "Voor deze pagina is er nog geen eigen uitleg. Kies hieronder een onderwerp."
+    },
+    "pages": {
+      "management": {
+        "title": "Beheer",
+        "intro": "Beheer is de serverkant van MuMa. Wat je hier verandert, geldt voor iedereen. Daarom heeft de bovenbalk in Beheer een oranje lijn.",
+        "sections": {
+          "what": {
+            "title": "Waar is Beheer voor",
+            "body": "Hier stel je in hoe muziek binnenkomt, hoe de tagger haar labelt en wie MuMa mag gebruiken. Luisteraars zien dit niet.\n\nEen pagina laadt haar gegevens de eerste keer dat je haar opent. Een groene balk bovenaan meldt dat iets gelukt is, een rode dat iets fout ging. Sluit de balk met het kruisje."
+          },
+          "groups": {
+            "title": "De groepen in de zijbalk",
+            "body": "- Collectie: de bibliotheek, de scanner, afbeeldingen en slimme afspeellijsten.\n- Curatie: de tagger en alles wat de tagger leest: genres, artiesten, labels, podcasts, festivals, lineups en versies.\n- Bronnen: waar downloads vandaan komen (YouTube, SoundCloud, Telegram) en de koppelingen van kanalen aan labels en artiesten.\n- Kanalen: radiokanalen en nieuws.\n- Toegang: gebruikers en toegangsverzoeken.\n- Systeem: gezondheid, het logboek en het importeren van luistergeschiedenis.\n- Instellingen: bibliotheken en de configuratie.\n\nEen groep met de pagina die open is, staat open. Een pagina waarvoor je geen recht hebt, staat er niet tussen."
+          },
+          "everyone": {
+            "title": "Veel acties vragen niet om bevestiging",
+            "body": "Een beslissing over een genre, het verwijderen van een regel of een koppeling: dat gebeurt meteen. Je maakt het ongedaan door opnieuw te beslissen. Een wijziging aan een regel zet de bestanden die erbij horen in de wachtrij van de tagger. De tagger neemt ze mee in zijn volgende ronde."
+          }
+        }
+      },
+      "management-labels": {
+        "title": "Labels",
+        "intro": "Elk label in de bibliotheek, met wat de tagger erover weet. Gebruik deze pagina om labels zonder regels te vinden en ze een catalogusnummer of genre te geven.",
+        "sections": {
+          "what": {
+            "title": "Waar is deze pagina voor",
+            "body": "Labels komen uit de mapnamen van releases en uit .nfo-bestanden, en zijn zelden fout. Het werk hier is labels aanvullen: welke catalogusnummers erbij horen, welk genre hun tracks krijgen en onder welk moederlabel ze vallen.\n\nDe lijst zelf verandert niets. Je verandert een label op zijn eigen pagina, via Bewerken."
+          },
+          "search": {
+            "title": "Zoeken",
+            "body": "Typ een deel van de naam van een label. De lijst zoekt kort nadat je stopt met typen, en begint weer bij pagina 1.\n\nDe zoekfunctie kijkt alleen naar de naam van het label: \"traxx\" vindt Scantraxx. Er zijn geen speciale tekens of operators. Een catalogusnummer of genre vind je hier niet."
+          },
+          "columns": {
+            "title": "De kolommen",
+            "body": "- Labels: de naam. Het teken MusicBrainz betekent dat het label aan MusicBrainz gekoppeld is.\n- Nummers: hoeveel tracks het label hebben.\n- Catalogus-id's: hoeveel catalogusprefixen naar dit label wijzen.\n- Genreregels: hoeveel genres de tracks van dit label automatisch krijgen. Geel \"geen\" betekent dat er nog geen regel is.\n- Moederlabel: het label waar dit label onder valt.\n- Acties: Bewerken opent de pagina van het label.\n\nDe lijst staat op aantal nummers, de grootste labels eerst. Dat kun je niet wijzigen."
+          },
+          "paging": {
+            "title": "Bladeren door de lijst",
+            "body": "De lijst toont 100 labels per pagina. Gebruik Vorige en Volgende onderaan. Het vernieuw-icoon naast de zoekbalk laadt de pagina opnieuw. De knop Labelvoorstellen bovenaan opent de releases die de importer nog niet aan een label kon toewijzen."
+          },
+          "open": {
+            "title": "De pagina van een label",
+            "body": "Bewerken verlaat Beheer en opent de pagina van het label. Terug brengt je naar de luisterpagina van het label, niet naar deze lijst.\n\nOp de pagina van het label:\n- MusicBrainz: plak alleen het id (MBID), niet de hele link. Leeg maken en opslaan haalt de koppeling weg.\n- Moederlabel: het nummer (id) van het moederlabel. De tagger gebruikt dit veld nog niet.\n- Kanalen: de SoundCloud- en YouTube-kanalen die aan dit label gekoppeld zijn.\n\nVoor een label dat nog niet in de bibliotheek staat, kun je alvast regels vastleggen."
+          },
+          "prefixes": {
+            "title": "Catalogusprefixen",
+            "body": "Een release met dit prefix in de mapnaam gaat bij het importeren naar de map van dit label. Een release zonder bekend prefix komt bij Labelvoorstellen.\n\nHet prefix wordt in hoofdletters opgeslagen. Let op: een prefix dat al bij een ander label hoort, verhuist zonder waarschuwing naar dit label. Het kruisje op een prefix haalt het meteen weg."
+          },
+          "genreRules": {
+            "title": "Genreregels",
+            "body": "Een genreregel geeft elke track van dit label een genre erbij. Een track hoort bij het label als zijn PUBLISHER-tag de naam van het label is. Genres die de track al heeft, blijven staan.\n\nJe kiest alleen uit goedgekeurde genres. Na het toevoegen of weghalen staan de bestanden in de wachtrij van de tagger, die elke vijf minuten een ronde maakt. Nu toepassen tagt de bestanden van het label meteen opnieuw, tot een grens van 2000 bestanden. Bij meer bestanden start je een volledige tagger-ronde."
+          }
+        }
+      },
+      "management-genre-curation": {
+        "title": "Genre curatie",
+        "intro": "Beslis per genrenaam die de tagger vindt: houden, weghalen of vervangen. Een beslissing geldt vanaf de volgende tagger-ronde.",
+        "sections": {
+          "decisions": {
+            "title": "Wat een beslissing doet",
+            "body": "- Goedgekeurd: het genre blijft op de track, in de opgeslagen spelling.\n- Afgekeurd: het genre gaat van de track af.\n- Corrigeren naar: het genre wordt vervangen door een of meer andere genres. Dit wint van goedgekeurd of afgekeurd.\n- Nog niet beoordeeld: het genre blijft in het bestand staan, maar komt niet in de bibliotheek.\n\nEen naam met een schuine streep wordt in delen gesplitst, tenzij iemand over de hele naam besliste. Een beslissing zet de bijbehorende bestanden in de wachtrij van de tagger."
+          },
+          "queue": {
+            "title": "De wachtrij",
+            "body": "Bovenaan kies je wat je ziet: Te beoordelen, Goedgekeurd, Afgekeurd of Alles. De tegels tellen hoeveel genres in elke stand staan.\n\nDe lijst laadt de 500 genres die het vaakst voorkomen. Een zeldzaam genre kan dus ontbreken. De zoekbalk zoekt in die geladen rijen, op een deel van de naam, zonder op hoofdletters, accenten of leestekens te letten.\n\nPer rij zie je de beslissing en het resultaat: wordt vervangen, blijft staan, wordt verwijderd, of blijft in het bestand maar wordt niet opgeslagen. Een beslissing ongedaan maken? Open Goedgekeurd of Afgekeurd en beslis opnieuw."
+          },
+          "advice": {
+            "title": "Advies",
+            "body": "MuMa analyseert de genres en stelt per genre iets voor: vervangen, splitsen, verwijderen of houden, met een zekerheid in procenten. De analyse start vanzelf bij je eerste bezoek. Analyseren start haar opnieuw. Een analyse verandert nooit een beslissing die iemand nam.\n\n- Overnemen volgt het advies van één rij.\n- Advies opvolgen volgt elk advies met minstens 60% zekerheid, voor de rijen die je nu ziet, na zoeken en filteren. Er komt geen bevestiging, dus filter eerst.\n\nCorrigeren opent een venster waarin je zelf de doelgenres kiest. Kies er meer voor een samentrekking: Upterror is Uptempo Hardcore én Terror."
+          },
+          "genres": {
+            "title": "Goedgekeurde genres",
+            "body": "Het tabblad Genres toont de goedgekeurde genres, die met de meeste nummers eerst. Je ziet de hardheid, de genres waaronder het valt, en hoeveel artiest- en labelregels ernaar wijzen. Bewerken opent de pagina van het genre. Daar stel je de bovenliggende genres en de hardheid in, van 0 tot 100."
+          },
+          "rules": {
+            "title": "Artiest → genre en Label → genre",
+            "body": "Een regel geeft elke track van een artiest of label een genre erbij. Typ de naam: vanaf twee letters krijg je suggesties. Kies een genre en klik Regel toevoegen.\n\nControleer de naam goed. Een naam die niet in de bibliotheek staat, wordt ook geaccepteerd, en zo'n regel doet niets. In de lijst staat daarom \"niet in bibliotheek\" bij zo'n regel. Verwijderen haalt een regel meteen weg, zonder bevestiging, en zet de bestanden in de wachtrij van de tagger."
+          }
+        }
+      },
+      "management-sources": {
+        "title": "Bronnen",
+        "intro": "Waar de muziek binnenkomt. Elke bron volgt een lijst accounts. Per bron zie je hoe snel ze werkt en hoe volledig het archief is.",
+        "sections": {
+          "what": {
+            "title": "Waar is deze pagina voor",
+            "body": "Er is een kaart per bron: YouTube, SoundCloud en Telegram. Klik op een kaart voor de pagina van die bron, waar je accounts toevoegt, pauzeert en controleert."
+          },
+          "tempo": {
+            "title": "Het tempo",
+            "body": "- Normaal tempo: de bron werkt op volle snelheid.\n- Vertraagd (geel): de bron kreeg een rate limit van het platform en wacht langer tussen verzoeken. Na een paar schone rondes gaat ze vanzelf terug naar normaal.\n- Gepauzeerd (rood): de bron is na een rate limit geparkeerd. Je ziet hoe lang nog."
+          },
+          "coverage": {
+            "title": "Volledigheid",
+            "body": "Voor YouTube en SoundCloud telt MuMa hoeveel van elk account al binnen is: compleet, met achterstand of nog te gaan, en hoeveel er de laatste 30 dagen binnenkwam. Alleen actieve accounts tellen mee. Telegram heeft geen telling.\n\n\"Open koppelvoorstellen\" opent Koppelingen, waar je een kanaal aan een label of artiest koppelt."
+          }
+        }
+      },
+      "management-source": {
+        "title": "Een bron",
+        "intro": "De pagina van een bron: de accounts die ze volgt, hoe volledig elk archief is, en de knoppen om een account toe te voegen, te pauzeren of nu te laten checken. Toevoegen, wijzigen en checken mag alleen een beheerder.",
+        "sections": {
+          "add": {
+            "title": "Accounts toevoegen",
+            "body": "Klik Toevoegen en plak links, handles of namen. Een per regel, of gescheiden door spaties of komma's. Maximaal 200 tegelijk.\n\n- YouTube: een @handle, een kanaal-id of een link naar het kanaal.\n- SoundCloud: de naam van het account of een link naar een pagina van het account.\n- Telegram: t.me/naam, @naam of de naam.\n\nBij YouTube kies je de vormen: Audio, Video of allebei. Klik Volgen. Wat niet herkend werd, blijft in het vak staan."
+          },
+          "list": {
+            "title": "De lijst",
+            "body": "Zoek op een deel van de accountnaam. Filter op Met achterstand, Compleet, Nog niet geteld of Gepauzeerd, en sorteer op naam, wat nog te gaan is, volledigheid, nieuwste download of laatste check.\n\n- Gearchiveerd / vermeld: hoeveel van wat het account aanbiedt, al binnen of bewust uitgesloten is.\n- Activiteit: de laatste download en de laatste check.\n- Gekoppeld aan: het label of de artiest van het kanaal. Het kruisje haalt de koppeling meteen weg.\n\nKlik op het pijltje voor details. Bij YouTube stel je daar een minimale duur in. Kortere uploads worden niet gedownload."
+          },
+          "pause": {
+            "title": "Pauzeren en verwijderen",
+            "body": "Pauzeren slaat het account over in de downloadrondes. Hervatten maakt dat ongedaan. Bij YouTube geldt pauzeren voor audio en video samen.\n\nVerwijderen stopt het volgen, na een vraag. Wat al gedownload is, blijft staan, en ook de geschiedenis van het account."
+          },
+          "checkNow": {
+            "title": "Nu checken",
+            "body": "Nu checken vraagt de downloader om dit account zo snel mogelijk te controleren, zonder op zijn gewone beurt te wachten. De downloader kijkt elke 15 seconden of er een verzoek ligt, maar alleen tussen twee rondes. Is er een ronde bezig, dan wacht het verzoek tot die klaar is.\n\nDe knop werkt niet voor een gepauzeerd account. Is de bron geparkeerd na een rate limit, dan weigert MuMa de check, omdat die een ban kan opleveren. De rij toont de stand: wacht op de worker, bezig, gecheckt, mislukt of overgeslagen."
+          },
+          "timing": {
+            "title": "Timing en backoff",
+            "body": "Bovenaan staat hoe vaak een ronde start en hoe lang een account wacht tot zijn volgende beurt. Timing opent de instellingen daarvoor. Opslaan bewaart alleen de velden die je veranderde.\n\nBij een rate limit verdubbelen de wachttijden. Na schone rondes gaan ze vanzelf terug. Reset backoff zet de bron meteen terug op normaal tempo. Doe dat alleen als je weet waarom de limiet kwam: het platform kan opnieuw blokkeren."
+          }
+        }
+      }
     }
   },
   "curation": {
@@ -2472,9 +2607,11 @@
     "subgenres": "Subgenres",
     "subgenresHelp": "Genres die onder dit genre vallen. Te wijzigen op hun eigen pagina.",
     "noSubgenres": "Geen subgenres.",
-    "genreNotEditableBefore": "De curatie bepaalt of een genre bestaat; deze pagina bewerkt een genre dat al is goedgekeurd. Dit genre staat op",
-    "genreNotEditableAfter": ", dus er is niets om in te stellen — de tagger schrijft het nergens weg.",
-    "reviewFirst": "Beoordeel het eerst onder Beheer → Genre-curatie.",
+    "decisionTitle": "Curatie",
+    "decisionHelp": "Keur dit genre goed om het hier te bewerken. De tracks met dit genre worden daarna opnieuw getagd.",
+    "approveClearsCorrection": "Goedkeuren haalt de vervanging door {targets} weg: de tagger schrijft dan '{name}'.",
+    "genreApproved": "Genre goedgekeurd.",
+    "genreRejected": "Genre afgekeurd.",
     "genreRules": "Genre-regels",
     "genreRulesHelp": "Elke track hieronder krijgt deze genres bij de volgende tagger-ronde.",
     "ruleBy": "door {name}",

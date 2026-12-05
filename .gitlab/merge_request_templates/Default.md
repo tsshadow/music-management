@@ -24,6 +24,7 @@
       change has a script in `tools/` and is listed in `tests/integration/test_schema_snapshot.py`
 - [ ] A new dependency is pinned with `~=` in the requirements file that owns it
 - [ ] Nothing secret is in the diff; new configuration is in `.env.example`
+- [ ] A help article that this change makes wrong is updated (`help.pages` in the locale files)
 
 ## Anything the reviewer should look at first
 

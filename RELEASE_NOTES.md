@@ -11,6 +11,14 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.107.0 (2026-12-05)
+
+- A genre that is not approved has an Approve button on its own page, so you no longer have to
+  look it up under Management → Genre curation.
+
+- **Help per page.** The `?` button in the top bar, F1 or `?` opens help for the page you are on.
+  Beheer > Labels, Genre curatie and Bronnen have their own article.
+
 ## Global Version 0.106.0 (2026-12-02)
 
 - Jam guests can now browse the newest songs, filter on genre and label, and search on artist and

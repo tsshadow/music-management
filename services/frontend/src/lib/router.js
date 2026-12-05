@@ -14,7 +14,7 @@
 import { browseSections } from "./navigation.js";
 
 /** Sidebar and top-level pages that map straight onto a path of the same name. */
-const PLAIN_VIEWS = [
+export const PLAIN_VIEWS = [
   // The driving screen. Reached from the overflow menu, the car-mode notification, and
   // `platform.system.carConnected` firing on its own -- see `App.svelte`.
   "car",
@@ -100,7 +100,7 @@ const CUSTOM_MIX_VIEW = /^mix-\d+$/;
  * is the year overview and '/memories/2025' one of its years. The plain lookup
  * runs first in both directions, so the two never collide.
  */
-const ARGUMENT_VIEWS = [
+export const ARGUMENT_VIEWS = [
   { kind: "genre", segment: "genre", encode: true },
   { kind: "label", segment: "label", encode: true },
   { kind: "podcast", segment: "podcast", encode: true },

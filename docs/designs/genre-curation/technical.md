@@ -242,3 +242,19 @@ Acceptance: 26. `GET /api/curation/genres` lists white genres only with the coun
 provenance. 28. `buildRule` refuses a duplicate ignoring case; `sortRules` never mutates.
 29. The tagger page renders neither "Genre Overzicht" nor "Genre Links" and its link opens
 `genre-curation`. 30. The queue's state filter is hidden outside the queue section.
+
+## Deciding on the genre page
+
+The genre page (`curation/GenreEdit.svelte`, `genre-edit:<name>`) shows the form only for an
+approved genre. For a rejected or undecided one it shows the curation decision instead: the
+outcome line of the queue (`describeOutcome`), an Approve button, and a Reject button while the
+state is `unknown` (`genreDecisions` in `curation/curation.js`). Both post to
+`POST /api/rules/genres/{id}/decide`, the call the queue makes, so the decision, `decided_by` and
+the retag are the same. Approve sends no targets and so clears a correction; the page names the
+targets it clears before the click. Reject sends the current targets, so nothing is lost.
+`GET /api/curation/genres/{name}` returns `canonical_targets` (id, name, in expansion order) for
+this.
+
+Acceptance: 31. `GET /api/curation/genres/{name}` returns the genre's expansion targets.
+32. `genreDecisions` offers nothing for an approved genre, Approve for a rejected one, and
+Approve plus Reject (with the current targets) for an undecided one.

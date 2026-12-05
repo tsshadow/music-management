@@ -5,6 +5,7 @@
   import { RefreshCw, Search, Pencil, Tag, ChevronLeft, ChevronRight, Inbox } from '@lucide/svelte';
   import { activeView, activeManagementTab } from '../../store.js';
   import { pageOf } from '../artistCuration.js';
+  import HelpLink from '../../help/HelpLink.svelte';
 
   /**
    * Every label the library holds, most tracks first, with what the tagger knows about
@@ -106,6 +107,7 @@
             class="bg-muma-spotify-dark border border-muma-spotify-panel rounded-full pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-brand"
           />
         </div>
+        <HelpLink id="management-labels" anchor="search" />
         <button onclick={fetchRows} disabled={loading} aria-label={$t('common.refresh')} class="text-muma-spotify-text hover:text-white disabled:opacity-50">
           <RefreshCw size={18} class={loading ? 'animate-spin' : ''} />
         </button>

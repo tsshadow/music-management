@@ -24,6 +24,8 @@
   import LazyView from './lib/LazyView.svelte';
   import { notify } from './lib/notifications.js';
   import { playlist, activeView, activeManagementTab, activeSettingsTab, currentPlaylist, currentTrack, isMobile, authParams, viewMode, activeModal, isAdmin, pushedHistoryEntries, sidebarDrawerOpen, searchResultsOpen, restUrl, nowPlayingOpen, openNowPlaying, closeNowPlaying, setupStepsSeen, accountSettingsSynced, mumaUserHydrated, subsonicAccess, ensureSubsonicToken, endRejectedSession, keepSubsonicTokenFresh, signedIn, compactPlayerProps } from './lib/store.js';
+  import HelpPanel from './lib/help/HelpPanel.svelte';
+  import { helpPanel, closeHelp, closeHelpAfterBack, helpLinkOf, openHelpLinkWhenReady } from './lib/help/helpState.js';
   import { get } from 'svelte/store';
   import { modeForView, pathToState, viewToPath } from './lib/router.js';
   import { platform } from './lib/platform/index.js';
@@ -245,6 +247,8 @@
         activeView.set('login');
     } else {
         applyState(pathToState(window.location.pathname));
+        // A help link (`?help=<id>#<section>`) opens the panel over the page it names.
+        openHelpLinkWhenReady(helpLinkOf(window.location));
     }
 
     window.addEventListener('popstate', () => {
@@ -257,6 +261,11 @@
         // consumes the entry.
         if (get(nowPlayingOpen)) {
           nowPlayingOpen.set(false);
+          pushedHistoryEntries.update((n) => Math.max(0, n - 1));
+          return;
+        }
+        // The help panel pushed its own entry the same way (docs/designs/in-page-help/).
+        if (closeHelpAfterBack()) {
           pushedHistoryEntries.update((n) => Math.max(0, n - 1));
           return;
         }
@@ -356,6 +365,12 @@
     // reopen it.
     if (get(activeView) === 'car') {
       handleCarClose();
+      return true;
+    }
+    // The help panel (z-[44]) is over everything below except the split player, and a
+    // dialog cannot open over it: `openHelp` refuses while one is open.
+    if (get(helpPanel) && !showSplitPlayer) {
+      closeHelp();
       return true;
     }
     // The split player is the whole app in its half: back there is back at the root, and the
@@ -690,6 +705,10 @@
       </div>
     </div>
   {/if}
+
+  <!-- z-[44]: above Now Playing and the drawer (z-40), under the split player (z-[45]), the
+       car screen (z-50) and dialogs (z-[100]). -->
+  <HelpPanel onnavigate={handleNavigate} />
 
   <!-- z-50: above Player's internal z-40 Now Playing and the z-40 drawer above, the
        highest anything in the app goes. MobileNav and the mini player stay mounted

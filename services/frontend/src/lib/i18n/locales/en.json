@@ -2423,6 +2423,141 @@
     "carMode": {
       "title": "How car mode turns on",
       "body": "Plugging the phone into Android Auto opens the car screen by itself. The \"Car mode\" switch on the This device tab is only for driving without a paired car — it switches on by hand everything Android Auto would otherwise have switched on."
+    },
+    "panel": {
+      "heading": "Help",
+      "open": "Help for this page (F1)",
+      "about": "Explain this",
+      "close": "Close help",
+      "all": "All help",
+      "perPage": "Help per page",
+      "perPageBody": "How one page works. You can also open it with the ? at the top of that page, or with F1.",
+      "manual": "Manual",
+      "notFound": "This page has no help of its own yet. Pick a topic below."
+    },
+    "pages": {
+      "management": {
+        "title": "Management",
+        "intro": "Management is the server side of MuMa. What you change here applies to everyone. That is why the top bar in Management has an amber line.",
+        "sections": {
+          "what": {
+            "title": "What Management is for",
+            "body": "Here you set how music comes in, how the tagger labels it, and who may use MuMa. Listeners do not see this.\n\nA page loads its data the first time you open it. A green bar at the top says that something worked, a red one that something failed. Close the bar with the cross."
+          },
+          "groups": {
+            "title": "The groups in the sidebar",
+            "body": "- Collection: the library, the scanner, images and smart playlists.\n- Curation: the tagger and everything the tagger reads: genres, artists, labels, podcasts, festivals, lineups and versions.\n- Sources: where downloads come from (YouTube, SoundCloud, Telegram) and the links from channels to labels and artists.\n- Channels: radio channels and news.\n- Access: users and access requests.\n- System: health, the log and the import of listen history.\n- Settings: libraries and the configuration.\n\nThe group that holds the open page is open. A page you have no permission for is not in the list."
+          },
+          "everyone": {
+            "title": "Many actions do not ask for confirmation",
+            "body": "A decision on a genre, the removal of a rule or a link: it happens at once. To undo it, decide again. A change to a rule puts the files it applies to in the tagger's queue. The tagger takes them in its next round."
+          }
+        }
+      },
+      "management-labels": {
+        "title": "Labels",
+        "intro": "Every label in the library, with what the tagger knows about it. Use this page to find labels without rules and give them a catalogue number or a genre.",
+        "sections": {
+          "what": {
+            "title": "What this page is for",
+            "body": "Labels come from the folder names of releases and from .nfo files, and they are rarely wrong. The work here is to complete them: which catalogue numbers belong to them, which genre their tracks get, and which parent label they fall under.\n\nThe list itself changes nothing. You change a label on its own page, through Edit."
+          },
+          "search": {
+            "title": "Search",
+            "body": "Type part of a label's name. The list searches shortly after you stop typing, and goes back to page 1.\n\nThe search looks at the label name only: \"traxx\" finds Scantraxx. There are no special characters or operators. A catalogue number or a genre does not find anything here."
+          },
+          "columns": {
+            "title": "The columns",
+            "body": "- Labels: the name. The MusicBrainz badge means the label is linked to MusicBrainz.\n- Tracks: how many tracks have the label.\n- Catalogue ids: how many catalogue prefixes point at this label.\n- Genre rules: how many genres this label's tracks get automatically. A yellow \"none\" means there is no rule yet.\n- Parent label: the label this label falls under.\n- Actions: Edit opens the label's page.\n\nThe list is sorted by number of tracks, the biggest labels first. You cannot change that."
+          },
+          "paging": {
+            "title": "Moving through the list",
+            "body": "The list shows 100 labels per page. Use Previous and Next at the bottom. The refresh icon next to the search box loads the page again. The Label proposals button at the top opens the releases that the importer could not assign to a label yet."
+          },
+          "open": {
+            "title": "A label's page",
+            "body": "Edit leaves Management and opens the label's page. Back takes you to the label's listening page, not to this list.\n\nOn the label's page:\n- MusicBrainz: paste the id (MBID) only, not the whole link. Empty the field and save to remove the link.\n- Parent label: the number (id) of the parent label. The tagger does not use this field yet.\n- Channels: the SoundCloud and YouTube channels linked to this label.\n\nFor a label that is not in the library yet, you can set rules in advance."
+          },
+          "prefixes": {
+            "title": "Catalogue prefixes",
+            "body": "A release with this prefix in its folder name goes to this label's folder on import. A release without a known prefix goes to Label proposals.\n\nThe prefix is stored in capitals. Note: a prefix that already belongs to another label moves to this label without a warning. The cross on a prefix removes it at once."
+          },
+          "genreRules": {
+            "title": "Genre rules",
+            "body": "A genre rule adds a genre to every track of this label. A track belongs to the label when its PUBLISHER tag is the label's name. Genres the track already has stay.\n\nYou choose from approved genres only. After you add or remove a rule, the files are in the queue of the tagger, which runs a round every five minutes. Apply now retags the label's files at once, up to a limit of 2000 files. For more files, start a full tagger run."
+          }
+        }
+      },
+      "management-genre-curation": {
+        "title": "Genre curation",
+        "intro": "Decide for each genre name the tagger finds: keep it, remove it or replace it. A decision applies from the next tagger round.",
+        "sections": {
+          "decisions": {
+            "title": "What a decision does",
+            "body": "- Approved: the genre stays on the track, in the stored spelling.\n- Rejected: the genre is removed from the track.\n- Correct to: the genre is replaced by one or more other genres. This wins over approved or rejected.\n- Not reviewed: the genre stays in the file, but does not go into the library.\n\nA name with a slash is split into parts, unless someone decided on the whole name. A decision puts the files it applies to in the tagger's queue."
+          },
+          "queue": {
+            "title": "The queue",
+            "body": "At the top you choose what you see: To review, Approved, Rejected or All. The tiles count how many genres are in each state.\n\nThe list loads the 500 genres that occur most. A rare genre can be missing. The search box searches those loaded rows, on part of the name, and ignores capitals, accents and punctuation.\n\nEach row shows the decision and the outcome: replaced, kept, removed, or kept in the file but not stored. To undo a decision, open Approved or Rejected and decide again."
+          },
+          "advice": {
+            "title": "Advice",
+            "body": "MuMa analyses the genres and proposes something for each one: replace, split, remove or keep, with a confidence in percent. The analysis starts by itself on your first visit. Analyse starts it again. An analysis never changes a decision a person made.\n\n- Apply follows the advice for one row.\n- Follow advice follows every advice with at least 60% confidence, for the rows you see now, after search and filters. There is no confirmation, so filter first.\n\nCorrect opens a window where you choose the target genres yourself. Choose more than one for a merge: Upterror is Uptempo Hardcore and Terror."
+          },
+          "genres": {
+            "title": "Approved genres",
+            "body": "The Genres tab shows the approved genres, the ones with the most tracks first. You see the hardness, the genres it rolls up into, and how many artist and label rules point at it. Edit opens the genre's page. There you set the parent genres and the hardness, from 0 to 100."
+          },
+          "rules": {
+            "title": "Artist → genre and Label → genre",
+            "body": "A rule adds a genre to every track of an artist or label. Type the name: from two letters you get suggestions. Choose a genre and click Add rule.\n\nCheck the name carefully. A name that is not in the library is accepted too, and such a rule does nothing. The list marks such a rule \"not in library\". Remove deletes a rule at once, without confirmation, and puts the files in the tagger's queue."
+          }
+        }
+      },
+      "management-sources": {
+        "title": "Sources",
+        "intro": "Where the music comes in. Each source follows a list of accounts. For each source you see how fast it works and how complete the archive is.",
+        "sections": {
+          "what": {
+            "title": "What this page is for",
+            "body": "There is a card per source: YouTube, SoundCloud and Telegram. Click a card for that source's page, where you add, pause and check accounts."
+          },
+          "tempo": {
+            "title": "The tempo",
+            "body": "- Normal tempo: the source works at full speed.\n- Slowed down (yellow): the platform rate-limited the source, and it waits longer between requests. After a few clean rounds it goes back to normal by itself.\n- Paused (red): the source is parked after a rate limit. You see for how long."
+          },
+          "coverage": {
+            "title": "Coverage",
+            "body": "For YouTube and SoundCloud, MuMa counts how much of each account is in already: complete, with a backlog, or still to go, and how much came in during the last 30 days. Only active accounts count. Telegram has no count.\n\n\"Open link proposals\" opens Links, where you link a channel to a label or an artist."
+          }
+        }
+      },
+      "management-source": {
+        "title": "A source",
+        "intro": "A source's page: the accounts it follows, how complete each archive is, and the buttons to add an account, pause it or have it checked now. Only an administrator may add, change or check.",
+        "sections": {
+          "add": {
+            "title": "Add accounts",
+            "body": "Click Add and paste links, handles or names. One per line, or separated by spaces or commas. At most 200 at a time.\n\n- YouTube: an @handle, a channel id or a link to the channel.\n- SoundCloud: the account name or a link to a page of the account.\n- Telegram: t.me/name, @name or the name.\n\nFor YouTube you choose the forms: Audio, Video or both. Click Follow. What was not recognized stays in the box."
+          },
+          "list": {
+            "title": "The list",
+            "body": "Search on part of an account name. Filter on With a backlog, Complete, Not counted yet or Paused, and sort on name, what is still to go, coverage, newest download or last check.\n\n- Archived / listed: how much of what the account offers is in, or excluded on purpose.\n- Activity: the last download and the last check.\n- Linked to: the label or artist of the channel. The cross removes the link at once.\n\nClick the arrow for details. For YouTube you set a minimum duration there. Shorter uploads are not downloaded."
+          },
+          "pause": {
+            "title": "Pause and remove",
+            "body": "Pause skips the account in the download rounds. Resume undoes it. For YouTube, pause applies to audio and video together.\n\nRemove stops following the account, after a question. What was downloaded stays, and so does the account's history."
+          },
+          "checkNow": {
+            "title": "Check now",
+            "body": "Check now asks the downloader to check this account as soon as possible, without waiting for its normal turn. The downloader looks for a request every 15 seconds, but only between two rounds. If a round is busy, the request waits until it is done.\n\nThe button does not work for a paused account. When the source is parked after a rate limit, MuMa refuses the check, because it can cause a ban. The row shows the state: waiting for the worker, busy, checked, failed or skipped."
+          },
+          "timing": {
+            "title": "Timing and backoff",
+            "body": "At the top you see how often a round starts and how long an account waits for its next turn. Timing opens the settings for that. Save stores only the fields you changed.\n\nOn a rate limit the waits double. After clean rounds they go back by themselves. Reset backoff puts the source back to normal tempo at once. Do that only when you know why the limit came: the platform can block again."
+          }
+        }
+      }
     }
   },
   "curation": {

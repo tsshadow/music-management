@@ -2,7 +2,8 @@
   import { t } from '../i18n/index.js';
   import { activeView, isAdmin } from '../store.js';
   import { platform } from '../platform/index.js';
-  import { paragraphsOf, sectionsFor } from '../help.js';
+  import { paragraphsOf, sectionsFor, pagesFor } from '../help.js';
+  import { openHelp } from '../help/helpState.js';
 
   /**
    * The manual, as a settings tab: every section `help.js` lists that applies to this
@@ -19,6 +20,8 @@
   const sections = $derived(
     sectionsFor({ native: platform.system.isNative, admin: $isAdmin === true }),
   );
+  /** The page articles of the help panel this reader may read; each row opens the panel. */
+  const pages = $derived(pagesFor({ native: platform.system.isNative, admin: $isAdmin === true }));
 
   /** Anchors, so a link from elsewhere in the app can open one section. */
   const anchor = (id) => `help-${id}`;
@@ -53,6 +56,22 @@
         >{$t(`help.${section.id}.title`)}</a>
       {/each}
     </nav>
+
+    {#if pages.length > 0}
+      <section class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5" data-testid="help-pages">
+        <h2 class="text-xl font-bold mb-2 border-b border-white/10 pb-2">{$t('help.panel.perPage')}</h2>
+        <p class="text-sm text-muma-spotify-text mt-0 mb-4">{$t('help.panel.perPageBody')}</p>
+        <div class="flex flex-wrap gap-2">
+          {#each pages as page (page.id)}
+            <button
+              type="button"
+              class="bg-white/10 hover:bg-white/20 text-white font-bold text-sm px-4 py-2 rounded-full border-none cursor-pointer transition-colors"
+              onclick={() => openHelp(page.id)}
+            >{$t(`help.pages.${page.id}.title`)}</button>
+          {/each}
+        </div>
+      </section>
+    {/if}
 
     {#each sections as section (section.id)}
       <section id={anchor(section.id)} class="bg-muma-spotify-panel rounded-lg p-6 shadow-lg border border-white/5">

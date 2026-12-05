@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.29.0] - 2026-12-05
+
+### Added
+- **Help per page.** This app release carries the web bundle of server 0.107.0: a `?` button in
+  the top bar opens the help for the page you are on, and a genre that is not approved can be
+  approved on its own page.
+
 ## [7.28.0] - 2026-12-02
 
 ### Fixed

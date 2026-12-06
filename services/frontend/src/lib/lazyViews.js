@@ -114,7 +114,6 @@ export const lazyViews = createLazyRegistry({
   voice: () => import("./VoiceView.svelte"),
   downloads: () => import("./DownloadsView.svelte"),
   song: () => import("./SongView.svelte"),
-  car: () => import("./CarModeView.svelte"),
   setup: () => import("./SetupWizard.svelte"),
   searchMore: () => import("./SearchMoreModal.svelte"),
   trackDetails: () => import("./TrackDetailsSheet.svelte"),

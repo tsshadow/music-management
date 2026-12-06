@@ -30,7 +30,8 @@ describe("help sections", () => {
     const everyone = sectionsFor().map((s) => s.id);
     expect(everyone).not.toContain("downloads");
     expect(everyone).not.toContain("management");
-    expect(sectionsFor({ native: true }).map((s) => s.id)).toContain("car");
+    expect(sectionsFor({ native: true }).map((s) => s.id)).toContain("downloads");
+    expect(sectionsFor({ native: true }).map((s) => s.id)).not.toContain("car");
     expect(sectionsFor({ admin: true }).map((s) => s.id)).toContain("management");
   });
 
@@ -50,15 +51,8 @@ describe("Help page", () => {
     render(Help, { onnavigate: vi.fn() });
 
     expect(screen.getByRole("heading", { name: "Nummers en sets" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Carmodus" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Offline" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Beheer" })).toBeNull();
-  });
-
-  it("explains how car mode turns on, since Android Auto is mentioned nowhere else on the web", () => {
-    render(Help, { onnavigate: vi.fn() });
-
-    expect(screen.getByRole("heading", { name: "Hoe de automodus aangaat" })).toBeTruthy();
-    expect(screen.getByText(/Android Auto opent/)).toBeTruthy();
   });
 
   it("adds the phone and admin sections when they apply", () => {
@@ -67,7 +61,8 @@ describe("Help page", () => {
     try {
       render(Help, { onnavigate: vi.fn() });
 
-      expect(screen.getByRole("heading", { name: "Carmodus" })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Offline" })).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Carmodus" })).toBeNull();
       expect(screen.getByRole("heading", { name: "Beheer" })).toBeTruthy();
     } finally {
       platform.system.isNative = false;

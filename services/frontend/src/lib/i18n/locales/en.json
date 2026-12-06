@@ -66,12 +66,6 @@
     "slow": "This is taking longer than usual",
     "starting": "Opening the library…"
   },
-  "car": {
-    "microphone": "Voice search",
-    "mixFavorites": "Favourites mix",
-    "mixGenre": "{genre} mix",
-    "rate": "Rate {star} stars"
-  },
   "collection": {
     "albumCount": {
       "one": "{count} album",
@@ -1711,7 +1705,6 @@
     "albums": "Albums",
     "artists": "Artists",
     "bottomBar": "Navigation bar",
-    "carMode": "Car mode",
     "closeMenu": "Close menu",
     "dailyMix": "Daily Mix",
     "dailyMixes": "Daily mixes",
@@ -1912,12 +1905,8 @@
       },
       "carModeDevicesEdit": "Edit…",
       "carModeDevicesNone": "No devices paired",
-      "carModeFullScreen": "Raise the screen automatically",
-      "carModeFullScreenAction": "Allow…",
-      "carModeFullScreenDenied": "Not allowed",
-      "carModeFullScreenGranted": "Allowed",
-      "carModeManual": "Car mode",
-      "carModeManualHelp": "Switches the interface to car mode by hand, even without a paired car.",
+      "carModeManual": "In the car",
+      "carModeManualHelp": "Counts your listens as listens in the car, even without a paired car.",
       "clearCache": "Clear cache",
       "clearCacheHelp": "Deletes every cached track that is not pinned.",
       "clearingCache": "Clearing…",
@@ -1957,7 +1946,7 @@
       "scrobbleEnabledHelp": "Reports what you play to the server's listening history.",
       "sendDiagnostics": "Send diagnostics now",
       "sendDiagnosticsHelp": "Sends the recent action log to help debug a problem.",
-      "subtitle": "What applies to this device only: downloads, streaming quality, car mode.",
+      "subtitle": "What applies to this device only: downloads, streaming quality, the car.",
       "title": "This device",
       "wifiOnly": "Wi-Fi only",
       "wifiOnlyHelp": "Wait for Wi-Fi before downloading anything.",
@@ -2180,7 +2169,8 @@
     "mono": "mono",
     "stereo": "stereo",
     "channels": "{count} channels",
-    "confirmRefresh": "Are you sure you want to re-parse and rescan \"{title}\"?"
+    "confirmRefresh": "Are you sure you want to re-parse and rescan \"{title}\"?",
+    "rateStars": "Rate {star} stars"
   },
   "song": {
     "heading": "Song",
@@ -2404,13 +2394,9 @@
       "title": "Offline",
       "body": "Tracks and sets you download stay on your phone and play without a connection; you find them under Offline. With 'wifi only' on, a download waits until there is wifi.\n\nWhen the connection drops you see only what you downloaded. Searching and browsing the server pause until it is back."
     },
-    "car": {
-      "title": "Car mode",
-      "body": "Car mode is a screen with big buttons for the road: play, next, previous, shuffle, and the microphone. It opens by itself when the phone connects to a car, or by hand from the profile menu."
-    },
     "voice": {
       "title": "Voice",
-      "body": "The microphone (under Browse and in car mode) understands ordinary sentences: 'play hardstyle', 'sets from Defqon', 'something by Angerfist', 'next'. The screen shows what MuMa understood and lists everything you can say."
+      "body": "The microphone (under Browse and on Now Playing) understands ordinary sentences: 'play hardstyle', 'sets from Defqon', 'something by Angerfist', 'next'. The screen shows what MuMa understood and lists everything you can say."
     },
     "settings": {
       "title": "Settings",
@@ -2419,10 +2405,6 @@
     "management": {
       "title": "Management",
       "body": "As an administrator, Management (profile menu) holds the server side: scanning, the tagger and curation of artists, genres, labels and podcasts, the sources (SoundCloud, YouTube, Telegram), radio channels and news, users and their requests, health and the log. What you change there applies to everyone; that is why the top bar in Management has an amber line.\n\nOn a normal page you sometimes see a pencil or a Manage button. They take you to the place in Management where you set that part up."
-    },
-    "carMode": {
-      "title": "How car mode turns on",
-      "body": "Plugging the phone into Android Auto opens the car screen by itself. The \"Car mode\" switch on the This device tab is only for driving without a paired car — it switches on by hand everything Android Auto would otherwise have switched on."
     },
     "panel": {
       "heading": "Help",

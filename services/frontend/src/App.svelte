@@ -19,7 +19,7 @@
   import Toaster from './lib/Toaster.svelte';
   import CompactPlayer from './lib/CompactPlayer.svelte';
   import { windowMode, compactLayout } from './lib/windowMode.js';
-  // The sidebars of settings and Management, the car screen, the setup tour and the search "more"
+  // The sidebars of settings and Management, the setup tour and the search "more"
   // modal each load as their own chunk (lazyViews.js, issue #114).
   import LazyView from './lib/LazyView.svelte';
   import { notify } from './lib/notifications.js';
@@ -31,7 +31,6 @@
   import { platform } from './lib/platform/index.js';
   import { watchConnectivity } from './lib/subsonic.js';
   import { deepLinkAction, randomTracksUrl } from './lib/shellRoutes.js';
-  import { createCarModeSession, CarModeIntent } from './lib/carMode.js';
   import { t } from './lib/i18n/index.js';
   import { logAction } from './lib/diagnosticsLog.js';
   import { checkForMobileUpdate } from './lib/mobileReleaseNotes.js';
@@ -53,16 +52,9 @@
 
   let showQueue = $state(false);
 
-  // The view to return to when the car screen closes. `carModeSession` is the ported
-  // `car/CarModeSession.kt`: it decides whether `carConnected` firing again this trip should
-  // reopen the screen, independently of whatever the native notification is doing with the
-  // same signal (see `lib/carMode.js`).
-  const carModeSession = createCarModeSession();
-  let carReturnView = 'home';
-
   // The compact player in half of a split screen (issue #179, `docs/designs/miniplayer/`). It
   // covers the normal screens, which stay mounted underneath, so "Volledige app" shows them as
-  // they were. That choice holds until the window mode changes. Car mode wins over it.
+  // they were. That choice holds until the window mode changes.
   let compactDismissed = $state(false);
   let mapsAvailable = $state(false);
   // A store subscription, not an effect: a split that ends and starts again before the next
@@ -73,14 +65,13 @@
     }),
   );
   const showSplitPlayer = $derived(
-    $compactLayout === 'split' && !compactDismissed && $activeView !== 'car' && $compactPlayerProps !== null,
+    $compactLayout === 'split' && !compactDismissed && $compactPlayerProps !== null,
   );
   // The floating window (#178): cover, title and artist over the whole viewport. Its buttons are
   // the system's, so there is nothing to dismiss; it ends when the window mode changes.
   const showPipPlayer = $derived($compactLayout === 'pip' && $compactPlayerProps !== null);
   // Keeps the screen on while the split player shows and music plays: the bike's phone is read
-  // at a glance, not touched. Sent only on a change, and only as `keepOn`, so car mode's own
-  // lock-screen flags are never touched.
+  // at a glance, not touched. Sent only on a change.
   let keepScreenOn = false;
   $effect(() => {
     const wanted = showSplitPlayer && $compactPlayerProps?.playing === true;
@@ -127,7 +118,7 @@
     if (setupOffered || !isMounted) return;
     if (!$mumaUserHydrated || !$accountSettingsSynced) return;
     if (!$signedIn) return;
-    if (['login', 'setup', 'car', 'voice'].includes($activeView)) return;
+    if (['login', 'setup', 'voice'].includes($activeView)) return;
     if (setupPending.length === 0) return;
     setupOffered = true;
     setupReturnView = $activeView;
@@ -273,12 +264,11 @@
         pushedHistoryEntries.update((n) => Math.max(0, n - 1));
     });
 
-    // The three things only a shell sends. All are no-ops in a browser, so there
-    // is no platform check around any of them -- that is what the interface is for.
+    // The two things only a shell sends. Both are no-ops in a browser, so there
+    // is no platform check around either -- that is what the interface is for.
     const unsubscribes = [
       platform.system.onBack(handleShellBack),
       platform.system.onDeepLink(handleDeepLink),
-      platform.system.carConnected(handleCarPresence),
       // Also a no-op in a browser: `platform.storage.supported` is false there,
       // `offline` never becomes true, and no screen changes.
       watchConnectivity(platform),
@@ -286,21 +276,12 @@
       keepSubsonicTokenFresh(),
     ];
 
-    // A cold start already in the car: `carConnected` only reaches a listener that
-    // subscribed before the shell fired it, so a boot that missed the event asks once
-    // instead. Read after subscribing, not before -- a connection that happens in
-    // between is still caught by the listener above, and `onPresenceChanged` treats a
-    // second report of the same state as nothing, so there is no double-navigate.
-    platform.system.carState()
-      .then((state) => handleCarPresence(state.connected))
-      .catch(() => {});
-
     // Asked once: whether "Navigeren naast MuMa" can open Google Maps. False in a browser tab.
     platform.system.canNavigate()
       .then((answer) => { mapsAvailable = answer.value === true; })
       .catch(() => {});
 
-    // No-op in a browser tab, same as the three subscriptions above: a plain
+    // No-op in a browser tab, same as the subscriptions above: a plain
     // `isNative` check inside, so there is no platform branch here either.
     checkForMobileUpdate().catch(() => {});
     // Looks the other way: whether a newer APK exists. Once a day, quiet unless there is one.
@@ -310,36 +291,6 @@
       for (const unsubscribe of unsubscribes) unsubscribe();
     };
   });
-
-  /**
-   * `platform.system.carConnected`, and the bootstrap read of `carState()`. Both feed the same
-   * ported state machine, so a screen already open when the trip ends is exactly the thing that
-   * closes it, and a screen the driver dismissed does not reopen on the next duplicate report.
-   *
-   * @param {boolean} connected
-   */
-  function handleCarPresence(connected) {
-    const intent = carModeSession.onPresenceChanged(connected);
-    if (intent === CarModeIntent.OFFER) enterCarMode();
-    else if (intent === CarModeIntent.CLOSE && get(activeView) === 'car') {
-      activeView.set(carReturnView);
-    }
-  }
-
-  /** Remembers where to return to, then switches -- shared by the auto-open path and the
-   *  overflow menu's own "Carmodus" entry (see `handleNavigate`). */
-  function enterCarMode() {
-    if (get(activeView) === 'car') return;
-    carReturnView = get(activeView);
-    activeView.set('car');
-  }
-
-  /** The car screen's own close button. Recorded as a dismissal so a duplicate `carConnected`
-   *  report for the same trip does not reopen it; a real disconnect and reconnect still will. */
-  function handleCarClose() {
-    carModeSession.onDismissed();
-    activeView.set(carReturnView);
-  }
 
   /**
    * The platform back gesture, which is not browser history.
@@ -358,15 +309,6 @@
    * @returns {boolean} Whether the press was used.
    */
   function handleShellBack() {
-    // Above everything else on screen (z-50; see CarModeView), so it is checked first.
-    // Goes through the same close path as the screen's own button -- not
-    // `pushedHistoryEntries` below -- so a dismissal by the hardware gesture is recorded
-    // the same as a tap, and a duplicate `carConnected` report right after does not
-    // reopen it.
-    if (get(activeView) === 'car') {
-      handleCarClose();
-      return true;
-    }
     // The help panel (z-[44]) is over everything below except the split player, and a
     // dialog cannot open over it: `openHelp` refuses while one is open.
     if (get(helpPanel) && !showSplitPlayer) {
@@ -409,8 +351,8 @@
   }
 
   /**
-   * A route from outside the app: the quick-settings tile, the car-mode
-   * notification, a launcher shortcut, a "play from search" intent.
+   * A route from outside the app: the quick-settings tile, a launcher
+   * shortcut, a "play from search" intent.
    *
    * @param {string} route
    */
@@ -429,21 +371,13 @@
       await playRandom();
       return;
     }
-    // The car-mode notification's own tap: an explicit ask, not the auto-open gate
-    // `carModeSession` guards, so it always opens the screen regardless of an earlier
-    // dismissal this trip. Goes through `enterCarMode` rather than a bare
-    // `activeView.set` so closing the screen still knows where to return to.
-    if (action.view === 'car') {
-      enterCarMode();
-      return;
-    }
     activeView.set(action.view);
   }
 
   /**
    * Fills the queue with random tracks in the mode the listener is in and
-   * starts it. This is what the car-mode "play something" intent has always
-   * meant, and the player component takes it from the stores as usual.
+   * starts it. This is what the "play something" intent has always meant, and
+   * the player component takes it from the stores as usual.
    */
   async function playRandom() {
     try {
@@ -484,12 +418,6 @@
     // the two that make a report tell a story; anything more would be noise in
     // a fifty-line buffer.
     logAction('navigate', { view });
-    // The overflow menu's own "Carmodus" entry (ProfileButton, native only): an
-    // explicit ask, so it opens the same way the notification tap does.
-    if (view === 'car') {
-      enterCarMode();
-      return;
-    }
     // 'playlist:<id>' is not itself a real `activeView`: a playlist opens as
     // 'playlist-detail' with the id living in the separate `currentPlaylist`
     // store instead (see router.js's own comment on the same quirk, and
@@ -706,20 +634,12 @@
     </div>
   {/if}
 
-  <!-- z-[44]: above Now Playing and the drawer (z-40), under the split player (z-[45]), the
-       car screen (z-50) and dialogs (z-[100]). -->
+  <!-- z-[44]: above Now Playing and the drawer (z-40), under the split player (z-[45]) and
+       dialogs (z-[100]). -->
   <HelpPanel onnavigate={handleNavigate} />
 
-  <!-- z-50: above Player's internal z-40 Now Playing and the z-40 drawer above, the
-       highest anything in the app goes. MobileNav and the mini player stay mounted
-       underneath rather than being torn down, so playback is untouched -- the point of
-       this screen is that music keeps going while it is up. -->
-  {#if $activeView === 'car'}
-    <LazyView name="car" fallback="none" props={{ onclose: handleCarClose, onmicrophone: () => handleNavigate('voice') }} />
-  {/if}
-
-  <!-- z-[45]: above Now Playing and the drawer (z-40), under the car screen (z-50), which
-       wins. The normal screens and the player stay mounted underneath. -->
+  <!-- z-[45]: above Now Playing and the drawer (z-40). The normal screens and the player
+       stay mounted underneath. -->
   {#if showSplitPlayer}
     <div class="fixed inset-0 z-[45] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] bg-muma-spotify-panel" data-testid="split-player">
       <CompactPlayer
@@ -739,8 +659,7 @@
     </div>
   {/if}
 
-  <!-- Same layer as the car screen: a full-screen sheet over the app, player still mounted
-       underneath. -->
+  <!-- A full-screen sheet over the app, player still mounted underneath. -->
   {#if $activeView === 'setup'}
     <LazyView name="setup" fallback="none" props={{ steps: setupSteps, update: setupIsUpdate, platform, onclose: handleSetupClose }} />
   {/if}

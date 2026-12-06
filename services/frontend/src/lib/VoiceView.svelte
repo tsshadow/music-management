@@ -18,9 +18,9 @@
    * Home card uses (`subsonicJson` + `queue.js`'s `startQueue`). It never asks the
    * platform to play anything itself.
    *
-   * Reachable from the phone's Search tab (a microphone button, hidden when `platform.speech` is
-   * not `supported`), from `shellRoutes.js`'s `voice` route -- the quick-settings tile, the launcher
-   * shortcut, a car-mode microphone -- and by a direct link, where it renders the same "not
+   * Reachable from the phone's Search tab and Now Playing (a microphone button, hidden when
+   * `platform.speech` is not `supported`), from `shellRoutes.js`'s `voice` route -- the
+   * quick-settings tile, the launcher shortcut -- and by a direct link, where it renders the same "not
    * available" message the entry points hide themselves on.
    */
   const { platform = defaultPlatform } = $props();

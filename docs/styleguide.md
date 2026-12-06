@@ -286,7 +286,7 @@ badge and the amber line, on the phone and on the desktop. See
 - **Help panel** (`src/lib/help/HelpPanel.svelte`, docs/designs/in-page-help/): the manual for
   the page that is open. The `?` button (lucide `CircleQuestionMark`, 20px, a round 36px button
   like the other top bar icons) sits in the top bar before the profile button, on the phone and
-  on the desktop. It is not shown in car mode, sign-in or the setup tour. On the desktop the panel
+  on the desktop. It is not shown on sign-in or in the setup tour. On the desktop the panel
   is a sheet at the right edge, `w-[28rem] max-w-full`, `bg-muma-spotify-dark`, with a `border-l
   border-white/10` and a light backdrop (`bg-black/30`) over the page: the page stays visible, and
   a click on it closes the panel. On the phone it fills the screen, with a header row of a back

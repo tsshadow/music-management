@@ -1,7 +1,7 @@
 <script>
   import { t } from './i18n/index.js';
   import { onMount } from 'svelte';
-  import { Settings2, CarFront, CircleHelp } from '@lucide/svelte';
+  import { Settings2, CircleHelp } from '@lucide/svelte';
   import { credentials, isAdmin, userPermissions, mumaUser, activeSettingsTab, flushFrontendSettings, resetSessionState, signedOut, demoMode } from './store.js';
   import { fakeName } from './demoMode.js';
   import { platform } from './platform/index.js';
@@ -169,15 +169,6 @@
         >
           {$t('nav.management')}
           <Settings2 size={16} />
-        </button>
-      {/if}
-      {#if platform.system.isNative}
-        <button
-          class="w-full text-left px-4 py-3 text-sm hover:bg-muma-spotify-highlight transition-colors border-none bg-transparent text-white cursor-pointer flex justify-between items-center"
-          onclick={() => { isOpen = false; onNavigate('car'); }}
-        >
-          {$t('nav.carMode')}
-          <CarFront size={16} />
         </button>
       {/if}
       <!-- The manual is a settings tab; opening it from here is the settings view with

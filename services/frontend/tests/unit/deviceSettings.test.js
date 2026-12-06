@@ -10,7 +10,7 @@ import { mumaUser } from "../../src/lib/store.js";
  * singleton for the duration of each test -- the same trick `loginPageNativeCredentials.test.js`
  * uses for `isNative`, extended to the methods this component actually calls: `getSettings`,
  * `setSetting`, `storage.clearCache`, `diagnostics.send`,
- * `listBondedDevices`, `requestCarModeFullScreenPermission`, `pickCacheLocation` and
+ * `listBondedDevices`, `pickCacheLocation` and
  * `clearCustomCacheLocation`. In the real native shell these all come from the Capacitor
  * plugins; here they are plain mocks, because the point of these tests is what the component
  * does with the answers, not the bridge itself -- that is `platformCapacitor.test.js`'s job.
@@ -52,7 +52,6 @@ describe("DeviceSettings", () => {
       permissionGranted: true,
       devices: [],
     }));
-    platform.system.requestCarModeFullScreenPermission = vi.fn();
     platform.system.pickCacheLocation = vi.fn(async () => ({}));
     platform.system.clearCustomCacheLocation = vi.fn(async () => {});
     platform.storage.clearCache = vi.fn(async () => {});
@@ -115,19 +114,6 @@ describe("DeviceSettings", () => {
     });
   });
 
-  it("requesting the full-screen permission calls the platform action", async () => {
-    platform.system.getSettings = vi.fn(async () =>
-      baseSettings({ carModeFullScreenGranted: false }),
-    );
-
-    render(DeviceSettings);
-    await waitFor(() => expect(screen.getByText("Toestaan…")).toBeInTheDocument());
-
-    await fireEvent.click(screen.getByText("Toestaan…"));
-
-    expect(platform.system.requestCarModeFullScreenPermission).toHaveBeenCalled();
-  });
-
   it("picking a cache location updates the shown path", async () => {
     platform.system.pickCacheLocation = vi.fn(async () => ({
       uri: "content://tree/abc",
@@ -153,27 +139,6 @@ describe("DeviceSettings", () => {
 
     await waitFor(() => expect(screen.getByText("42")).toBeInTheDocument());
     expect(screen.getByText("Gekoppeld")).toBeInTheDocument();
-  });
-
-  it("hides the full-screen row when getSettings left it out entirely", async () => {
-    render(DeviceSettings);
-
-    await waitFor(() => expect(screen.getByText("Downloads")).toBeInTheDocument());
-    expect(screen.queryByText("Scherm automatisch aanzetten")).toBeNull();
-  });
-
-  it("shows the full-screen row and an action button when the permission is missing", async () => {
-    platform.system.getSettings = vi.fn(async () =>
-      baseSettings({ carModeFullScreenGranted: false }),
-    );
-
-    render(DeviceSettings);
-
-    await waitFor(() =>
-      expect(screen.getByText("Scherm automatisch aanzetten")).toBeInTheDocument(),
-    );
-    expect(screen.getByText("Niet toegestaan")).toBeInTheDocument();
-    expect(screen.getByText("Toestaan…")).toBeInTheDocument();
   });
 
   it("toggling a switch writes the setting through platform.system.setSetting", async () => {

@@ -24,7 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import nl.teunschriks.mumamobile.app.UApp
-import nl.teunschriks.mumamobile.car.CarModeSession
+import nl.teunschriks.mumamobile.car.CarPresence
 import nl.teunschriks.mumamobile.data.ActiveServerProvider
 import nl.teunschriks.mumamobile.domain.Track
 import nl.teunschriks.mumamobile.home.PlayHistoryRecorder
@@ -55,8 +55,9 @@ class Scrobbler :
     private val playHistory: PlayHistoryRecorder by inject()
 
     // A root-scope `single`, so a plain KoinComponent may resolve it. Asked once per play, at the
-    // moment it starts: a trip can start and end inside one session.
-    private val carMode: CarModeSession by inject()
+    // moment it starts: a trip can start and end inside one session. Read straight from presence,
+    // so a play in the car counts as one with no activity running (Android Auto alone).
+    private val carPresence: CarPresence by inject()
 
     private val queue = PendingScrobbleQueue(SharedPreferencesScrobbleStore(preferences()))
     private val ledger = ScrobbleLedger(queue, PlayTally(System::currentTimeMillis, SystemClock::elapsedRealtime))
@@ -95,7 +96,7 @@ class Scrobbler :
         val scrobbleId = track?.let { scrobbleIdFor(it.id) }?.takeIf { Settings.scrobbleEnabled }
         currentTrack = track.takeIf { scrobbleId != null }
         nowPlayingSent = false
-        val finished = ledger.onTrack(scrobbleId, serverIdFor(track), sourceFor(carMode.inCar), playing)
+        val finished = ledger.onTrack(scrobbleId, serverIdFor(track), sourceFor(carPresence.isInCar.value), playing)
         afterClose(previous, finished)
         if (playing) onPlayingChanged(true)
     }
@@ -106,7 +107,7 @@ class Scrobbler :
         // play of it.
         val track = currentTrack
         if (playing && !ledger.hasTrack && track != null) {
-            ledger.onTrack(scrobbleIdFor(track.id), serverIdFor(track), sourceFor(carMode.inCar), playing = false)
+            ledger.onTrack(scrobbleIdFor(track.id), serverIdFor(track), sourceFor(carPresence.isInCar.value), playing = false)
             nowPlayingSent = false
         }
         ledger.onPlaying(playing)
@@ -159,7 +160,7 @@ class Scrobbler :
         val id = scrobbleIdFor(track.id) ?: return
         if (nowPlayingSent) return
         nowPlayingSent = true
-        val source = sourceFor(carMode.inCar)
+        val source = sourceFor(carPresence.isInCar.value)
         launch(Dispatchers.IO) {
             try {
                 getMusicService().scrobble(id, false, source = source)

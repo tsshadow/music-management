@@ -25,9 +25,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * `next`/`previous`, the two capacitor-only [MumaPlayerPlugin] methods the web car screen uses to
- * drive the service's queue -- the same [MediaPlayerManager] calls the legacy `CarModeFragment`
- * makes directly, now reached from the web UI through the bridge instead.
+ * `next`/`previous`, the two capacitor-only [MumaPlayerPlugin] methods the web UI uses to drive the
+ * service's queue (the native transport in `Player.svelte` and the jam host) -- the same
+ * [MediaPlayerManager] calls a head-unit button makes, reached through the bridge.
  *
  * Neither method is part of the cross-shell `platform.player` contract on purpose: a browser tab
  * has no service to ask, only the native queue does, so there is nothing to keep in step with a

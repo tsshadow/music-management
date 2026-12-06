@@ -26,7 +26,6 @@ describe("viewToPath", () => {
   });
 
   it.each([
-    ["car", "/car"],
     ["songs", "/songs"],
     ["sets", "/sets"],
     ["albums", "/albums"],
@@ -310,7 +309,6 @@ describe("round trip", () => {
   const paths = [
     "/",
     "/login",
-    "/car",
     "/songs",
     "/sets",
     "/albums",
@@ -497,7 +495,7 @@ describe("phoneTabForView", () => {
   });
 
   it("names no tab for a page that lives outside the three", () => {
-    for (const view of ["settings", "management", "car", "voice", "song:42"]) {
+    for (const view of ["settings", "management", "voice", "song:42"]) {
       expect(phoneTabForView(view)).toBeNull();
     }
   });

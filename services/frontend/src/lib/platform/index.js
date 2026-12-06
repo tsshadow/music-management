@@ -130,9 +130,8 @@ import { createCapacitorPlatform } from "./capacitor/index.js";
  * @property {function(): void} stop Stops and lets go of the source; `status`
  *   becomes `idle`.
  * @property {function(): void} next Moves the platform service's queue forward one track. Native
- *   only: a browser has no service to ask and does nothing. Screens that are themselves native-only
- *   (car mode) may call this directly instead of re-deciding the next track in JS; everything else
- *   keeps advancing its own queue the way it always has.
+ *   only: a browser has no service to ask and does nothing. The jam host and the native transport
+ *   use it; everything else keeps advancing its own queue in JS.
  * @property {function(): void} previous See `next`, the other direction.
  * @property {function(number): void} seek Seconds from the start.
  * @property {function(number): void} setVolume 0..1.
@@ -327,10 +326,8 @@ import { createCapacitorPlatform } from "./capacitor/index.js";
  * @typedef {object} DeviceSettings The "Apparaat" settings tab's whole state, as
  *   `platform.system.getSettings()` answers it. Every field here is also a key `setSetting`
  *   accepts, except the ones marked read-only below -- those are shown but changed through their
- *   own action instead (`pickCacheLocation`/`clearCustomCacheLocation`,
- *   `requestCarModeFullScreenPermission`, or nothing at all for the muma sync fields, which login
- *   fills). `carModeFullScreenGranted` is absent entirely rather than `false` where the question
- *   does not apply (below Android 14): a missing key means "not applicable", not "denied".
+ *   own action instead (`pickCacheLocation`/`clearCustomCacheLocation`, or nothing at all for
+ *   the muma sync fields, which login fills).
  * @property {boolean} wifiOnly
  * @property {number} parallelDownloads
  * @property {number} cacheSizeMB `-1` means no limit.
@@ -345,15 +342,14 @@ import { createCapacitorPlatform } from "./capacitor/index.js";
  * @property {number} resumeOnBluetoothDevice `0` any device, `1` A2DP only, `2` never.
  * @property {number} pauseOnBluetoothDevice Same three values as `resumeOnBluetoothDevice`.
  * @property {boolean} hardwareOffload
- * @property {boolean} carModeManual
+ * @property {boolean} carModeManual The manual "in the car" switch: listens count as car
+ *   listens while it is on.
  * @property {boolean} [pipOnLeave] "Zwevende speler bij verlaten": the app floats as a window
  *   when the listener leaves it while music plays. Absent in an app older than #178.
  * @property {string[]} carModeDevices Read-only: the Bluetooth addresses marked as "this is my
- *   car". Changed through `setSetting({key: 'carModeDevices', value: [...]})`, built from
+ *   car"; a listen while one is connected counts as a car listen. Changed through `setSetting({key: 'carModeDevices', value: [...]})`, built from
  *   `listBondedDevices()`'s own addresses -- not hand-typed, so it is listed as read-only here in
  *   the sense that no plain row edits it.
- * @property {boolean} [carModeFullScreenGranted] Read-only; absent where not applicable. Requested
- *   through `requestCarModeFullScreenPermission()`.
  * @property {number} networkTimeout Milliseconds.
  * @property {boolean} autoSwitchOffline
  * @property {number} directoryCacheTime Seconds.
@@ -468,24 +464,13 @@ import { createCapacitorPlatform } from "./capacitor/index.js";
  *   app, which is what back at the root of an app does. A browser never fires it.
  * @property {function(function(string): void): function(): void} onDeepLink A
  *   route the router understands, e.g. "album:123".
- * @property {function(function(boolean): void): function(): void} carConnected
- * @property {function(): Promise<{connected: boolean}>} carState What `carConnected` would have
- *   last reported, for a subscriber that starts listening after the shell already knows -- a
- *   browser tab that boots the car screen from a stale URL rather than from the event.
- *   `carConnected` only reaches a listener that subscribed before it fired, so the bootstrap path
- *   calls this once instead of racing the plugin's own load. A browser tab answers `{connected: false}`.
  * @property {function({showWhenLocked?: boolean, turnScreenOn?: boolean, keepOn?: boolean}): Promise<void>} setKeepScreenOn
- *   Asks for (or releases) the lock-screen behaviour the legacy car-mode screen gets for free from
- *   a navigation-destination listener: showing over the lock screen and turning it on. The car
- *   screen calls this with both flags true while it is the active view and both false the moment
- *   it stops being one -- there is no destination change here to key it off automatically, so the
- *   asking and the releasing are both the caller's job. A browser tab resolves without doing
- *   anything; there is no lock screen to ask. `keepOn` is a separate ask, for the compact
- *   player in a split screen (issue #179): it keeps the screen from timing out, and is applied
- *   only when the call has it, so a call with only `keepOn` leaves the lock-screen flags alone
- *   and the car screen's calls (without `keepOn`) leave it alone.
+ *   Asks for (or releases) showing over the lock screen and turning it on, and, as a separate
+ *   ask, `keepOn` for the compact player in a split screen (issue #179): it keeps the screen from
+ *   timing out. Each part is applied only when the call has it, so a call with only `keepOn`
+ *   leaves the lock-screen flags alone. A browser tab resolves without doing anything.
  * @property {function(): Promise<{mode: WindowMode}>} windowMode The window the app is in now.
- *   For a subscriber that starts after the shell changed mode, like `carState`. A browser tab
+ *   For a subscriber that starts after the shell changed mode. A browser tab
  *   answers `{mode: 'full'}`.
  * @property {function(function(WindowMode): void): function(): void} onWindowModeChanged Fires
  *   when split screen or the floating window starts or ends. Never fires in a browser tab.
@@ -506,15 +491,10 @@ import { createCapacitorPlatform } from "./capacitor/index.js";
  *   anything, for the same reason `getSettings` answers empty there.
  * @property {function(): Promise<{permissionGranted: boolean, devices: Array<{address: string,
  *   name: string, isCarClass: boolean}>}>} listBondedDevices The phone's paired Bluetooth
- *   devices, for the car-mode picker. `permissionGranted` is false, and `devices` empty, when
+ *   devices, for the car device picker. `permissionGranted` is false, and `devices` empty, when
  *   the Bluetooth permission was never granted -- distinct from a phone with nothing paired,
  *   which answers `true` and an empty list. A browser tab answers `{permissionGranted: false,
  *   devices: []}`.
- * @property {function(): Promise<void>} requestCarModeFullScreenPermission Opens the system
- *   settings screen for the "use full screen intent" permission car mode's notification needs
- *   to raise the screen by itself. Fire-and-forget -- there is no
- *   result to await, only `getSettings()`'s `carModeFullScreenGranted` on the next read. A
- *   browser tab resolves without doing anything.
  * @property {function(): Promise<{uri: string, path: string}|{}>} pickCacheLocation Opens the
  *   system's directory picker and, if the user picks one, writes it as the cache location
  *   (clearing the download queue, same as the legacy screen). Resolves with `{}` -- not a

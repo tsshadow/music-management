@@ -243,8 +243,8 @@ describe("help panel state", () => {
     expect(window.location.hash).toBe("#search");
   });
 
-  it("does not open in car mode or over a dialog", () => {
-    activeView.set("car");
+  it("does not open on the setup tour or over a dialog", () => {
+    activeView.set("setup");
     expect(openHelp()).toBe(false);
     activeView.set("management");
     activeModal.set({ type: "x" });

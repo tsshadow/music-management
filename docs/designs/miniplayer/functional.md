@@ -109,7 +109,6 @@ Nothing playing shows the "Niets aan het afspelen" line of the mini player.
 | Google Maps is not installed | The button is not shown. |
 | The compact player shows and music plays | The screen stays on. It goes off as normal when the music is paused or the split ends. |
 | Listener ends split screen | MuMa goes back to its normal screens. |
-| Car mode is open | Car mode stays on top. It is the screen for the car and wins over the compact player. |
 
 ## Acceptance Criteria
 

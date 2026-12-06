@@ -610,6 +610,25 @@ describe("NowPlaying track info", () => {
     expect(onnavigate).toHaveBeenCalledWith("song:42");
   });
 
+  // docs/designs/car-mode-removal/: the microphone the driving screen had, where the phone
+  // already is in the car.
+  it("opens the voice screen from the microphone and closes first", async () => {
+    const onclose = vi.fn();
+    const onnavigate = vi.fn();
+    renderNowPlaying({ voiceAvailable: true, onclose, onnavigate });
+
+    await fireEvent.click(screen.getByTestId("now-playing-voice"));
+
+    expect(onclose).toHaveBeenCalled();
+    expect(onnavigate).toHaveBeenCalledWith("voice");
+  });
+
+  it("has no microphone where the phone has no recogniser", () => {
+    renderNowPlaying();
+
+    expect(screen.queryByTestId("now-playing-voice")).toBeNull();
+  });
+
   it("opens the details sheet for the current track", async () => {
     renderNowPlaying({ track: { ...TRACK, genre: "hardstyle" } });
 

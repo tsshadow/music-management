@@ -18,7 +18,7 @@ the Android system across an in-place upgrade, not names.
 Since 7.0.0 the app has no screens of its own: the user interface is the Svelte web player from
 `services/frontend`, staged into the APK by the `prepareWebBundle` Gradle task and shown by
 `CapacitorActivity`. This module is the native half -- the playback service, downloads and the
-Room cache, Android Auto, car mode, voice, crash reports, the widget, and the Capacitor plugins
+Room cache, Android Auto, car presence (for the scrobble source), voice, crash reports, the widget, and the Capacitor plugins
 under `capacitor/` the web player talks to. The design and its decisions are in
 `docs/designs/universal-ui/`.
 

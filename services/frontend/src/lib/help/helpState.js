@@ -40,7 +40,7 @@ export function currentReader() {
 }
 
 /**
- * Whether help can open now: not in car mode, sign-in or the setup tour, and not
+ * Whether help can open now: not on sign-in or the setup tour, and not
  * over a dialog.
  *
  * @returns {boolean}

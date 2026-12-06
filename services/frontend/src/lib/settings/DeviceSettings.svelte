@@ -164,12 +164,8 @@
     diagnosticsStatus = $t('settings.device.diagnosticsSent');
   }
 
-  function requestCarModeFullScreenPermission() {
-    platform.system.requestCarModeFullScreenPermission();
-  }
-
   /**
-   * Opens the car-mode device picker, pre-ticking whatever `carModeDevices` already holds -- or,
+   * Opens the car device picker, pre-ticking whatever `carModeDevices` already holds -- or,
    * if nothing has been chosen yet, the devices that look like a car -- same as the legacy
    * screen's `preTickedCarDevices`.
    */
@@ -589,23 +585,6 @@
             </button>
           </div>
 
-          {#if settings.carModeFullScreenGranted !== undefined}
-            <div class="flex items-center justify-between gap-4">
-              <div class="flex flex-col gap-1">
-                <h3 class="text-lg font-bold">{$t('settings.device.carModeFullScreen')}</h3>
-                <p class="text-sm text-muma-spotify-text">
-                  {settings.carModeFullScreenGranted
-                    ? $t('settings.device.carModeFullScreenGranted')
-                    : $t('settings.device.carModeFullScreenDenied')}
-                </p>
-              </div>
-              {#if !settings.carModeFullScreenGranted}
-                <button onclick={requestCarModeFullScreenPermission} class="bg-muma-spotify-hover hover:bg-[#444] text-white font-bold py-2 px-6 rounded-full transition-colors whitespace-nowrap shrink-0">
-                  {$t('settings.device.carModeFullScreenAction')}
-                </button>
-              {/if}
-            </div>
-          {/if}
         </div>
       </section>
 

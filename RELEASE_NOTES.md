@@ -11,6 +11,12 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.107.1 (2026-12-06)
+
+- **Car mode is gone; Now Playing has a microphone.** Connecting the phone to the car no longer
+  opens a separate screen. The normal app stays, with album and year. Tap the microphone on Now
+  Playing to ask for music by voice. Listens in the car still count as car listens.
+
 ## Global Version 0.107.0 (2026-12-05)
 
 - A genre that is not approved has an Approve button on its own page, so you no longer have to

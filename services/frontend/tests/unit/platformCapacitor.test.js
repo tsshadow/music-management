@@ -696,29 +696,6 @@ describe("capacitor system", () => {
     expect(routes).toEqual(["search:hardstyle"]);
   });
 
-  it("reports car presence as a boolean", () => {
-    const { platform, plugins } = nativePlatform();
-    const seen = [];
-    platform.system.carConnected((connected) => seen.push(connected));
-
-    plugins.MumaSystem.emit("carConnected", { connected: true });
-    plugins.MumaSystem.emit("carConnected", {});
-
-    expect(seen).toEqual([true, false]);
-  });
-
-  it("reads the presence the plugin last knew about, for a bootstrap that missed the event", async () => {
-    const { platform } = nativePlatform({ MumaSystem: { carState: { connected: true } } });
-
-    expect(await platform.system.carState()).toEqual({ connected: true });
-  });
-
-  it("reads a missing or malformed carState answer as not connected", async () => {
-    const { platform } = nativePlatform({ MumaSystem: { carState: {} } });
-
-    expect(await platform.system.carState()).toEqual({ connected: false });
-  });
-
   it("forwards the keep-screen-on flags unchanged and awaits them", async () => {
     const { platform, plugins } = nativePlatform();
 
@@ -888,16 +865,6 @@ describe("capacitor system", () => {
       permissionGranted: false,
       devices: [],
     });
-  });
-
-  it("fires the full-screen permission request without awaiting it", () => {
-    const { platform, plugins } = nativePlatform();
-
-    platform.system.requestCarModeFullScreenPermission();
-
-    expect(plugins.MumaSystem.calls.map(([name]) => name)).toEqual([
-      "requestCarModeFullScreenPermission",
-    ]);
   });
 
   it("answers the cache-location pick, or {} if the plugin sent nothing", async () => {

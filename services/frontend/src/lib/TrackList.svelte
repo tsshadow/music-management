@@ -268,7 +268,7 @@
 
   /**
    * The rating to show for a track: the shared rating store (`ratings.js`), so a rating set in
-   * the player, Now Playing or car mode repaints this row too, else what the backend sent.
+   * the player, Now Playing or the details sheet repaints this row too, else what the backend sent.
    *
    * @param {Object} track - The track object.
    * @returns {number} The rating, 0 when unrated.

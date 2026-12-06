@@ -28,9 +28,6 @@ export const HELP_SECTIONS = [
   { id: "stats", view: "listening" },
   { id: "queue" },
   { id: "downloads", view: "downloads", native: true },
-  { id: "car", view: "car", native: true },
-  // How car mode turns on. Not phone-only: Android Auto is mentioned nowhere else on the web.
-  { id: "carMode" },
   { id: "voice", view: "voice", native: true },
   { id: "settings" },
   { id: "management", view: "management", admin: true },
@@ -183,8 +180,8 @@ const VIEW_SECTIONS = {
   "genre-edit": "management",
 };
 
-/** Views where help does not open: the driving screen, sign-in and the setup tour. */
-export const NO_HELP_VIEWS = ["car", "login", "setup"];
+/** Views where help does not open: sign-in and the setup tour. */
+export const NO_HELP_VIEWS = ["login", "setup"];
 
 /**
  * The page articles that apply to this reader.

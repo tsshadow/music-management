@@ -9,7 +9,6 @@ package nl.teunschriks.mumamobile.capacitor
 
 import android.Manifest
 import android.app.Activity
-import android.app.NotificationManager
 import android.bluetooth.BluetoothManager
 import android.content.ClipData
 import android.content.Context
@@ -36,7 +35,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.teunschriks.mumamobile.BuildConfig
 import nl.teunschriks.mumamobile.car.CAR_DEVICE_CLASSES
-import nl.teunschriks.mumamobile.car.CarPresence
 import nl.teunschriks.mumamobile.data.ActiveServerProvider
 import nl.teunschriks.mumamobile.data.ServerAddress
 import nl.teunschriks.mumamobile.data.SubsonicSigning
@@ -75,8 +73,6 @@ import timber.log.Timber
  * | `saveCredentials({url, username, mumaApiKey, mumaUserId})` | `saveCredentials()` |
  * | `onBack(fn)` | listener on the `back` event, answered with `handledBack({seq})` |
  * | `onDeepLink(fn)` | listener on the `deepLink` event |
- * | `carConnected(fn)` | listener on the `carConnected` event |
- * | `carState()` | `carState()` → `{connected}`, see [carState] |
  * | `setKeepScreenOn({showWhenLocked, turnScreenOn, keepOn})` | [setKeepScreenOn] |
  * | `windowMode()` | `windowMode()` → `{mode}`, see [windowMode] |
  * | `onWindowModeChanged(fn)` | listener on the `windowModeChanged` event |
@@ -113,7 +109,6 @@ class MumaSystemPlugin :
 
     private val activeServerProvider: ActiveServerProvider by inject()
     private val mediaPlayerManager: MediaPlayerManager by inject()
-    private val carPresence: CarPresence by inject()
 
     /** Set by [CapacitorActivity] so a claim can cancel the pending finish. */
     var onBackClaimed: ((Long) -> Unit)? = null
@@ -530,39 +525,19 @@ class MumaSystemPlugin :
 
     /**
      * A route the router understands, e.g. `album:123`. Built by [CapacitorActivity] from the
-     * intent extras the Kotlin app has always used, so the quick-settings tile, the car-mode
-     * notification and the launcher shortcut keep working.
+     * intent extras the Kotlin app has always used, so the quick-settings tile and the launcher
+     * shortcut keep working.
      */
     fun emitDeepLink(route: String) = notifyListeners(EVENT_DEEP_LINK, JSObject().put("route", route))
 
-    fun emitCarConnected(connected: Boolean) = notifyListeners(EVENT_CAR_CONNECTED, JSObject().put("connected", connected))
-
     /**
-     * The value [emitCarConnected] would have sent had the web UI been listening from the start.
+     * Lets the web UI ask to show over the lock screen and to keep the screen on.
      *
-     * `carConnected` only reaches a listener that subscribed before the event fired, and
-     * [nl.teunschriks.mumamobile.activity.CapacitorActivity] starts watching presence in `onCreate`
-     * -- before the WebView has necessarily finished loading and registered this plugin's
-     * listener. Bootstrap therefore has to ask rather than wait: read [CarPresence.isInCar] once, the
-     * same source [nl.teunschriks.mumamobile.activity.CapacitorActivity] emits from, so the answer
-     * here and the next event agree.
-     */
-    @PluginMethod
-    fun carState(call: PluginCall) {
-        call.resolve(JSObject().put("connected", carPresence.isInCar.value))
-    }
-
-    /**
-     * Lets the web UI ask for the lock-screen behaviour the legacy car-mode screen gets from
-     * `NavigationActivity`'s destination listener -- there is no destination here to key it off,
-     * so the web view asks explicitly when its own car screen is on top, and again with both flags
-     * false when it closes.
-     *
-     * Two independent asks share this call. `showWhenLocked` and `turnScreenOn` (the car screen)
-     * are applied together and default to `false` when absent, so a call that forgets one does not
+     * Two independent asks share this call. `showWhenLocked` and `turnScreenOn` are applied
+     * together and default to `false` when absent, so a call that forgets one does not
      * leave the other stuck on. `keepOn` (the compact player in a split screen, issue #179) sets
-     * or clears `FLAG_KEEP_SCREEN_ON` and is applied only when the call has it, so the car screen
-     * and the split screen never undo each other's flags. A call with only `keepOn` leaves the
+     * or clears `FLAG_KEEP_SCREEN_ON` and is applied only when the call has it, so two callers
+     * never undo each other's flags. A call with only `keepOn` leaves the
      * lock-screen flags as they are.
      */
     @PluginMethod
@@ -589,8 +564,8 @@ class MumaSystemPlugin :
 
     /**
      * The window the activity is in now: `full`, `split` or `pip`. For a WebView that subscribes to
-     * `windowModeChanged` after the activity already changed mode, the same reason [carState]
-     * exists. Without an activity the answer is `full`.
+     * `windowModeChanged` after the activity already changed mode: the event reaches only a
+     * listener that was there before it fired. Without an activity the answer is `full`.
      */
     @PluginMethod
     fun windowMode(call: PluginCall) {
@@ -672,11 +647,7 @@ class MumaSystemPlugin :
     /**
      * The "Apparaat" settings tab's whole state in one call: every field
      * [DEVICE_SETTING_WHITELIST] can write, plus a few read-only ones the tab only ever shows --
-     * the cache location and how many car-mode devices are paired.
-     *
-     * `carModeFullScreenGranted` is left out entirely below Android 14 and where
-     * [NotificationManager] cannot answer, exactly as the legacy row hides itself in that case --
-     * the web UI reads a missing key as "not applicable" rather than as `false`.
+     * the cache location and how many car devices are paired.
      */
     @PluginMethod
     fun getSettings(call: PluginCall) {
@@ -708,7 +679,6 @@ class MumaSystemPlugin :
         // masks it on the legacy screen instead of showing it back.
         Settings.mumaUserId.takeIf { it > 0 }?.let { result.put("mumaUserId", it) }
         result.put("mumaApiKeySet", SecureSettings.mumaApiKey.isNotBlank())
-        fullScreenIntentGranted()?.let { result.put("carModeFullScreenGranted", it) }
         call.resolve(result)
     }
 
@@ -781,32 +751,6 @@ class MumaSystemPlugin :
                 .put("isCarClass", it.bluetoothClass?.deviceClass in CAR_DEVICE_CLASSES)
         }
         call.resolve(result.put("devices", JSArray(devices)))
-    }
-
-    /**
-     * Fires the system settings screen where the user can grant the "use full screen intent"
-     * permission car mode raises the screen with. Fire-and-forget: there is no result to wait
-     * for, only `getSettings`'s `carModeFullScreenGranted` on the next read.
-     */
-    @PluginMethod
-    fun requestCarModeFullScreenPermission(call: PluginCall) {
-        // Same guard as fullScreenIntentGranted()/the legacy row's own visibility check: below
-        // Android 14 the permission does not exist, and the action below is API 34.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            call.resolve()
-            return
-        }
-        val activity = activity ?: run {
-            call.reject("no activity")
-            return
-        }
-        activity.runOnUiThread {
-            activity.startActivity(
-                Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
-                    .setData("package:${activity.packageName}".toUri())
-            )
-        }
-        call.resolve()
     }
 
     /**
@@ -951,30 +895,9 @@ class MumaSystemPlugin :
         call.resolve()
     }
 
-    /**
-     * Whether Android has granted the "use full screen intent" permission the car-mode
-     * notification raises the screen with, or `null` where the question does not apply: below
-     * Android 14 every app has it implicitly. Mirrors `SettingsFragment.setupCarModeFullScreen`,
-     * which hides its row on exactly the same condition instead of answering `null`.
-     *
-     * Catches everything rather than letting `getSettings` fail over one optional field: a plugin
-     * with no bridge attached yet -- true for a moment during every cold start -- has no [context]
-     * to ask, and answering "not applicable" is the honest read of that, not an error.
-     */
-    private fun fullScreenIntentGranted(): Boolean? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
-        return try {
-            context?.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent()
-        } catch (@Suppress("TooGenericExceptionCaught") all: Throwable) {
-            Timber.w(all, "Could not read the full-screen-intent permission")
-            null
-        }
-    }
-
     companion object {
         const val EVENT_BACK = "back"
         const val EVENT_DEEP_LINK = "deepLink"
-        const val EVENT_CAR_CONNECTED = "carConnected"
         const val EVENT_WINDOW_MODE_CHANGED = "windowModeChanged"
         const val EVENT_OUTPUT_ROUTE_CHANGED = "outputRouteChanged"
 

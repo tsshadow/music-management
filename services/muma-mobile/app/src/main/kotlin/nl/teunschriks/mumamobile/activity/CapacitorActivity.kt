@@ -19,13 +19,13 @@ import android.provider.MediaStore
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.WebViewListener
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import nl.teunschriks.mumamobile.app.UApp
 import nl.teunschriks.mumamobile.capacitor.FloatingWindowHost
@@ -36,10 +36,6 @@ import nl.teunschriks.mumamobile.capacitor.MumaStoragePlugin
 import nl.teunschriks.mumamobile.capacitor.MumaSystemPlugin
 import nl.teunschriks.mumamobile.capacitor.WindowMode
 import nl.teunschriks.mumamobile.car.CarConnectionWatcher
-import nl.teunschriks.mumamobile.car.CarModeIntent
-import nl.teunschriks.mumamobile.car.CarModeNotifier
-import nl.teunschriks.mumamobile.car.CarModeSession
-import nl.teunschriks.mumamobile.car.CarPresence
 import nl.teunschriks.mumamobile.diagnostics.CrashReportManager
 import nl.teunschriks.mumamobile.service.BookmarkMigration
 import nl.teunschriks.mumamobile.service.MediaPlayerLifecycleSupport
@@ -117,9 +113,6 @@ class CapacitorActivity :
     private val lifecycleSupport: MediaPlayerLifecycleSupport by inject()
     private val mediaPlayerManager: MediaPlayerManager by inject()
     private val carConnectionWatcher: CarConnectionWatcher by inject()
-    private val carPresence: CarPresence by inject()
-    private val carModeSession: CarModeSession by inject()
-    private val carModeNotifier: CarModeNotifier by inject()
 
     private val main = Handler(Looper.getMainLooper())
     private var backSequence = 0L
@@ -148,12 +141,15 @@ class CapacitorActivity :
         super.onCreate(savedInstanceState)
 
         bridge.addWebViewListener(RendererGoneRestart())
+        // Presence still labels a listen as one in the car (`Scrobbler`); nothing opens any more.
         carConnectionWatcher.start()
+        // The channel the removed car-mode notification posted on stays in the system settings
+        // of a phone that had it, as an empty "Car mode" row, until the app deletes it.
+        NotificationManagerCompat.from(this).deleteNotificationChannel(OLD_CAR_MODE_CHANNEL_ID)
         volumeControlStream = AudioManager.STREAM_MUSIC
         Util.ensurePermissionToPostNotification(this)
 
         installBackHandling()
-        watchCarPresence()
         migrateBookmarksOnce()
         deliver(intent)
     }
@@ -347,26 +343,6 @@ class CapacitorActivity :
         }
     }
 
-    // -------------------------------------------------------------------- car
-
-    /**
-     * The screen is offered, never forced -- same rule as [NavigationActivity]. The difference is
-     * what "offer" means here: the web UI decides whether to show its car screen, so presence is
-     * handed to it as an event and the notification keeps doing the rest.
-     */
-    private fun watchCarPresence() {
-        lifecycleScope.launch {
-            carPresence.isInCar.collectLatest { inCar ->
-                MumaSystemPlugin.emit("carConnected") { it.emitCarConnected(inCar) }
-                when (carModeSession.onPresenceChanged(inCar) { mediaPlayerManager.isPlaying }) {
-                    CarModeIntent.Offer -> carModeNotifier.offer(carModeSession.shouldRaise)
-                    CarModeIntent.Close -> carModeNotifier.cancel()
-                    CarModeIntent.Nothing -> Unit
-                }
-            }
-        }
-    }
-
     // ------------------------------------------------------------- deep links
 
     /**
@@ -383,7 +359,6 @@ class CapacitorActivity :
 
     private fun routeFor(intent: Intent?): String? {
         if (intent == null) return null
-        if (intent.getBooleanExtra(CarModeNotifier.EXTRA_OPEN_CAR_MODE, false)) return ROUTE_CAR
         if (intent.getBooleanExtra(VoiceTileService.EXTRA_OPEN_VOICE, false)) return ROUTE_VOICE
         if (intent.getBooleanExtra(Constants.INTENT_SHOW_PLAYER, false)) return ROUTE_PLAYER
         return when (intent.action) {
@@ -403,7 +378,9 @@ class CapacitorActivity :
          */
         const val BACK_CLAIM_WINDOW_MS = 350L
 
-        const val ROUTE_CAR = "car"
+        /** The notification channel of the car-mode screen, removed with it. */
+        const val OLD_CAR_MODE_CHANNEL_ID = "car_mode"
+
         const val ROUTE_VOICE = "voice"
         const val ROUTE_PLAYER = "player"
         const val ROUTE_RANDOM = "random"

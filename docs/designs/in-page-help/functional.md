@@ -41,7 +41,6 @@ opens its section of the manual, a Beheer page opens a short article about Behee
 | The user taps a small `?` next to a search box or a filter. | The panel opens at the section of the article about that control. |
 | The panel is open and the user presses Escape, taps the close button, or uses Back. | The panel closes. The page under it is the same as before: same search, same filters, same scroll position. |
 | The panel is open and the user taps a link in the article to another page. | The app goes to that page and the panel closes. |
-| The user is in car mode. | There is no help button. F1 and `?` do nothing. |
 | A dialog is open. | F1 and `?` do nothing until the dialog closes. |
 
 ### Which article opens
@@ -66,7 +65,7 @@ opens its section of the manual, a Beheer page opens a short article about Behee
 
 ## Acceptance Criteria
 
-1. Every page except car mode, login and the first-run setup has a visible help button in the
+1. Every page except login and the first-run setup has a visible help button in the
    top bar.
 2. On Beheer > Labels the button opens an article that explains the search, the columns, the
    paging and what happens when you open a label.

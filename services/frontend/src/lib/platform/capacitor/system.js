@@ -319,34 +319,11 @@ export function createCapacitorSystem(plugin) {
     },
 
     /**
-     * Whether the app is showing on a car screen.
-     *
-     * @param {function(boolean): void} handler
-     * @returns {function(): void} Unsubscribes.
-     */
-    carConnected(handler) {
-      return listen(plugin, "carConnected", (event) => handler(event?.connected === true));
-    },
-
-    /**
-     * What `emitCarConnected` last sent, read once rather than waited for -- the bootstrap path
-     * calls this before the car screen is shown so a cold start already in the car does not have
-     * to wait for the plugin to feel like repeating itself.
-     *
-     * @returns {Promise<{connected: boolean}>}
-     */
-    async carState() {
-      const answer = await plugin.carState();
-      return { connected: answer?.connected === true };
-    },
-
-    /**
-     * Asks for, or releases, the lock-screen behaviour the legacy car-mode screen got for free
-     * from a navigation-destination listener.
+     * Asks for, or releases, keeping the screen on and showing over the lock screen.
      *
      * `keepOn` is sent only when the caller passed it, and the lock-screen flags only when the
-     * caller passed one of them or no `keepOn`: the shell applies what it is sent, so the car
-     * screen and the split screen cannot undo each other's flags.
+     * caller passed one of them or no `keepOn`: the shell applies what it is sent, so two callers
+     * with different flags cannot undo each other's.
      *
      * @param {{showWhenLocked?: boolean, turnScreenOn?: boolean, keepOn?: boolean}} flags
      * @returns {Promise<void>}
@@ -443,14 +420,6 @@ export function createCapacitorSystem(plugin) {
         permissionGranted: answer?.permissionGranted === true,
         devices: Array.isArray(answer?.devices) ? answer.devices : [],
       };
-    },
-
-    /** Opens the "use full screen intent" permission screen for car mode. Fire-and-forget. */
-    requestCarModeFullScreenPermission() {
-      fireAndForget(
-        "requestCarModeFullScreenPermission",
-        plugin.requestCarModeFullScreenPermission(),
-      );
     },
 
     /**

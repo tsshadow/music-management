@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## Global Version 7.29.1 (2026-12-06)
+
+- **Car mode is gone; Now Playing has a microphone.** Connecting the phone to the car no longer
+  opens a separate screen. Tap the microphone on Now Playing to ask for music by voice. Listens in
+  the car still count as car listens.
+
 ## Global Version 7.29.0 (2026-12-05)
 
 - A `?` button in the top bar opens help for the page you are on.

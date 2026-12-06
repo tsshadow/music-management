@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.29.1] - 2026-12-06
+
+### Removed
+- **Car mode is gone; Now Playing has a microphone.** The app no longer opens a driving screen or
+  posts a "Car mode" notification when the phone is in the car, and deletes that notification
+  channel on start. `CarModeSession`, `CarModeNotifier`, `MixSeed` and the plugin methods
+  `carState` and `requestCarModeFullScreenPermission` are removed, with the `carConnected` event.
+  `CarPresence` stays: the scrobbler now reads it directly, so a play counts as one in the car
+  also when only Android Auto runs and no activity does. Design: `docs/designs/car-mode-removal/`.
+
 ## [7.29.0] - 2026-12-05
 
 ### Added

@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, fireEvent, waitFor, screen } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import TrackList from "../../src/lib/TrackList.svelte";
-import CarModeView from "../../src/lib/CarModeView.svelte";
 import {
   credentials,
   currentTrack,
@@ -23,7 +22,7 @@ import { offline } from "../../src/lib/subsonic.js";
 
 /**
  * The shared rating store: one write path, one place every view reads from. The component tests
- * for each view (`trackListRating`, `player`, `carModeView`) cover their own rows; this file pins
+ * for each view (`trackListRating`, `player`) cover their own rows; this file pins
  * the store's contract and that a rating set in one view repaints another.
  */
 
@@ -306,29 +305,30 @@ describe("one rating, every view", () => {
     vi.restoreAllMocks();
   });
 
-  it("a rating set in the track list repaints car mode without a reload", async () => {
-    render(CarModeView, { onclose: vi.fn(), onmicrophone: vi.fn() });
-    // A separate object: the list's track is not the current-track store's object.
+  // Two lists that show the same track, each with its own copy of the track object: what one
+  // writes, the other reads back from the shared store, not from its own row.
+  it("a rating set in one view repaints another without a reload", async () => {
+    render(TrackList, { tracks: [{ ...TRACK }], onnavigate: vi.fn() });
     render(TrackList, { tracks: [{ ...TRACK }], onnavigate: vi.fn() });
 
-    const carStar = screen.getByLabelText("Beoordeel met 5 sterren");
-    expect(carStar.className).toContain("text-white/20");
+    const [first, second] = screen.getAllByLabelText("5 sterren");
+    expect(second.className).not.toContain("text-brand");
 
-    await fireEvent.click(screen.getAllByLabelText("5 sterren")[0]);
+    await fireEvent.click(first);
 
-    await waitFor(() => expect(carStar.className).toContain("text-brand"));
-    expect(get(currentTrack).userRating).toBe(5);
+    await waitFor(() => expect(second.className).toContain("text-brand"));
+    expect(get(ratings)["42"]).toBe(5);
   });
 
-  it("a rating set in car mode repaints the track list, and a refusal rolls both back", async () => {
+  it("a refused rating rolls back every view", async () => {
     globalThis.fetch = vi.fn(async () => refused());
     render(TrackList, { tracks: [{ ...TRACK }], onnavigate: vi.fn() });
-    render(CarModeView, { onclose: vi.fn(), onmicrophone: vi.fn() });
+    render(TrackList, { tracks: [{ ...TRACK }], onnavigate: vi.fn() });
 
-    const listStar = screen.getAllByLabelText("5 sterren")[0];
-    await fireEvent.click(screen.getByLabelText("Beoordeel met 5 sterren"));
+    const [first, second] = screen.getAllByLabelText("5 sterren");
+    await fireEvent.click(first);
 
     await waitFor(() => expect(get(ratings)["42"]).toBe(3));
-    expect(listStar.className).not.toContain("text-brand");
+    expect(second.className).not.toContain("text-brand");
   });
 });

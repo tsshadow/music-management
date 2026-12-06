@@ -66,12 +66,6 @@
     "slow": "Dit duurt langer dan normaal",
     "starting": "Bibliotheek openen…"
   },
-  "car": {
-    "microphone": "Spraakzoekopdracht",
-    "mixFavorites": "Favorieten-mix",
-    "mixGenre": "{genre}-mix",
-    "rate": "Beoordeel met {star} sterren"
-  },
   "collection": {
     "albumCount": {
       "one": "{count} album",
@@ -1711,7 +1705,6 @@
     "albums": "Albums",
     "artists": "Artiesten",
     "bottomBar": "Navigatiebalk",
-    "carMode": "Carmodus",
     "closeMenu": "Menu sluiten",
     "dailyMix": "Dagelijkse mix",
     "dailyMixes": "Dagelijkse mixen",
@@ -1912,12 +1905,8 @@
       },
       "carModeDevicesEdit": "Bewerken…",
       "carModeDevicesNone": "Geen apparaten gekoppeld",
-      "carModeFullScreen": "Scherm automatisch aanzetten",
-      "carModeFullScreenAction": "Toestaan…",
-      "carModeFullScreenDenied": "Niet toegestaan",
-      "carModeFullScreenGranted": "Toegestaan",
-      "carModeManual": "Automodus",
-      "carModeManualHelp": "Schakelt de automodus handmatig in, ook zonder gekoppelde auto.",
+      "carModeManual": "In de auto",
+      "carModeManualHelp": "Telt wat je luistert als luisteren in de auto, ook zonder gekoppelde auto.",
       "clearCache": "Cache wissen",
       "clearCacheHelp": "Verwijdert elk gecachet nummer dat niet is vastgezet.",
       "clearingCache": "Bezig met wissen…",
@@ -1957,7 +1946,7 @@
       "scrobbleEnabledHelp": "Meldt wat je afspeelt aan de luistergeschiedenis van de server.",
       "sendDiagnostics": "Diagnostiek nu versturen",
       "sendDiagnosticsHelp": "Verstuurt het recente actielog om een probleem te helpen oplossen.",
-      "subtitle": "Wat alleen op dit apparaat geldt: downloads, streamingkwaliteit, automodus.",
+      "subtitle": "Wat alleen op dit apparaat geldt: downloads, streamingkwaliteit, de auto.",
       "title": "Dit apparaat",
       "wifiOnly": "Alleen wifi",
       "wifiOnlyHelp": "Wacht op wifi voordat er iets gedownload wordt.",
@@ -2180,7 +2169,8 @@
     "mono": "mono",
     "stereo": "stereo",
     "channels": "{count} kanalen",
-    "confirmRefresh": "Weet je zeker dat je \"{title}\" opnieuw wilt parsen en scannen?"
+    "confirmRefresh": "Weet je zeker dat je \"{title}\" opnieuw wilt parsen en scannen?",
+    "rateStars": "Beoordeel met {star} sterren"
   },
   "song": {
     "heading": "Nummer",
@@ -2404,13 +2394,9 @@
       "title": "Offline",
       "body": "Nummers en sets die je downloadt blijven op je telefoon en zijn zonder verbinding te spelen; je vindt ze onder Offline. Met 'alleen via wifi' aan wacht een download tot er wifi is.\n\nValt de verbinding weg, dan zie je alleen wat je gedownload hebt. Zoeken en bladeren op de server werken dan even niet."
     },
-    "car": {
-      "title": "Carmodus",
-      "body": "Carmodus is een scherm met grote knoppen voor onderweg: spelen, volgende, vorige, willekeurig, en de microfoon. Hij opent vanzelf als de telefoon met een auto verbindt, of met de hand vanuit het profielmenu."
-    },
     "voice": {
       "title": "Spraak",
-      "body": "De microfoon (onder Bladeren en in carmodus) verstaat gewone zinnen: 'speel hardstyle', 'sets van Defqon', 'iets van Angerfist', 'volgende'. Het scherm laat zien wat MuMa verstaan heeft en biedt een lijst met wat je allemaal kunt zeggen."
+      "body": "De microfoon (onder Bladeren en op Nu speelt) verstaat gewone zinnen: 'speel hardstyle', 'sets van Defqon', 'iets van Angerfist', 'volgende'. Het scherm laat zien wat MuMa verstaan heeft en biedt een lijst met wat je allemaal kunt zeggen."
     },
     "settings": {
       "title": "Instellingen",
@@ -2419,10 +2405,6 @@
     "management": {
       "title": "Beheer",
       "body": "Als beheerder heb je onder Beheer (profielmenu) de serverkant: scannen, de tagger en curatie van artiesten, genres, labels en podcasts, de bronnen (SoundCloud, YouTube, Telegram), radiokanalen en nieuws, gebruikers en hun verzoeken, gezondheid en het logboek. Wat je daar verandert, geldt voor iedereen; daarom heeft de bovenbalk in Beheer een oranje lijn.\n\nOp een gewone pagina zie je soms een potlood of een knop Beheren. Die brengen je naar de plek in Beheer waar je dat onderdeel instelt."
-    },
-    "carMode": {
-      "title": "Hoe de automodus aangaat",
-      "body": "De telefoon aansluiten op Android Auto opent het autoscherm helemaal zelf. De schakelaar \"Automodus\" op het tabblad Dit apparaat is alleen voor rijden zonder gekoppelde auto — die zet handmatig aan wat Android Auto anders zelf had aangezet."
     },
     "panel": {
       "heading": "Hulp",

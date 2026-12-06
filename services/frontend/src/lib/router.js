@@ -15,9 +15,6 @@ import { browseSections } from "./navigation.js";
 
 /** Sidebar and top-level pages that map straight onto a path of the same name. */
 export const PLAIN_VIEWS = [
-  // The driving screen. Reached from the overflow menu, the car-mode notification, and
-  // `platform.system.carConnected` firing on its own -- see `App.svelte`.
-  "car",
   // The personalized feeds. Hyphenated because the slug is part of MuMa's API path and the URL
   // says the same word the API does.
   "release-radar",
@@ -68,7 +65,7 @@ export const PLAIN_VIEWS = [
   "search",
   "browse",
   "favorites",
-  // The mic, reached from the Search tab or a car/tile/shortcut deep link (see
+  // The mic, reached from the Search tab, Now Playing or a tile/shortcut deep link (see
   // `shellRoutes.js`). "What MuMa understands" is a panel inside this same
   // view rather than a route of its own, so this stays the only routing change.
   "voice",

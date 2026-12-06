@@ -7,7 +7,7 @@
 
   /**
    * The `?` in the top bar: opens the help panel at the article for the page that is
-   * open. Hidden where help does not open (car mode, sign-in, the setup tour).
+   * open. Hidden where help does not open (sign-in, the setup tour).
    */
 </script>
 

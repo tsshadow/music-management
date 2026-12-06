@@ -1,8 +1,8 @@
 /**
  * The one place a track's rating is written, and the one place every view reads it back from.
  *
- * Before this module the track list, the player bar, Now Playing, the details sheet and car mode
- * each kept their own copy of "the rating I last set": rating a track in one of them left the
+ * Before this module the track list, the player bar, Now Playing and the details sheet each
+ * kept their own copy of "the rating I last set": rating a track in one of them left the
  * others showing the old stars until the page reloaded. Now every view asks {@link ratingOf} with
  * the value of {@link ratings}, and every write goes through {@link setRating} or
  * {@link clearRating}, so one tap repaints all of them at once.

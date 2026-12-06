@@ -339,7 +339,7 @@
 
     <div class="flex gap-1">
       {#each [1, 2, 3, 4, 5] as star (star)}
-        <button class="w-10 h-10 border-none bg-transparent text-xl cursor-pointer {rating >= star ? 'text-brand' : 'text-muma-spotify-text'}" aria-label={$t('car.rate', { star })} onclick={(e) => { e.stopPropagation(); onrate?.(star); }}>★</button>
+        <button class="w-10 h-10 border-none bg-transparent text-xl cursor-pointer {rating >= star ? 'text-brand' : 'text-muma-spotify-text'}" aria-label={$t('track.rateStars', { star })} onclick={(e) => { e.stopPropagation(); onrate?.(star); }}>★</button>
       {/each}
     </div>
 

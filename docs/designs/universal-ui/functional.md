@@ -145,6 +145,9 @@ absent — the drawer simply does not list it — because a browser cannot offer
 
 ### Car mode **(new to the web)**
 
+Removed on 2026-12-06: the phone no longer has a car screen, and the microphone sits on Now
+Playing. See [car-mode-removal/](../car-mode-removal/functional.md).
+
 The phone's `CarModeFragment` as one Svelte screen: four oversized buttons (play/pause, next,
 voice, favourite), the current track, and nothing else. Opens automatically when Android reports
 the car connected, as today, and is reachable from the drawer. Android Auto itself is not this

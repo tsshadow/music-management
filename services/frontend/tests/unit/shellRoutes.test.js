@@ -52,10 +52,10 @@ describe("deepLinkAction", () => {
     expect(deepLinkAction("voice")).toEqual({ kind: "view", view: "voice" });
   });
 
-  // The car-mode notification and its "open car mode from the overflow menu"
-  // twin both land here now that the Svelte screen exists too.
-  it("opens the car screen for the car-mode notification", () => {
-    expect(deepLinkAction("car")).toEqual({ kind: "view", view: "car" });
+  // A car-mode notification the system still held from an older app version
+  // has no screen to open any more (docs/designs/car-mode-removal/).
+  it("sends the old car route home", () => {
+    expect(deepLinkAction("car")).toEqual({ kind: "view", view: "home" });
   });
 
   it.each([undefined, null, "", "something-else"])("sends %s home", (route) => {

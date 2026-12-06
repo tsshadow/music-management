@@ -1227,8 +1227,8 @@
         coverArt: $radioNowPlaying.cover_art,
       }
     : $currentTrack);
-  // Read from the shared rating store (`ratings.js`), so a rating set in the track list, car mode
-  // or the details sheet repaints the player too. `track` on radio is built fresh from the
+  // Read from the shared rating store (`ratings.js`), so a rating set in the track list, Now
+  // Playing or the details sheet repaints the player too. `track` on radio is built fresh from the
   // timeline entry, which is why this cannot live on `track.userRating` alone.
   const currentRating = $derived(ratingFor($ratings, track));
 
@@ -1948,6 +1948,7 @@
       jamActive={$activeJam !== null}
       onjam={() => jamSheetOpen.set(true)}
       onfloat={platform.system.isNative ? floatPlayer : null}
+      voiceAvailable={platform.speech?.supported === true}
       {onnavigate}
     />
     {:else if $nowPlayingOpen}

@@ -311,15 +311,8 @@ describe("browser system", () => {
 
     browserSystem.onBack(handler)();
     browserSystem.onDeepLink(handler)();
-    browserSystem.carConnected(handler)();
 
     expect(handler).not.toHaveBeenCalled();
-  });
-
-  // A browser tab is never in a car; this is the same honest-empty answer carConnected
-  // gives by never firing, just readable once instead of waited for.
-  it("carState is never connected", async () => {
-    await expect(browserSystem.carState()).resolves.toEqual({ connected: false });
   });
 
   // There is no lock screen to ask in a browser tab.

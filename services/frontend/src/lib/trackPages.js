@@ -116,7 +116,7 @@ export function spotifyTracksContinuation(
 }
 
 /**
- * A `getSongs` query as a continuation: a preset (a dynamic playlist) and the car-mode mix.
+ * A `getSongs` query as a continuation: a preset (a dynamic playlist) or a random mix.
  *
  * `build(offset, count)` returns the `{method, params}` to ask; a random query must carry the seed
  * its first page used, so the next page is the rest of the same shuffle and not a new one that

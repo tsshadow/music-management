@@ -29,7 +29,7 @@ export function compactLayoutFor(mode, height) {
 
 /**
  * A store of the window mode, fed by the shell's event and one read at subscribe time (the event
- * reaches only a listener that was there before it fired, like `carConnected`).
+ * reaches only a listener that was there before it fired).
  *
  * @param {object} [system] - `platform.system`, for tests.
  * @returns {import('svelte/store').Readable<import('./platform/index.js').WindowMode>}

@@ -83,6 +83,9 @@
     // "Zwevende speler" in the header's menu (#178): the app floats as a window. Null in a
     // browser tab, which hides the entry.
     onfloat = null,
+    // The microphone in the actions row (docs/designs/car-mode-removal/): true only where the
+    // phone has a recogniser (`platform.speech.supported`), same rule as the Search tab's button.
+    voiceAvailable = false,
     onclose,
     ontogglePlay,
     onnext,
@@ -761,6 +764,22 @@
                   <path d={OUTPUT_ICONS[outputRoute.type] ?? OUTPUT_ICONS.speaker}></path>
                 </svg>
                 <span class="truncate">{outputRoute.name}</span>
+              </button>
+            {/if}
+            {#if voiceAvailable}
+              <!-- The way to ask for music by voice without looking for the Search tab: in the
+                   car this screen is the one already open. Brand-coloured, the one action here
+                   meant to be found at a glance. -->
+              <button
+                class="shrink-0 bg-transparent border-none p-2 cursor-pointer text-brand hover:text-white transition-colors"
+                data-testid="now-playing-voice"
+                onclick={() => navigate('voice')}
+                aria-label={$t('voice.mic')}
+              >
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3z"></path>
+                  <path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.93V20H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.07A7 7 0 0 0 19 11z"></path>
+                </svg>
               </button>
             {/if}
             {#if equalizerSupported}

@@ -4,19 +4,18 @@
  *
  * `CapacitorActivity` builds these strings from the intent extras the Kotlin app
  * has always used, so they are a cross-process contract: the quick-settings
- * tile, the car-mode notification, the launcher shortcut and a "play from
- * search" intent all arrive here. That is why the mapping is a pure function in
+ * tile, the launcher shortcut and a "play from search" intent all arrive here. That is why the mapping is a pure function in
  * its own file rather than a switch inside `App.svelte` -- it is the part worth
  * testing, and the part that must keep working when the screens behind it move.
  */
 
 /** The routes `CapacitorActivity.routeFor` can produce. */
-export const SHELL_ROUTES = ["car", "voice", "player", "random", "search:<query>"];
+export const SHELL_ROUTES = ["voice", "player", "random", "search:<query>"];
 
 /**
  * What to do about one route.
  *
- * @param {string} route - `car`, `voice`, `player`, `random` or `search:<query>`.
+ * @param {string} route - `voice`, `player`, `random` or `search:<query>`.
  * @param {{isMobile?: boolean}} [context] - `isMobile` is read from the
  *   `isMobile` store by the caller rather than imported here, so this stays a
  *   pure function of its arguments and is cheap to test for both shells.
@@ -36,7 +35,6 @@ export function deepLinkAction(route, { isMobile = false } = {}) {
     return query ? { kind: "view", view: `search:${query}` } : { kind: "view", view: "home" };
   }
   if (route === "voice") return { kind: "view", view: "voice" };
-  if (route === "car") return { kind: "view", view: "car" };
   return { kind: "view", view: "home" };
 }
 

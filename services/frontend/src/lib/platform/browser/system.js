@@ -170,31 +170,8 @@ const system = {
   },
 
   /**
-   * Whether the app is showing on a car screen. Reported on subscribe and on
-   * every change; the browser reports nothing, so a subscriber keeps whatever
-   * it defaulted to.
-   *
-   * @param {function(boolean): void} _handler
-   * @returns {function(): void} Unsubscribes. Never fires here.
-   */
-  carConnected(_handler) {
-    return () => {};
-  },
-
-  /**
-   * What `carConnected` would have last reported. A browser tab is never in a car, so this is
-   * always `{connected: false}` -- the same honest-empty answer `carConnected` gives by never
-   * firing.
-   *
-   * @returns {Promise<{connected: boolean}>}
-   */
-  async carState() {
-    return { connected: false };
-  },
-
-  /**
-   * The lock-screen behaviour a native car screen asks for while it is on top. A browser tab has
-   * no lock screen to show over, so this resolves without doing anything.
+   * Keeping the screen on or showing over the lock screen. A browser tab has no such control,
+   * so this resolves without doing anything.
    *
    * @param {{showWhenLocked: boolean, turnScreenOn: boolean}} _flags
    * @returns {Promise<void>}
@@ -259,9 +236,6 @@ const system = {
   async listBondedDevices() {
     return { permissionGranted: false, devices: [] };
   },
-
-  /** A browser has no such permission to request. */
-  requestCarModeFullScreenPermission() {},
 
   /**
    * A browser has no filesystem to pick a cache directory in.

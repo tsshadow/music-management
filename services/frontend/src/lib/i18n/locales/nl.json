@@ -3234,7 +3234,35 @@
       "invalid": "De server weigerde deze instellingen",
       "generic": "Opslaan is niet gelukt. Probeer het opnieuw."
     },
-    "serverDefaults": "Serverstandaard instellen"
+    "serverDefaults": "Serverstandaard instellen",
+    "filterTooMany": "Een filter heeft hoogstens 25 namen",
+    "filters": {
+      "genres": "Genres",
+      "artists": "Artiesten",
+      "labels": "Labels",
+      "placeholder": "Toevoegen…"
+    },
+    "advanced": "Geavanceerd",
+    "advancedOwn": "{count} aangepast",
+    "split": {
+      "title": "Verdeling",
+      "recent": "Laatste {period}",
+      "older": "Ouder",
+      "handle": "Deel recent",
+      "valueText": "{recent} % recent, {older} % ouder",
+      "period": "Recent is",
+      "olderRating": "Oudere nummers minstens",
+      "days": "{count} dagen",
+      "noDateNote": "Nummers zonder releasedatum doen niet mee. Recent gaat over de releasedatum, niet over wanneer een nummer is toegevoegd.",
+      "periods": {
+        "30": "1 maand",
+        "90": "3 maanden",
+        "180": "6 maanden",
+        "365": "12 maanden",
+        "730": "2 jaar",
+        "1825": "5 jaar"
+      }
+    }
   },
   "spotifyExport": {
     "button": "Spotify",

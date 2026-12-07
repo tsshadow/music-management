@@ -106,6 +106,21 @@ badge and the amber line, on the phone and on the desktop. See
   screen reader and a touchscreen work as with one slider. The handles never cross. The current
   range is written under the slider in `text-sm` ("0–40"). Disabled (a setting on "Standaard"):
   the whole control at `opacity-50`, showing the default range.
+- **Split slider** (`SplitSlider.svelte`, `docs/designs/smart-lists/`): one handle on one bar,
+  for how much of a list is recent. The same 4px track and 20px white handle as the Range slider;
+  the part left of the handle is `bg-brand` (recent), the part right of it `bg-muma-spotify-hover`
+  (older). Above the bar, the two parts are named with their share in `text-sm`: "Laatste 12
+  maanden 50 %" on the left, "Ouder 50 %" on the right, the numbers `font-bold text-white`. The
+  handle moves in steps of 5 %. Under the bar, period chips (1 maand to 5 jaar) and older-part
+  rating chips (1-5 stars) use the Standaard chip's pill shape: pressed is the brand pill, not
+  pressed the outlined pill. A muted `text-xs` line under it says that songs without a release
+  date do not count. One Standaard chip covers the whole control; on Standaard it is disabled at
+  `opacity-50` and shows the server's split.
+- **Advanced disclosure** ("Geavanceerd"): settings a simple list does not need sit behind one
+  full-width row: `text-xs uppercase font-bold text-muma-spotify-text`, a chevron on the right
+  that turns 180 degrees when open, `aria-expanded` on the button, `min-h-11`. When settings
+  inside it differ from Standaard, the row says how many in muted text ("2 aangepast"). It is
+  closed each time the editor opens.
 - **"Standaard" chip**: a setting that can follow the server value has a small pill to its right
   (`text-xs font-bold px-3 min-h-8 rounded-full`, `aria-pressed`). Pressed it is the brand pill
   (`bg-brand text-black`) and reads "Standaard: <value>"; the field beside it is disabled and shows
@@ -471,6 +486,10 @@ To maintain clean design governance and prevent ad-hoc style drift:
 3. **Code Implementation**: Once documented, implement the approved styles in code (`services/frontend` or `services/muma-mobile`), then mark the item as completed in the style guide.
 
 ### Design Backlog
+
+- **Done** -- Split slider and advanced disclosure (2026-12-07, issue #306,
+  `docs/designs/smart-lists/`): see "Split slider" and "Advanced disclosure" under Components. No
+  new token.
 
 - **Done** -- Range slider, "Standaard" chip and editable daily-mix tiles (2026-11-18,
   `docs/designs/custom-daily-mixes/`): see "Range slider", the Standaard chip and "Editable

@@ -43,6 +43,7 @@ from the built-in policy and the server settings, exactly as today.
 | `older_min_rating` | int 1-5 | `older_min_rating` | band, label |
 | `max_per_artist` | int 1-20 | `max_per_artist` | band, label |
 | `max_track_minutes` | int 1-60 | `max_track_seconds` | band, artist, label |
+| `genres`, `artists`, `labels` | list of 1-25 names, each 1-255 characters; `[]` is "Standaard" | `filter_genres`, `filter_artists`, `filter_labels` | band ([smart-lists](../smart-lists/technical.md)) |
 
 A key that does not apply to the row's `kind`, an unknown key, or a value out of range is a 422
 on write. On read, an unusable stored value counts as "Standaard" and logs a `WARNING`, so a bad

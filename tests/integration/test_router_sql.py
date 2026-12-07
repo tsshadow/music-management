@@ -2021,6 +2021,49 @@ class FeedsPipelineTest:
         # so only the never-heard candidate should come back.
         assert [track['title'] for track in body['tracks']] == ['Unheard Gem']
 
+    def test_a_hardness_mix_with_a_genre_filter_keeps_only_that_genre(self, api, headers, db):
+        """docs/designs/smart-lists/: the filter's IN subqueries parse on MariaDB, reach both
+        halves of the split, and leave out a song of another genre at the same hardness."""
+        with db.cursor() as cursor:
+            for name in ('Raw Hardstyle', 'Euphoric Hardstyle'):
+                cursor.execute(
+                    "INSERT INTO rules_genres (name, normalized_name, state, hardness) VALUES (%s, %s, 'white', 60)",
+                    (name, name.lower()),
+                )
+        today = date.today().isoformat()
+        tracks = {
+            'Raw New': ('Raw Hardstyle', today),
+            'Raw Old': ('Raw Hardstyle', '2014-02-02'),
+            'Euphoric New': ('Euphoric Hardstyle', today),
+            'Euphoric Old': ('Euphoric Hardstyle', '2014-02-02'),
+        }
+        with db.cursor() as cursor:
+            cursor.execute('SELECT id, name FROM rules_genres')
+            genre_ids = {row['name']: row['id'] for row in cursor.fetchall()}
+        for title, (genre, released) in tracks.items():
+            track_id = self._track(db, title, artist=f'Artist {title}', release_date=released)
+            with db.cursor() as cursor:
+                cursor.execute(
+                    'INSERT INTO library_track_genres (track_id, genre_id) VALUES (%s, %s)',
+                    (track_id, genre_ids[genre]),
+                )
+        self._listen(db, self._track(db, 'Heard', release_date='2010-01-01'))
+
+        created = api.post(
+            '/api/feeds/mixes?username=root',
+            headers=headers,
+            json={
+                'kind': 'band',
+                'name': 'Raw',
+                'params': {'hardness_min': 0, 'hardness_max': 100, 'genres': ['raw hardstyle']},
+            },
+        )
+        assert created.status_code == 201, created.text
+        response = api.get(f"/api/feeds/{created.json()['slug']}?username=root", headers=headers)
+        assert response.status_code == 200, response.text
+        titles = {track['title'] for track in response.json()['tracks']}
+        assert titles and titles <= {'Raw New', 'Raw Old'}, response.json()
+
     def test_daily_mix_samples_older_songs_that_match_the_profile(self, api, headers, db):
         """Bug report 131: older_candidates_query and last_listened_query parse on MariaDB,
         and the older half is profile-matched and drops songs rated 1-2 while keeping

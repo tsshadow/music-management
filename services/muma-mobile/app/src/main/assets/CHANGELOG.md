@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.30.0] - 2026-12-07
+
+### Added
+- **The daily-mix editor has filters and a split slider.** The web bundle of server 0.108.0: a
+  hardness mix can be narrowed to genres, artists and labels, and a "Geavanceerd" section holds
+  songs from, the per-artist limit, the longest song and a slider for how much of the mix is
+  recent by release date. No native code changed. Design: `docs/designs/smart-lists/`.
+
 ## [7.29.1] - 2026-12-06
 
 ### Removed

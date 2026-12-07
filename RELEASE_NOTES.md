@@ -11,6 +11,12 @@ This project is now modularized. Detailed release notes for each module can be f
 
 ## Unreleased
 
+## Global Version 0.108.0 (2026-12-07)
+
+- **Daily mixes on hardness can be narrowed to genres, artists and labels.** The mix editor has
+  a "Geavanceerd" section with a slider for how much of the mix is recent (by release date).
+  Your current mixes stay as they are.
+
 ## Global Version 0.107.1 (2026-12-06)
 
 - **Car mode is gone; Now Playing has a microphone.** Connecting the phone to the car no longer

@@ -3234,7 +3234,35 @@
       "invalid": "The server refused these settings",
       "generic": "Saving failed. Try again."
     },
-    "serverDefaults": "Set server defaults"
+    "serverDefaults": "Set server defaults",
+    "filterTooMany": "A filter holds at most 25 names",
+    "filters": {
+      "genres": "Genres",
+      "artists": "Artists",
+      "labels": "Labels",
+      "placeholder": "Add…"
+    },
+    "advanced": "Advanced",
+    "advancedOwn": "{count} changed",
+    "split": {
+      "title": "Split",
+      "recent": "Last {period}",
+      "older": "Older",
+      "handle": "Recent share",
+      "valueText": "{recent} % recent, {older} % older",
+      "period": "Recent is",
+      "olderRating": "Older songs at least",
+      "days": "{count} days",
+      "noDateNote": "Songs without a release date are left out. Recent is about the release date, not when a song was added.",
+      "periods": {
+        "30": "1 month",
+        "90": "3 months",
+        "180": "6 months",
+        "365": "12 months",
+        "730": "2 years",
+        "1825": "5 years"
+      }
+    }
   },
   "spotifyExport": {
     "button": "Spotify",

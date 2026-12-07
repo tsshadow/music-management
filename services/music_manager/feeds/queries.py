@@ -245,7 +245,43 @@ def candidates_query(
         else:
             raise ValueError(f'unknown entity_filter dimension: {dimension!r}')
 
+    where.extend(filter_clauses(policy, params))
     return _candidate_select(' AND '.join(where)), params
+
+
+def filter_clauses(policy: FeedPolicy, params: list) -> list[str]:
+    """The WHERE conditions of a mix's own filter, appending their params in order.
+
+    One condition per non-empty name list of `policy` (genres, artists, labels): a track
+    matches when one of its genres, one of its credited artists (any role) or one of its
+    labels is in the list. A policy without a filter gets no condition and no param, so its
+    statement -- and with it the sample memo key and the songs -- stays what it was. Names
+    match the way the collation compares them (case-insensitive), as the LMS clusters of a
+    preset do; a parent genre does not take in its subgenres.
+    """
+    conditions = []
+    lists = (
+        (
+            policy.filter_genres,
+            't.id IN (SELECT fg.track_id FROM library_track_genres fg JOIN rules_genres fgn ON fgn.id = fg.genre_id'
+            ' WHERE fgn.name IN ({}))',
+        ),
+        (
+            policy.filter_artists,
+            't.id IN (SELECT fa.track_id FROM library_track_artists fa JOIN library_artists fan ON fan.id = fa.artist_id'
+            ' WHERE fan.name IN ({}))',
+        ),
+        (
+            policy.filter_labels,
+            't.id IN (SELECT fl.track_id FROM library_track_labels fl JOIN library_labels fln ON fln.id = fl.label_id'
+            ' WHERE fln.name IN ({}))',
+        ),
+    )
+    for names, template in lists:
+        if names:
+            conditions.append(template.format(', '.join(['%s'] * len(names))))
+            params.extend(names)
+    return conditions
 
 
 def _release_window_conditions(window_days: int, now: datetime) -> tuple[list[str], list]:
@@ -370,6 +406,7 @@ def split_sample_query(
         if matches:
             where.append('(' + ' OR '.join(matches) + ')')
 
+    where.extend(filter_clauses(policy, params))
     params.extend([seed, limit])
     # The alias names the half, so a statement log (and the scripted test cursor) can
     # tell the two apart; only one of two fixed strings is ever formatted in.

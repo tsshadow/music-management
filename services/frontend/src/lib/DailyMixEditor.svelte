@@ -11,15 +11,23 @@
     SEED_CHOICES,
     formError,
     formFrom,
+    SPLIT_KEYS,
+    advancedOwnCount,
     hardnessHasDefault,
+    hasFilters,
     hasHardness,
     hasPools,
-    numberFieldsFor,
+    hasSplit,
     paramsFromForm,
+    plainNumberFieldsFor,
+    splitIsStandard,
   } from './mixParams.js';
+  import { loadClusterOptions, searchArtistNames } from './clusterOptions.js';
   import BottomSheet from './BottomSheet.svelte';
   import Modal from './Modal.svelte';
+  import MultiPicker from './MultiPicker.svelte';
   import RangeSlider from './RangeSlider.svelte';
+  import SplitSlider from './SplitSlider.svelte';
 
   /**
    * The settings of one daily mix, or a new one (docs/designs/custom-daily-mixes/): a bottom
@@ -27,7 +35,10 @@
    * the six starting mixes are quick choices there (Zachter, Middenin and Harder as their own
    * buttons, the other three are their kind's button). Every setting but the name has a "Standaard"
    * chip: pressed, the setting is left out of what is saved and the server's value applies,
-   * shown in the field. An existing mix can also move one place and be deleted, after a
+   * shown in the field. A hardness mix also takes a filter on genres, artists and labels. The
+   * settings a simple mix does not need -- songs from, the recent/older split, the per-artist
+   * limit and the longest song -- sit behind "Geavanceerd", closed on every opening
+   * (docs/designs/smart-lists/). An existing mix can also move one place and be deleted, after a
    * "Mix verwijderen?" question.
    *
    * Mounting is opening, like `BottomSheet` and `Modal`; `onclose` asks the caller to unmount it.
@@ -52,6 +63,10 @@
   let busy = $state(false);
   let errorKey = $state(null);
   let confirmingDelete = $state(false);
+  let advancedOpen = $state(false);
+  let genreOptions = $state([]);
+  let labelOptions = $state([]);
+  let optionsLoaded = false;
 
   /** The "Standaard" values: the entry's own, else those of a mix of the same kind. */
   const defaults = $derived(
@@ -61,6 +76,17 @@
   const position = $derived(entry ? mixes.findIndex((mix) => mix.slug === entry.slug) : -1);
   const hasOldHits = $derived(mixes.some((mix) => mix.kind === 'old-hits'));
   const title = $derived($t(editing ? 'mixEditor.titleEdit' : 'mixEditor.titleNew'));
+  const advancedCount = $derived(advancedOwnCount(form));
+
+  // The genre and label pickers need the library's names; ask once, when a hardness mix shows.
+  $effect(() => {
+    if (choosingKind || !hasFilters(form.kind) || optionsLoaded) return;
+    optionsLoaded = true;
+    loadClusterOptions().then((options) => {
+      genreOptions = options.genres;
+      labelOptions = options.labels;
+    });
+  });
 
   /**
    * Starts a new mix of one kind. Artist, label and Oude hitjes take their starting name, so
@@ -104,6 +130,30 @@
   function toggleNumber(field) {
     form.numbers[field.key] =
       form.numbers[field.key] === null ? (defaults[field.key] ?? field.min) : null;
+  }
+
+  /** Switches the whole split between "Standaard" and the listener's own, from the defaults. */
+  function toggleSplit() {
+    const toStandard = !splitIsStandard(form);
+    const fallback = { recent_percent: 50, recent_window_days: 365, older_min_rating: 3 };
+    for (const key of SPLIT_KEYS) {
+      form.numbers[key] = toStandard ? null : (defaults[key] ?? fallback[key]);
+    }
+  }
+
+  /** The split as the slider shows it: each key the listener's own, else the default. */
+  function splitValue(key) {
+    return form.numbers[key] ?? defaults[key];
+  }
+
+  /** Sets one key of the split as the listener's own. */
+  function setSplit(key, value) {
+    form.numbers[key] = value;
+  }
+
+  /** Replaces one filter list. */
+  function setFilter(key, names) {
+    form.filters = { ...form.filters, [key]: names };
   }
 
   /** Reads a number field; an empty field is NaN, which `formError` refuses. */
@@ -279,49 +329,122 @@
         </div>
       {/if}
 
-      {#if hasPools(form.kind)}
-        <div class="flex flex-col gap-2" role="group" aria-label={$t('mixEditor.pools')}>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-xs uppercase font-bold text-muma-spotify-text">{$t('mixEditor.pools')}</span>
-            {@render standardChip(form.pools === null, togglePools, shown(defaults.pools))}
-          </div>
-          <div class="flex flex-wrap gap-2">
-            {#each POOLS as pool (pool)}
-              {@const checked = (form.pools ?? defaults.pools ?? []).includes(pool)}
-              <label class="flex items-center gap-2 text-sm text-white {form.pools === null ? 'opacity-50' : ''}">
-                <input
-                  type="checkbox"
-                  class="accent-brand"
-                  {checked}
-                  disabled={form.pools === null}
-                  onchange={() => togglePool(pool)}
-                />
-                {$t(`mixEditor.poolNames.${pool}`)}
-              </label>
-            {/each}
-          </div>
+      {#if hasFilters(form.kind)}
+        <div class="flex flex-col gap-3" data-testid="mix-filters">
+          <MultiPicker
+            id="mix-genres"
+            label={$t('mixEditor.filters.genres')}
+            selected={form.filters.genres}
+            options={genreOptions}
+            placeholder={$t('mixEditor.filters.placeholder')}
+            onchange={(names) => setFilter('genres', names)}
+          />
+          <MultiPicker
+            id="mix-artists"
+            label={$t('mixEditor.filters.artists')}
+            selected={form.filters.artists}
+            onsearch={searchArtistNames}
+            placeholder={$t('mixEditor.filters.placeholder')}
+            onchange={(names) => setFilter('artists', names)}
+          />
+          <MultiPicker
+            id="mix-labels"
+            label={$t('mixEditor.filters.labels')}
+            selected={form.filters.labels}
+            options={labelOptions}
+            placeholder={$t('mixEditor.filters.placeholder')}
+            onchange={(names) => setFilter('labels', names)}
+          />
         </div>
       {/if}
 
-      {#each numberFieldsFor(form.kind) as field (field.key)}
-        {@const own = form.numbers[field.key] !== null}
-        <div class="flex items-center justify-between gap-3">
-          <label class="flex flex-col gap-1 flex-1 min-w-0">
-            <span class="text-xs uppercase font-bold text-muma-spotify-text">{$t(`mixEditor.fields.${field.key}`)}</span>
-            <input
-              type="number"
-              class="w-28 bg-muma-spotify-light text-white rounded-md px-3 py-2 border border-white/10 focus:border-brand outline-none disabled:text-muma-spotify-muted"
-              min={field.min}
-              max={field.max}
-              step="1"
-              value={own ? form.numbers[field.key] : (defaults[field.key] ?? '')}
-              disabled={!own}
-              oninput={(event) => setNumber(field, event)}
+      {#if form.kind !== 'old-hits'}
+        <button
+          type="button"
+          class="flex items-center gap-2 w-full min-h-11 bg-transparent border-none p-0 cursor-pointer text-left"
+          aria-expanded={advancedOpen}
+          onclick={() => (advancedOpen = !advancedOpen)}
+        >
+          <span class="text-xs uppercase font-bold text-muma-spotify-text flex-1">{$t('mixEditor.advanced')}</span>
+          {#if advancedCount > 0}
+            <span class="text-xs text-muma-spotify-text">{$t('mixEditor.advancedOwn', { count: advancedCount })}</span>
+          {/if}
+          <svg
+            class="w-4 h-4 text-muma-spotify-text transition-transform {advancedOpen ? 'rotate-180' : ''}"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+      {/if}
+
+      {#if advancedOpen}
+        {#if hasPools(form.kind)}
+          <div class="flex flex-col gap-2" role="group" aria-label={$t('mixEditor.pools')}>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs uppercase font-bold text-muma-spotify-text">{$t('mixEditor.pools')}</span>
+              {@render standardChip(form.pools === null, togglePools, shown(defaults.pools))}
+            </div>
+            <div class="flex flex-wrap gap-2">
+              {#each POOLS as pool (pool)}
+                {@const checked = (form.pools ?? defaults.pools ?? []).includes(pool)}
+                <label class="flex items-center gap-2 text-sm text-white {form.pools === null ? 'opacity-50' : ''}">
+                  <input
+                    type="checkbox"
+                    class="accent-brand"
+                    {checked}
+                    disabled={form.pools === null}
+                    onchange={() => togglePool(pool)}
+                  />
+                  {$t(`mixEditor.poolNames.${pool}`)}
+                </label>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
+        {#if hasSplit(form.kind)}
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs uppercase font-bold text-muma-spotify-text">{$t('mixEditor.split.title')}</span>
+              {@render standardChip(splitIsStandard(form), toggleSplit, '')}
+            </div>
+            <SplitSlider
+              percent={splitValue('recent_percent') ?? 50}
+              windowDays={splitValue('recent_window_days') ?? 365}
+              olderMinRating={splitValue('older_min_rating') ?? 3}
+              disabled={splitIsStandard(form)}
+              onpercent={(value) => setSplit('recent_percent', value)}
+              onwindow={(value) => setSplit('recent_window_days', value)}
+              onrating={(value) => setSplit('older_min_rating', value)}
             />
-          </label>
-          {@render standardChip(!own, () => toggleNumber(field), shown(defaults[field.key]))}
-        </div>
-      {/each}
+          </div>
+        {/if}
+
+        {#each plainNumberFieldsFor(form.kind) as field (field.key)}
+          {@const own = form.numbers[field.key] !== null}
+          <div class="flex items-center justify-between gap-3">
+            <label class="flex flex-col gap-1 flex-1 min-w-0">
+              <span class="text-xs uppercase font-bold text-muma-spotify-text">{$t(`mixEditor.fields.${field.key}`)}</span>
+              <input
+                type="number"
+                class="w-28 bg-muma-spotify-light text-white rounded-md px-3 py-2 border border-white/10 focus:border-brand outline-none disabled:text-muma-spotify-muted"
+                min={field.min}
+                max={field.max}
+                step="1"
+                value={own ? form.numbers[field.key] : (defaults[field.key] ?? '')}
+                disabled={!own}
+                oninput={(event) => setNumber(field, event)}
+              />
+            </label>
+            {@render standardChip(!own, () => toggleNumber(field), shown(defaults[field.key]))}
+          </div>
+        {/each}
+      {/if}
 
       {#if form.kind === 'old-hits'}
         <p class="text-sm text-muma-spotify-text m-0">{$t('mixEditor.oldHitsNote')}</p>

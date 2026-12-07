@@ -72,6 +72,57 @@ class ValidateParamsTest(unittest.TestCase):
                 user_mixes.validate_name(bad)
 
 
+class FilterParamsTest(unittest.TestCase):
+    """A hardness mix's own filter (docs/designs/smart-lists/)."""
+
+    def test_names_are_trimmed_and_a_repeat_keeps_its_first_spelling(self):
+        params = user_mixes.validate_params('band', {'genres': ['  Raw Hardstyle ', 'raw hardstyle', 'Rawstyle']})
+        self.assertEqual(params, {'band': 'mid', 'genres': ['Raw Hardstyle', 'Rawstyle']})
+
+    def test_an_empty_list_is_standaard_and_left_out(self):
+        params = user_mixes.validate_params('band', {'genres': [], 'artists': None, 'labels': ['Dirty Workz']})
+        self.assertEqual(params, {'band': 'mid', 'labels': ['Dirty Workz']})
+
+    def test_refused_filters(self):
+        cases = [
+            ('band', {'genres': 'Raw Hardstyle'}),
+            ('band', {'genres': [1]}),
+            ('band', {'genres': ['  ']}),
+            ('band', {'artists': ['x' * 256]}),
+            ('band', {'labels': [f'Label {i}' for i in range(26)]}),
+            ('artist', {'genres': ['Raw Hardstyle']}),
+            ('label', {'artists': ['Angerfist']}),
+            ('old-hits', {'labels': ['Dirty Workz']}),
+        ]
+        for kind, params in cases:
+            with self.subTest(kind=kind, params=params), self.assertRaises(ValueError):
+                user_mixes.validate_params(kind, params)
+
+    def test_the_most_names_a_list_takes(self):
+        names = [f'Label {i}' for i in range(user_mixes.MAX_FILTER_NAMES)]
+        self.assertEqual(user_mixes.validate_params('band', {'labels': names})['labels'], names)
+
+    def test_a_filter_becomes_the_policy_s_name_lists(self):
+        policy = user_mixes.base_policy(_mix())
+        filtered = user_mixes.apply_overrides(
+            policy,
+            {'genres': ['Raw Hardstyle'], 'artists': ['Sub Zero Project', 'Rebelion'], 'labels': ['Dirty Workz']},
+        )
+        self.assertEqual(filtered.filter_genres, ('Raw Hardstyle',))
+        self.assertEqual(filtered.filter_artists, ('Sub Zero Project', 'Rebelion'))
+        self.assertEqual(filtered.filter_labels, ('Dirty Workz',))
+
+    def test_no_filter_leaves_the_policy_unfiltered(self):
+        policy = user_mixes.base_policy(_mix())
+        self.assertEqual(user_mixes.apply_overrides(policy, {'max_per_artist': 3}).filter_genres, ())
+
+    def test_the_standaard_of_a_filter_is_an_empty_list_on_a_band_mix_only(self):
+        sized = with_recent_split(resize(user_mixes.base_policy(_mix()), 100), 0.5, 365, 3)
+        values = user_mixes.defaults(_mix(), sized, (50.0, 75.0))
+        self.assertEqual((values['genres'], values['artists'], values['labels']), ([], [], []))
+        self.assertNotIn('genres', user_mixes.defaults(_mix(kind='label'), sized, (50.0, 75.0)))
+
+
 class ParseStoredTest(unittest.TestCase):
     def test_an_unusable_value_falls_back_to_standaard_with_a_warning(self):
         stored = json.dumps({'max_per_artist': 99, 'pools': ['loved']})

@@ -24,14 +24,32 @@ export const NAME_MAX = 60;
 /** The song pools a mix may draw from. */
 export const POOLS = ["any", "unheard", "loved"];
 
-/** The number settings: their range and the kinds they apply to. */
+/**
+ * The number settings: their range and the kinds they apply to. `split` marks the three the
+ * split slider edits together (docs/designs/smart-lists/); the others are plain number fields.
+ */
 export const NUMBER_FIELDS = [
-  { key: "recent_percent", min: 0, max: 100, kinds: ["band", "label"] },
-  { key: "recent_window_days", min: 7, max: 3650, kinds: ["band", "label"] },
-  { key: "older_min_rating", min: 1, max: 5, kinds: ["band", "label"] },
+  { key: "recent_percent", min: 0, max: 100, kinds: ["band", "label"], split: true },
+  { key: "recent_window_days", min: 7, max: 3650, kinds: ["band", "label"], split: true },
+  { key: "older_min_rating", min: 1, max: 5, kinds: ["band", "label"], split: true },
   { key: "max_per_artist", min: 1, max: 20, kinds: ["band", "label"] },
   { key: "max_track_minutes", min: 1, max: 60, kinds: ["band", "artist", "label"] },
 ];
+
+/** The keys of the split slider, in the order of `NUMBER_FIELDS`. */
+export const SPLIT_KEYS = NUMBER_FIELDS.filter((field) => field.split).map((field) => field.key);
+
+/** The periods the split slider offers for "recent", in days. */
+export const SPLIT_PERIODS = [30, 90, 180, 365, 730, 1825];
+
+/** The step the split slider's handle moves in, in percent. */
+export const SPLIT_STEP = 5;
+
+/** A hardness mix's own filter: lists of names, as `/api/feeds/mixes` takes them. */
+export const FILTER_KEYS = ["genres", "artists", "labels"];
+
+/** The most names one filter list may hold (the server's `MAX_FILTER_NAMES`). */
+export const FILTER_MAX_NAMES = 25;
 
 /**
  * The starting mixes, offered again by the "+" sheet. A band seed keeps its band name, so it
@@ -76,6 +94,64 @@ export function numberFieldsFor(kind) {
   return NUMBER_FIELDS.filter((field) => field.kinds.includes(kind));
 }
 
+/**
+ * The number settings a kind shows as plain fields: all but the split slider's.
+ *
+ * @param {string|null} kind
+ */
+export function plainNumberFieldsFor(kind) {
+  return numberFieldsFor(kind).filter((field) => !field.split);
+}
+
+/**
+ * Whether a kind has the split slider (recent against older).
+ *
+ * @param {string|null} kind
+ */
+export function hasSplit(kind) {
+  return kind === "band" || kind === "label";
+}
+
+/**
+ * Whether a kind takes a filter on genres, artists and labels. Only a hardness mix does: the
+ * artist and label of the day pick their own artist or label.
+ *
+ * @param {string|null} kind
+ */
+export function hasFilters(kind) {
+  return kind === "band";
+}
+
+/** A list of non-empty strings, or an empty list. */
+function namesOrEmpty(value) {
+  return Array.isArray(value) ? value.filter((name) => typeof name === "string" && name) : [];
+}
+
+/**
+ * Whether the split slider follows the server: none of its three keys is the listener's own.
+ *
+ * @param {{numbers: Record<string, number|null>}} form
+ */
+export function splitIsStandard(form) {
+  return SPLIT_KEYS.every((key) => form.numbers[key] === null || form.numbers[key] === undefined);
+}
+
+/**
+ * How many settings behind "Geavanceerd" are the listener's own: songs from, the split (one
+ * setting), and each plain number field.
+ *
+ * @param {ReturnType<typeof formFrom>} form
+ */
+export function advancedOwnCount(form) {
+  let count = 0;
+  if (hasPools(form.kind) && form.pools !== null) count += 1;
+  if (hasSplit(form.kind) && !splitIsStandard(form)) count += 1;
+  for (const field of plainNumberFieldsFor(form.kind)) {
+    if (form.numbers[field.key] !== null && form.numbers[field.key] !== undefined) count += 1;
+  }
+  return count;
+}
+
 /** A finite number, or null. */
 function numberOrNull(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -86,7 +162,8 @@ function numberOrNull(value) {
  *
  * @param {{kind?: string|null, name?: string|null, params?: Object|null}} [source]
  * @returns {{kind: string|null, name: string, band: string|null,
- *   hardness: [number, number]|null, pools: string[]|null, numbers: Record<string, number|null>}}
+ *   hardness: [number, number]|null, pools: string[]|null, numbers: Record<string, number|null>,
+ *   filters: Record<string, string[]>}}
  */
 export function formFrom(source = {}) {
   const kind = source.kind ?? null;
@@ -99,6 +176,8 @@ export function formFrom(source = {}) {
   if (hasHardness(kind) && hardness === null && band === null) hardness = [...NEW_BAND_RANGE];
   const numbers = {};
   for (const field of NUMBER_FIELDS) numbers[field.key] = numberOrNull(params[field.key]);
+  const filters = {};
+  for (const key of FILTER_KEYS) filters[key] = namesOrEmpty(params[key]);
   return {
     kind,
     name: source.name ?? "",
@@ -106,6 +185,7 @@ export function formFrom(source = {}) {
     hardness,
     pools: Array.isArray(params.pools) ? [...params.pools] : null,
     numbers,
+    filters,
   };
 }
 
@@ -135,6 +215,12 @@ export function paramsFromForm(form) {
       params.band = form.band;
     }
   }
+  if (hasFilters(form.kind)) {
+    for (const key of FILTER_KEYS) {
+      const names = form.filters?.[key] ?? [];
+      if (names.length > 0) params[key] = [...names];
+    }
+  }
   if (hasPools(form.kind) && form.pools !== null) params.pools = [...form.pools];
   for (const field of numberFieldsFor(form.kind)) {
     const value = form.numbers[field.key];
@@ -158,6 +244,11 @@ export function formError(form) {
     return "mixEditor.hardnessOrder";
   if (hasPools(form.kind) && form.pools !== null && form.pools.length === 0)
     return "mixEditor.poolsRequired";
+  if (
+    hasFilters(form.kind) &&
+    FILTER_KEYS.some((key) => (form.filters?.[key] ?? []).length > FILTER_MAX_NAMES)
+  )
+    return "mixEditor.filterTooMany";
   for (const field of numberFieldsFor(form.kind)) {
     const value = form.numbers[field.key];
     if (value === null || value === undefined) continue;

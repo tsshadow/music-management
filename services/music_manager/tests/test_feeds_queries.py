@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 from services.music_manager.feeds.policy import POLICIES
@@ -9,6 +10,7 @@ from services.music_manager.feeds.queries import (
     canonical_rows_query,
     dominant_genre_query,
     entity_hardness_query,
+    filter_clauses,
     genre_hardness_query,
     last_listened_query,
     listens_query,
@@ -544,3 +546,56 @@ class LastListenedQueryTest(unittest.TestCase):
     def test_nothing_to_ask_is_refused(self):
         with self.assertRaises(ValueError):
             last_listened_query('user', [], [])
+
+
+class FilterClausesTest(unittest.TestCase):
+    """A mix's own filter (docs/designs/smart-lists/): no filter means the same statement."""
+
+    def _filtered(self, **filters):
+        return replace(POLICIES['daily-mix-mid'], **filters)
+
+    def test_a_policy_without_a_filter_adds_no_condition_and_no_param(self):
+        params: list = []
+        self.assertEqual(filter_clauses(POLICIES['daily-mix-mid'], params), [])
+        self.assertEqual(params, [])
+
+    def test_the_seeded_mixes_ask_no_filter(self):
+        """The release-day promise: none of the seeded mixes' statements has a filter in it."""
+        for slug in ('daily-mix-soft', 'daily-mix-mid', 'daily-mix-hard', 'daily-mix-label'):
+            with self.subTest(slug=slug):
+                policy = POLICIES[slug]
+                statements = [candidates_query('user', policy, NOW)[0]]
+                statements += [split_sample_query('user', policy, NOW, half, 'seed')[0] for half in ('recent', 'older')]
+                for sql in statements:
+                    for alias in ('fgn.name', 'fan.name', 'fln.name'):
+                        self.assertNotIn(alias, sql)
+
+    def test_each_list_is_one_in_condition_with_its_names_in_order(self):
+        policy = self._filtered(
+            filter_genres=('Raw Hardstyle', 'Rawstyle'),
+            filter_artists=('Sub Zero Project',),
+            filter_labels=('Dirty Workz',),
+        )
+        params: list = []
+        conditions = filter_clauses(policy, params)
+        self.assertEqual(len(conditions), 3)
+        self.assertIn('rules_genres', conditions[0])
+        self.assertEqual(conditions[0].count('%s'), 2)
+        self.assertIn('library_track_artists', conditions[1])
+        self.assertIn('library_track_labels', conditions[2])
+        self.assertEqual(params, ['Raw Hardstyle', 'Rawstyle', 'Sub Zero Project', 'Dirty Workz'])
+
+    def test_the_filter_reaches_both_queries_with_matching_placeholders(self):
+        policy = self._filtered(filter_genres=('Raw Hardstyle',), filter_labels=('Dirty Workz', 'Gearbox'))
+        sql, params = candidates_query('user', policy, NOW)
+        self.assertIn('fgn.name IN (%s)', sql)
+        self.assertEqual(sql.count('%s'), len(params))
+        self.assertEqual(params[-3:], ['Raw Hardstyle', 'Dirty Workz', 'Gearbox'])
+        for half in ('recent', 'older'):
+            with self.subTest(half=half):
+                sql, params = split_sample_query('user', policy, NOW, half, 'seed')
+                self.assertIn('fln.name IN (%s, %s)', sql)
+                self.assertEqual(sql.count('%s'), len(params))
+                # The seed and the limit stay the last two params, after the filter's names.
+                self.assertEqual(params[-5:-2], ['Raw Hardstyle', 'Dirty Workz', 'Gearbox'])
+                self.assertEqual(params[-2], 'seed')

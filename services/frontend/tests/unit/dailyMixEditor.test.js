@@ -19,6 +19,16 @@ vi.mock("../../src/lib/feeds.js", async (importOriginal) => {
   };
 });
 
+vi.mock("../../src/lib/clusterOptions.js", () => ({
+  loadClusterOptions: async () => ({
+    genres: ["Raw Hardstyle", "Rawstyle"],
+    labels: ["Dirty Workz"],
+    years: [],
+    festivals: [],
+  }),
+  searchArtistNames: async () => ["Sub Zero Project"],
+}));
+
 vi.mock("../../src/lib/dailyMixes.js", () => ({
   loadDailyMixCards: (...args) => globalThis.__loadDailyMixCards(...args),
 }));
@@ -58,6 +68,11 @@ function cardOf(index) {
 
 function saveButton() {
   return screen.getByRole("button", { name: "Opslaan" });
+}
+
+/** Opens the "Geavanceerd" section, closed on every opening of the editor. */
+async function openAdvanced() {
+  await fireEvent.click(screen.getByRole("button", { name: /Geavanceerd/ }));
 }
 
 beforeEach(() => {
@@ -116,6 +131,7 @@ describe("DailyMixEditor", () => {
   it("sends a setting put back on Serverstandaard as absent", async () => {
     const onclose = vi.fn();
     render(DailyMixEditor, { entry: LABEL_ENTRY, mixes: [LABEL_ENTRY], onclose });
+    await openAdvanced();
 
     // Every chip but the one of "Nummers per artiest" is pressed; that one is the listener's own.
     const own = screen
@@ -132,13 +148,76 @@ describe("DailyMixEditor", () => {
     });
   });
 
-  it("shows the server default value in a field on Serverstandaard", () => {
+  it("shows the server default value in a field on Serverstandaard", async () => {
     render(DailyMixEditor, { entry: LABEL_ENTRY, mixes: [LABEL_ENTRY], onclose: vi.fn() });
+    await openAdvanced();
 
-    expect(screen.getByRole("button", { name: "Serverstandaard: 365" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Serverstandaard: 10" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+  });
+
+  it("keeps the advanced settings closed and counts the listener's own", async () => {
+    render(DailyMixEditor, { entry: LABEL_ENTRY, mixes: [LABEL_ENTRY], onclose: vi.fn() });
+
+    const toggle = screen.getByRole("button", { name: /Geavanceerd/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveTextContent("1 aangepast");
+    expect(screen.queryByTestId("split-slider")).toBeNull();
+
+    await fireEvent.click(toggle);
+    expect(screen.getByTestId("split-slider")).toBeTruthy();
+  });
+
+  it("offers the filter on a hardness mix only", async () => {
+    render(DailyMixEditor, { entry: LABEL_ENTRY, mixes: [LABEL_ENTRY], onclose: vi.fn() });
+    expect(screen.queryByTestId("mix-filters")).toBeNull();
+  });
+
+  it("saves a genre filter on a hardness mix", async () => {
+    const onclose = vi.fn();
+    render(DailyMixEditor, { entry: null, mixes: [], onclose });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Hardheid" }));
+    await fireEvent.input(screen.getByRole("textbox"), { target: { value: "Raw" } });
+    const genres = screen.getByLabelText("Genres");
+    await fireEvent.input(genres, { target: { value: "Raw Hardstyle" } });
+    await fireEvent.keyDown(genres, { key: "Enter" });
+    await fireEvent.click(saveButton());
+
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(globalThis.__createMix).toHaveBeenCalledWith({
+      kind: "band",
+      name: "Raw",
+      params: { hardness_min: 0, hardness_max: 100, genres: ["Raw Hardstyle"] },
+    });
+  });
+
+  it("makes the split the listener's own and moves its handle and period", async () => {
+    const onclose = vi.fn();
+    const entry = { ...LABEL_ENTRY, params: {} };
+    render(DailyMixEditor, { entry, mixes: [entry], onclose });
+    await openAdvanced();
+
+    const handle = screen.getByRole("slider", { name: "Deel recent" });
+    expect(handle).toBeDisabled();
+    const chips = screen
+      .getAllByRole("button", { pressed: true })
+      .filter((button) => button.textContent.trim() === "Serverstandaard");
+    // Songs from has a value in its chip; the split's chip is the plain one.
+    await fireEvent.click(chips[0]);
+    expect(handle).not.toBeDisabled();
+
+    await fireEvent.input(handle, { target: { value: "30" } });
+    await fireEvent.click(screen.getByRole("button", { name: "2 jaar" }));
+    await fireEvent.click(saveButton());
+
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(globalThis.__updateMix).toHaveBeenCalledWith("mix-7", {
+      name: "Mijn label",
+      params: { recent_percent: 30, recent_window_days: 730, older_min_rating: 3 },
+    });
   });
 
   it("asks before it deletes, and deletes after yes", async () => {

@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## Global Version 7.30.0 (2026-12-07)
+
+- Daily mixes on hardness can be narrowed to genres, artists and labels, and the mix editor has a
+  slider for how much of the mix is recent.
+
 ## Global Version 7.29.1 (2026-12-06)
 
 - **Car mode is gone; Now Playing has a microphone.** Connecting the phone to the car no longer

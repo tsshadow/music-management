@@ -80,7 +80,9 @@ No new endpoints. Existing calls used, per increment:
   lands the name is still `track.album || queue.title`.
 - ⋮ opens the existing `TrackDetailsSheet` (it already has artist, album, play next, add to queue,
   lyrics); the lyrics header button is folded into it. The bottom-row `(i)` button is removed as a
-  duplicate; the EQ, versions and queue buttons stay.
+  duplicate; the EQ button stays. The versions and queue buttons went later (2026-12-07): a tap on
+  the title opens the song page (`openSong`) when the track has a `workId`, else the details sheet,
+  and the queue opens from "Next up"'s "show all" link (`ontoggleQueue`).
 - Genre/label chips: extract the chip markup of `TrackDetailsSheet.svelte` into `MetaChips.svelte`
   and use it in both. Drop `max-h-8 overflow-hidden`; drop the date item from `metaItems`.
 - `ArtistList.svelte` gains a `size="lg"` variant: `py-2`, chevron after the last name.
@@ -191,11 +193,15 @@ No new endpoints. Existing calls used, per increment:
 - `NowPlaying.svelte` renders three sections in a `flex flex-col gap-6 mt-8` block after the bottom
   icon row, each independently hidden with nothing to show:
   - **Next up** (`nowPlaying.nextUp`): `shuffleMode` true → empty list, and the section shows one
-    line (`nowPlaying.shuffleOn`) instead of rows. Otherwise the three entries after `queueIndex` in
+    line (`nowPlaying.shuffleOn`) instead of rows. Otherwise the five entries (`NEXT_UP_COUNT`,
+    never more than the queue's length minus one) after `queueIndex` in
     `$playlist` *by position* (`list[queueIndex + step]`), not by id -- a duplicate id elsewhere in
     the queue must not make this land on the wrong copy. Wraps to the start of the queue only when
-    `repeatMode === 'all'`; otherwise the preview simply runs out short. Hidden when the list is
-    empty and shuffle is off.
+    `repeatMode === 'all'`; otherwise the preview simply runs out short. On the queue's last
+    track the section shows one line (`nowPlaying.queueEnd`) instead of rows. The heading has a
+    "show all" link (`dashboard.showAll`, `data-testid="now-playing-queue"`) that opens the full
+    queue: the actions row has no queue button. Hidden only when the queue holds one track or
+    none and shuffle is off.
   - **More from artist** (`nowPlaying.moreFrom`, `{name}` = the first artist's name, matching
     `artistId`): fetched only while `open` and `track.artistId` is set, via
     `subsonicJson('getSpotifyTracks', {artistId, count: 7})` → `listOf(data, 'tracks.track')`,
@@ -354,7 +360,7 @@ No new endpoints. Existing calls used, per increment:
 6. `recentPlaces.js`: records newest first, dedupes by `view`, caps at 12, isolates by key, and
    survives a throwing `localStorage`.
 7. `queueSource` is set when play-all runs from a genre view and the header shows that name.
-8. `NowPlaying`'s "next up" preview lists the three entries after `queueIndex` by *position*, correct
+8. `NowPlaying`'s "next up" preview lists the five entries after `queueIndex` by *position*, correct
    even with a duplicate id elsewhere in the queue.
 9. `platform.test.js`: browser `system.outputRoute()` is `null`, `onOutputRouteChanged` never
    fires, `openOutputPicker` resolves; `platformCapacitor.test.js`: the adapter forwards all

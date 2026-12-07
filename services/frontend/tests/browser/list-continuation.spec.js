@@ -109,7 +109,10 @@ for (const layout of LAYOUTS) {
         .getByText("Lijst track 0", { exact: true })
         .last()
         .tap();
-      await page.getByTestId("now-playing").getByRole("button", { name: "Wachtrij" }).tap();
+      // The queue opens from "Hierna"'s "Alles tonen", one scroll below the controls.
+      const showQueue = page.getByTestId("now-playing-queue");
+      await expectScrolledIntoView(showQueue);
+      await showQueue.tap();
 
       const sheet = page.getByRole("dialog", { name: "Wachtrij" });
       const queuePill = sheet.getByTestId("queue-load-more");

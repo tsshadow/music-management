@@ -1769,7 +1769,8 @@
     "pause": "Pause",
     "play": "Play",
     "playingFromLabel": "Playing from",
-    "shuffleOn": "Shuffle is on — next is a surprise"
+    "shuffleOn": "Shuffle is on — next is a surprise",
+    "queueEnd": "This is the last song in the queue"
   },
   "player": {
     "buffering": "Buffering…",

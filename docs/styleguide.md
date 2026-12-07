@@ -602,7 +602,7 @@ To maintain clean design governance and prevent ad-hoc style drift:
     player header names the place the queue actually started from (`queue.js`'s `startQueue`,
     `store.js`'s `queueSource`) instead of always the current track's album.
   - F (done): three sections below the full-screen player's bottom icon row, each hidden with
-    nothing to show: "Next up" (`nowPlaying.nextUp`, the three entries after `Player.svelte`'s
+    nothing to show: "Next up" (`nowPlaying.nextUp`, the five entries after `Player.svelte`'s
     `queueIndex` in `$playlist`, or one line when shuffle is on), "More from {artist}"
     (`nowPlaying.moreFrom`, six tracks lazily fetched once per `artistId` and cached across a
     close/reopen), and "Other versions" (`track.versions`, via the shared `loadVersions()` in the

@@ -1769,7 +1769,8 @@
     "pause": "Pauze",
     "play": "Afspelen",
     "playingFromLabel": "Afspelen vanuit",
-    "shuffleOn": "Shuffle staat aan — het volgende nummer is een verrassing"
+    "shuffleOn": "Shuffle staat aan — het volgende nummer is een verrassing",
+    "queueEnd": "Dit is het laatste nummer in de wachtrij"
   },
   "player": {
     "buffering": "Bezig met bufferen…",

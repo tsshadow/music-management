@@ -178,19 +178,25 @@
    *
    * Shuffle empties it: the service (native) or `Player.svelte`'s own draw (browser) decides
    * the next track only when it is asked for one, so there is nothing honest to preview and
-   * the section shows a line explaining that instead. Otherwise it is the three entries
+   * the section shows a line explaining that instead. Otherwise it is the `NEXT_UP_COUNT` entries
    * *after* `queueIndex` by position, not by searching for the track again -- `$playlist` can
    * hold the same id twice (an album played back to back with itself, "play next" on a track
    * already queued later), and a lookup by id would always land on the first copy regardless
    * of which one is actually playing next. Wrapping to the start of the queue only happens
-   * with `repeatMode === 'all'`; otherwise the preview simply runs out before three.
+   * with `repeatMode === 'all'`, and never past the queue's own length, so a short queue does
+   * not list a track twice; otherwise the preview simply runs out early.
    */
+  // How many queue entries the "next up" section lists. The actions row has no queue
+  // button: scrolling down to this section is the way to the queue, and its "show all"
+  // opens the full queue view.
+  const NEXT_UP_COUNT = 5;
+
   const nextUp = $derived.by(() => {
     if (shuffleMode) return [];
     const list = $playlist;
     if (queueIndex < 0 || list.length < 2) return [];
     const preview = [];
-    for (let step = 1; step <= 3; step++) {
+    for (let step = 1; step <= NEXT_UP_COUNT && step < list.length; step++) {
       let index = queueIndex + step;
       if (index >= list.length) {
         if (repeatMode !== 'all') break;
@@ -354,6 +360,15 @@
     } else {
       onnavigate?.(view);
     }
+  }
+
+  /**
+   * The title's tap: the song page (every version of this song) when the track belongs to a
+   * work, else the details sheet, which the header's menu also opens.
+   */
+  function openTitle() {
+    if (track?.workId) openSong(navigate, track);
+    else showDetailsSheet = true;
   }
 
   function handleTouchStart(e) {
@@ -526,13 +541,14 @@
         <div class="flex min-w-0 flex-none flex-col" data-testid="now-playing-info">
           {#if track}
             <div class="min-w-0">
-              <!-- The title opens the same details sheet as the header's menu:
-                   it is the biggest thing on the screen, and "tap the title for
-                   more about it" is what a listener tries first. -->
+              <!-- The title opens the song page (every version of it) when the track
+                   has one, the details sheet otherwise: it is the biggest thing on the
+                   screen, and "tap the title for more about it" is what a listener tries
+                   first. The actions row has no separate versions button. -->
               <button
                 class="block w-full truncate border-none bg-transparent p-0 text-left text-xl font-bold text-white cursor-pointer"
                 data-testid="now-playing-title"
-                onclick={() => (showDetailsSheet = true)}
+                onclick={openTitle}
               >{track.title}</button>
               <!-- Artist left, place in the play order ("4/100") right-aligned on the same
                    line, like a queue row. Only for a track that sits in the queue. -->
@@ -790,9 +806,8 @@
                 aria-label={$t('equalizer.title')}
               >
                 <!-- A filled bar-chart glyph, not the stroked one this button used
-                     before increment B -- it now sits next to solid icons
-                     (versions, queue) at the same 24px, and a stroke read as a
-                     lighter weight than either. -->
+                     before increment B -- it sits next to solid icons at the
+                     same 24px, and a stroke read as a lighter weight. -->
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
                   <path d="M10 20h4V4h-4v16zm-6 0h4v-8H4v8zm12-11v11h4V9h-4z"></path>
                 </svg>
@@ -825,45 +840,36 @@
                 <Users size={24} aria-hidden="true" />
               </button>
             {/if}
-            {#if track?.workId}
-              <button
-                class="shrink-0 bg-transparent border-none p-2 cursor-pointer text-muma-spotify-text hover:text-white transition-colors"
-                data-testid="now-playing-song"
-                onclick={() => openSong(navigate, track)}
-                aria-label={$t('track.versions')}
-              >
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
-                  <path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h10v2H4v-2z"></path>
-                </svg>
-              </button>
-            {/if}
-            {#if !isLiveStation}
-            <button
-              class="shrink-0 bg-transparent border-none p-2 cursor-pointer text-muma-spotify-text hover:text-white transition-colors"
-              onclick={ontoggleQueue}
-              aria-label={$t('queue.title')}
-            >
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-                <path d="M15 15H3v-1.5h12V15zm0-4.5H3V9h12v1.5zm0-4.5H3V4.5h12V6zm7 12l-4.5-4.5L13 18h9z"></path>
-              </svg>
-            </button>
-            {/if}
           </div>
         </div>
       </div>
 
       <!-- The continuation sections (increment F): what plays after this, more from the same
            artist, and this song's other files -- below the stage, one scroll down, never
-           competing with the controls for the first screen. Each is independently hidden
+           competing with the controls for the first screen. "Next up" is also the way to the
+           full queue (its "show all"), so it shows whenever the queue holds more than this
+           track. Each is independently hidden
            when it has nothing to show, so a track with no `workId` and no queue after it
            renders none of this at all rather than three empty headings. Their rows navigate
            through `navigate`, like everything else here, so the player closes first. -->
       <div class="mx-auto flex w-full max-w-xl flex-col gap-6 px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] landscape:max-w-5xl">
-        {#if !isLiveStation && (shuffleMode || nextUp.length > 0)}
-          <section>
-            <h3 class="text-base font-bold mb-3">{$t('nowPlaying.nextUp')}</h3>
+        {#if !isLiveStation && (shuffleMode || nextUp.length > 0 || $playlist.length > 1)}
+          <section data-testid="now-playing-next-up">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base font-bold">{$t('nowPlaying.nextUp')}</h3>
+              <button
+                class="bg-transparent border-none p-0 text-sm text-muma-spotify-text hover:text-white hover:underline cursor-pointer"
+                data-testid="now-playing-queue"
+                onclick={ontoggleQueue}
+              >
+                {$t('dashboard.showAll')}
+              </button>
+            </div>
             {#if shuffleMode}
               <p class="text-sm text-muma-spotify-text">{$t('nowPlaying.shuffleOn')}</p>
+            {:else if nextUp.length === 0}
+              <!-- The last track of a queue still gets the section: it is the way to the queue. -->
+              <p class="text-sm text-muma-spotify-text">{$t('nowPlaying.queueEnd')}</p>
             {:else}
               <div class="flex flex-col gap-1">
                 {#each nextUp as entry, i (i)}

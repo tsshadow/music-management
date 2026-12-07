@@ -202,6 +202,11 @@ The system is split into specialized services, each handling a specific part of 
 - **Settings**: a key a mix leaves out follows the server setting ("Standaard"), applied after the
   feed size and split. Each mix is its own `feeds_snapshot` row, kept warm by `feeds-refresh`
   ([docs/designs/custom-daily-mixes/](docs/designs/custom-daily-mixes/technical.md)).
+- **Filters**: a hardness mix also takes `genres`, `artists` and `labels` (at most 25 names each,
+  exact names, any credited role for an artist). `queries.filter_clauses` adds nothing for an
+  empty list, so a mix without a filter runs the statement it always did; the artist and label of
+  the day take no filter. The editor groups songs from, the split slider and the limits under
+  "Geavanceerd" ([docs/designs/smart-lists/](docs/designs/smart-lists/technical.md), issue #306).
 
 ### Jam (`services/music_manager/jams/`, `routers/jams.py`, `/api/jams`)
 - **Purpose**: guests without an account share the queue of one device. They join on the public

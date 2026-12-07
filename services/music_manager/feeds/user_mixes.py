@@ -41,8 +41,15 @@ POOLS = ('any', 'unheard', 'loved')
 #: Which override keys each kind takes. `band` is never sent by a client on its own: it is
 #: what a seeded row stores until the listener sets the hardness handles.
 _SPLIT_KEYS = frozenset({'recent_percent', 'recent_window_days', 'older_min_rating', 'max_per_artist'})
+#: A hardness mix's own filter (docs/designs/smart-lists/): lists of names, see `FeedPolicy`.
+_FILTER_KEYS = {'genres': 'filter_genres', 'artists': 'filter_artists', 'labels': 'filter_labels'}
+#: The most names one filter list holds; each becomes one placeholder of an IN list.
+MAX_FILTER_NAMES = 25
+MAX_FILTER_NAME_LENGTH = 255
 KEYS: dict[str, frozenset[str]] = {
-    KIND_BAND: frozenset({'hardness_min', 'hardness_max', 'band', 'pools', 'max_track_minutes'}) | _SPLIT_KEYS,
+    KIND_BAND: frozenset({'hardness_min', 'hardness_max', 'band', 'pools', 'max_track_minutes'})
+    | _SPLIT_KEYS
+    | frozenset(_FILTER_KEYS),
     KIND_ARTIST: frozenset({'pools', 'max_track_minutes'}),
     KIND_LABEL: frozenset({'pools', 'max_track_minutes'}) | _SPLIT_KEYS,
     KIND_OLD_HITS: frozenset(),
@@ -103,10 +110,37 @@ def _check_value(key: str, value: Any) -> Any:
         if not isinstance(value, list) or not value or any(pool not in POOLS for pool in value):
             raise ValueError('pools must be a non-empty list of any, unheard, loved')
         return sorted(set(value))
+    if key in _FILTER_KEYS:
+        return _check_names(key, value)
     low, high = _INT_RANGES[key]
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise ValueError(f'{key} must be a whole number from {low} to {high}')
     return value
+
+
+def _check_names(key: str, value: Any) -> list[str]:
+    """A filter list in its stored form: trimmed names, first spelling of a repeat kept, in order.
+
+    An empty list is refused rather than stored: "no filter" is the key left out.
+    """
+    if not isinstance(value, list) or any(not isinstance(name, str) for name in value):
+        raise ValueError(f'{key} must be a list of names')
+    names: list[str] = []
+    seen: set[str] = set()
+    for raw in value:
+        name = raw.strip()
+        if not name:
+            raise ValueError(f'{key} holds an empty name')
+        if len(name) > MAX_FILTER_NAME_LENGTH:
+            raise ValueError(f'{key} holds a name longer than {MAX_FILTER_NAME_LENGTH} characters')
+        if name.casefold() not in seen:
+            seen.add(name.casefold())
+            names.append(name)
+    if not names:
+        raise ValueError(f'{key} must name at least one')
+    if len(names) > MAX_FILTER_NAMES:
+        raise ValueError(f'{key} holds more than {MAX_FILTER_NAMES} names')
+    return names
 
 
 def _normalize_hardness(kind: str, params: dict) -> dict:
@@ -142,7 +176,8 @@ def validate_params(kind: str, raw: Any) -> dict:
     for key, value in raw.items():
         if key not in allowed:
             raise ValueError(f'{key} does not apply to a {kind} mix')
-        if value is not None:
+        # An empty filter list is the editor's way of saying "no filter", like null.
+        if value is not None and not (key in _FILTER_KEYS and value == []):
             params[key] = _check_value(key, value)
     return _normalize_hardness(kind, params)
 
@@ -222,6 +257,9 @@ def apply_overrides(policy: FeedPolicy, params: dict) -> FeedPolicy:
         changes['max_track_seconds'] = params['max_track_minutes'] * 60
     if 'max_per_artist' in params:
         changes['max_per_artist'] = params['max_per_artist']
+    for key, field in _FILTER_KEYS.items():
+        if params.get(key):
+            changes[field] = tuple(params[key])
     if policy.recent_share is not None:
         if 'recent_percent' in params:
             changes['recent_share'] = params['recent_percent'] / 100.0
@@ -250,6 +288,10 @@ def defaults(mix: UserMix, sized: FeedPolicy, edges: tuple[float, float]) -> dic
         'older_min_rating': sized.older_min_rating,
         'max_per_artist': sized.max_per_artist,
         'max_track_minutes': sized.max_track_seconds // 60,
+        # "Standaard" for a filter is no filter.
+        'genres': [],
+        'artists': [],
+        'labels': [],
     }
     return {key: values[key] for key in sorted(keys)}
 

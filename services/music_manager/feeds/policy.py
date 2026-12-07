@@ -97,6 +97,12 @@ class FeedPolicy:
     # releases is scored in Python on every build.
     older_pool_limit: int = 2000
     recent_pool_limit: int = 3000
+    # A listener's own filter on a hardness mix (docs/designs/smart-lists/): names a candidate
+    # must match, OR-ed within one tuple and AND-ed across them. Empty adds no SQL at all, so a
+    # mix without a filter builds exactly as before (queries.filter_clauses).
+    filter_genres: tuple[str, ...] = ()
+    filter_artists: tuple[str, ...] = ()
+    filter_labels: tuple[str, ...] = ()
 
 
 #: The `hardness_band` of a policy with a listener's own `hardness_range`.

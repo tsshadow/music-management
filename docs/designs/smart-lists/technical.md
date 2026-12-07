@@ -150,7 +150,7 @@ Only `taste` builds a taste profile. A filter-only list never reads listening hi
 ### Quality and festival
 
 music-manager has no per-track quality tier or festival today. LMS reads both from the file
-(`TrackMetadataParser.cpp`) for its `QUALITY` and `FESTIVAL` clusters. Phase 2 adds two columns to
+(`TrackMetadataParser.cpp`) for its `QUALITY` and `FESTIVAL` clusters. Phase 3 adds two columns to
 `library_tracks`, filled by the scanner from the same tags and the file's codec and bitrate:
 `quality` (`varchar(8)`, the tier names of `services/frontend/src/lib/quality.js`) and `festival`
 (`varchar(255)`). Both are NULL until the next scan of the file. Until the scanner has passed over
@@ -260,14 +260,14 @@ One entry:
   a template is a 409 `use_lists_api`.
 - The car caches a feed's tracks per slug, day and server (`FeedRepository.kt`). A same-day edit
   therefore reaches the car the next day, as it does today. This design does not change that.
-- `/api/users/{id}/dynamic-playlists` (phase 2) becomes an adapter over `smart_lists` rows with
-  `refresh = live`, for app versions older than phase 2. `GET` answers the old row shape with
+- `/api/users/{id}/dynamic-playlists` (phase 3) becomes an adapter over `smart_lists` rows with
+  `refresh = live`, for app versions older than phase 3. `GET` answers the old row shape with
   `params` in the Kotlin tile spelling (`presetParams`), and those apps play it through LMS as
   before. `TileInfo` has no field for a split, hardness, a pool or `taste`, so a list that uses
   one is left out of the adapter's answer: an old app cannot play it the same way. `POST`, `PUT`
   and `DELETE` write `smart_lists`. Rows from the LMS server sync (`source` set, issue #223) stay
   in `dynamic_playlists` and are listed as they are.
-- `dynamic_playlist_tracks` (management tab, Spotify export) calls the evaluator from phase 2.
+- `dynamic_playlist_tracks` (management tab, Spotify export) calls the evaluator from phase 3.
 
 ### Snapshot and refresh
 
@@ -301,35 +301,45 @@ CREATE TABLE IF NOT EXISTS `smart_lists_migrated` (
 
 1. `INSERT IGNORE INTO smart_lists_migrated (username, step)`. When `rowcount != 1`, another
    request has the step (or had it): return and read the rows.
-2. Step `mixes` (phase 1): run `ensure_seeded`, then copy every `feeds_user_mixes` row of the
+2. Step `mixes` (phase 2): run `ensure_seeded`, then copy every `feeds_user_mixes` row of the
    listener (same slug, name, position, `refresh = daily`, `template = kind`, params translated).
-3. Step `presets` (phase 2): copy every `dynamic_playlists` row of the listener's account with
+3. Step `presets` (phase 3): copy every `dynamic_playlists` row of the listener's account with
    `source` NULL or `default` (`refresh = live`, slug `preset-<id>`, `legacy_playlist_id = id`),
    positions after the existing rows.
 
 The marker and the copy land in one transaction, so a failed copy also undoes the marker. Each
-step has its own marker, so phase 1 never copies presets while the old preset endpoints still
+step has its own marker, so phase 2 never copies presets while the old preset endpoints still
 write `dynamic_playlists`.
 
-`feeds_user_mixes` stays read-only until phase 3; then a script in `tools/` with a dry run and a
-backup drops it. `dynamic_playlists` stays: the LMS playlist sync writes it (issue #223). Phase 3
+`feeds_user_mixes` stays read-only until phase 4; then a script in `tools/` with a dry run and a
+backup drops it. `dynamic_playlists` stays: the LMS playlist sync writes it (issue #223). Phase 4
 deletes only its migrated rows, with the same kind of script.
 
 ## Phases
 
 Each phase is one merge request with its tests and changelog fragment.
 
-1. **Daily lists on the new model.** `smart_lists`, `definition.py`, the `mixes` migration step,
-   `/api/lists` for daily rows, `/api/feeds*` on the new table. The daily evaluator accepts the
-   keys today's mixes have plus the genre, artist and label filters; `order = taste` only.
-   Editor: one sheet with "Geavanceerd" and the split slider. Presets stay as they are.
-   Acceptance: the six mixes give the same songs (criterion 2 below).
-2. **Live lists in music-manager.** The other filter predicates, the `quality` and `festival`
+1. **Filters and the new editor on today's mixes.** `feeds_user_mixes` and `/api/feeds/mixes`
+   stay. A hardness mix (kind `band`) takes three more override keys, `genres`, `artists` and
+   `labels`: lists of at most 25 names, an empty list is "Standaard". `apply_overrides` puts them
+   on `FeedPolicy.filter_genres` / `filter_artists` / `filter_labels`, and
+   `queries.filter_clauses` adds one `t.id IN (...)` condition per non-empty list to
+   `candidates_query` and `split_sample_query`. A policy without a filter gets no condition and
+   no parameter, so the six seeded mixes run the same statements, hit the same sample memo and
+   keep the same `params_key`. The artist and label of the day take no filter, because their
+   rotation counts would ignore it. Editor: the filter pickers on a hardness mix, the split
+   slider with one Standaard chip for its three keys, and "Geavanceerd" around songs from, the
+   split, the per-artist limit and the longest song. The split stays on for band and label mixes:
+   "off" would change what a seeded band mix builds.
+2. **Daily lists on the new model.** `smart_lists`, `definition.py`, the `mixes` migration step,
+   `/api/lists` for daily rows, `/api/feeds*` on the new table, `order = taste` only.
+   Acceptance: the six mixes give the same songs (criterion 2 below). Presets stay as they are.
+3. **Live lists in music-manager.** The other filter predicates, the `quality` and `festival`
    columns and their scanner step, the other order keys, `/api/lists/{slug}/tracks` for live
    rows, the `presets` migration step, the dynamic-playlists adapter, "Dagelijks" for any list.
    The web player, the app and the car play live lists through `/api/lists` and
    `getSongsByPath`, as they play feeds.
-3. **Cleanup.** Remove `presetQuery`'s LMS path, `dynamic_playlist_tracks`'s own SQL, the
+4. **Cleanup.** Remove `presetQuery`'s LMS path, `dynamic_playlist_tracks`'s own SQL, the
    adapter, `feeds_user_mixes` and the migrated `dynamic_playlists` rows.
 
 ## Cross-App Impact
@@ -339,13 +349,13 @@ Each phase is one merge request with its tests and changelog fragment.
   (`SmartListEditor.svelte`, from `DailyMixEditor.svelte` and `PresetBuilder.svelte`), the
   "Slimme lijsten" page, Home reads `/api/lists`. The split slider is a new control: it goes into
   `docs/styleguide.md` first (AGENTS.md rule 15), next to the Range slider.
-- **muma-mobile** (native car code): the Daily mixes folder is unchanged. In phase 2 the
+- **muma-mobile** (native car code): the Daily mixes folder is unchanged. In phase 3 the
   Afspeellijsten folder lists live rows from `/api/lists` and plays them as it plays a feed
   (`ListQueueContinuation`). Needs an app release.
 - **LMS**: none. `getSongs` stays for the filter bar and the genre pages.
 
-Breaking changes: none in phase 1. In phase 2, "Nieuwste" of a management-tab playlist sorts on the
-release date instead of `created_at`. In phase 3, an app older than phase 2 loses its presets.
+Breaking changes: none in phases 1 and 2. In phase 3, "Nieuwste" of a management-tab playlist sorts on the
+release date instead of `created_at`. In phase 4, an app older than phase 3 loses its presets.
 All three go in the changelog.
 
 ## Technical Acceptance Criteria

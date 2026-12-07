@@ -165,16 +165,20 @@ describe("NowPlaying", () => {
     expect(ontoggleRepeat).toHaveBeenCalled();
   });
 
-  it("opens the equalizer and the queue from its bottom row", async () => {
+  it("opens the equalizer from its bottom row, which has no queue or versions button", async () => {
     const ontoggleEqualizer = vi.fn();
-    const ontoggleQueue = vi.fn();
-    renderNowPlaying({ ontoggleEqualizer, ontoggleQueue, equalizerSupported: true });
+    renderNowPlaying({
+      ontoggleEqualizer,
+      equalizerSupported: true,
+      track: { ...TRACK, workId: 42 },
+    });
 
     await fireEvent.click(screen.getByLabelText("Equalizer"));
-    await fireEvent.click(screen.getByLabelText("Wachtrij"));
 
     expect(ontoggleEqualizer).toHaveBeenCalled();
-    expect(ontoggleQueue).toHaveBeenCalled();
+    const actions = screen.getByTestId("now-playing-actions");
+    expect(actions.querySelector('[aria-label="Wachtrij"]')).toBeNull();
+    expect(screen.queryByTestId("now-playing-song")).toBeNull();
   });
 
   it("hides the equalizer button when the platform has no equalizer", () => {
@@ -278,8 +282,8 @@ describe("NowPlaying", () => {
     expect(screen.getByLabelText("Meer")).toBeTruthy();
   });
 
-  it("opens the same details sheet from the title", async () => {
-    renderNowPlaying();
+  it("opens the same details sheet from the title when the track has no song page", async () => {
+    renderNowPlaying({ track: { ...TRACK, workId: null } });
 
     await fireEvent.click(screen.getByTestId("now-playing-title"));
 
@@ -589,25 +593,16 @@ describe("NowPlaying track info", () => {
     expect(button.className).not.toContain("b266ff");
   });
 
-  it("offers the song page only when the track has a workId", () => {
-    renderNowPlaying({ track: { ...TRACK, workId: 42 } });
-    expect(screen.getByTestId("now-playing-song")).toBeTruthy();
-  });
-
-  it("hides the song button without a workId", () => {
-    renderNowPlaying({ track: { ...TRACK, workId: null } });
-    expect(screen.queryByTestId("now-playing-song")).toBeNull();
-  });
-
-  it("navigates to the song page and closes first", async () => {
+  it("opens the song page from the title and closes first", async () => {
     const onclose = vi.fn();
     const onnavigate = vi.fn();
     renderNowPlaying({ track: { ...TRACK, workId: 42 }, onclose, onnavigate });
 
-    await fireEvent.click(screen.getByTestId("now-playing-song"));
+    await fireEvent.click(screen.getByTestId("now-playing-title"));
 
     expect(onclose).toHaveBeenCalled();
     expect(onnavigate).toHaveBeenCalledWith("song:42");
+    expect(screen.queryByTestId("song-details")).toBeNull();
   });
 
   // docs/designs/car-mode-removal/: the microphone the driving screen had, where the phone
@@ -769,13 +764,15 @@ describe("NowPlaying next up", () => {
     currentTrack.set(null);
   });
 
-  it("shows the three entries after queueIndex by position, even when an id repeats in the queue", () => {
+  it("shows the five entries after queueIndex by position, even when an id repeats in the queue", () => {
     playlist.set([
       { id: "song-1", title: "First", artist: "Angerfist" },
       { id: "song-2", title: "Second", artist: "Angerfist" },
       { id: "song-1", title: "First Again", artist: "Angerfist" },
       { id: "song-3", title: "Third", artist: "Angerfist" },
       { id: "song-4", title: "Fourth", artist: "Angerfist" },
+      { id: "song-5", title: "Fifth", artist: "Angerfist" },
+      { id: "song-6", title: "Sixth", artist: "Angerfist" },
     ]);
 
     renderNowPlaying({ queueIndex: 0 });
@@ -784,10 +781,25 @@ describe("NowPlaying next up", () => {
     expect(titleText("Second")).toBeTruthy();
     expect(titleText("First Again")).toBeTruthy();
     expect(titleText("Third")).toBeTruthy();
-    expect(screen.queryByText("Fourth")).toBeNull();
+    expect(titleText("Fourth")).toBeTruthy();
+    expect(titleText("Fifth")).toBeTruthy();
+    expect(screen.queryByText("Sixth")).toBeNull();
   });
 
-  it("hides the section when nothing follows and repeat is not set to all", () => {
+  it("opens the full queue from the section's show-all link", async () => {
+    playlist.set([
+      { id: "1", title: "One", artist: "A" },
+      { id: "2", title: "Two", artist: "A" },
+    ]);
+    const ontoggleQueue = vi.fn();
+
+    renderNowPlaying({ queueIndex: 0, ontoggleQueue });
+    await fireEvent.click(screen.getByTestId("now-playing-queue"));
+
+    expect(ontoggleQueue).toHaveBeenCalled();
+  });
+
+  it("keeps the section on the queue's last track, with a line instead of a preview", () => {
     playlist.set([
       { id: "1", title: "One", artist: "A" },
       { id: "2", title: "Two", artist: "A" },
@@ -795,6 +807,16 @@ describe("NowPlaying next up", () => {
     ]);
 
     renderNowPlaying({ queueIndex: 2, repeatMode: "none" });
+
+    expect(screen.getByText("Hierna")).toBeTruthy();
+    expect(screen.getByText("Dit is het laatste nummer in de wachtrij")).toBeTruthy();
+    expect(screen.getByTestId("now-playing-queue")).toBeTruthy();
+  });
+
+  it("hides the section when the queue holds only this track", () => {
+    playlist.set([{ id: "1", title: "One", artist: "A" }]);
+
+    renderNowPlaying({ queueIndex: 0 });
 
     expect(screen.queryByText("Hierna")).toBeNull();
   });

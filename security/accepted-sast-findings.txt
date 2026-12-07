@@ -188,7 +188,7 @@ cb009c3b658bbb4c x3  # python-logger-credential-disclosure services/music_manage
 # wants the key repeated on every entry; Renovate does not need that -- a
 # later rule that omits the key does not unset it -- so the remaining hits
 # are the rule being stricter than the tool.
-b6758acb30b1330e x9  # renovate-missing-minimum-release-age renovate.json
+b6758acb30b1330e x11  # renovate-missing-minimum-release-age renovate.json
 
 # --- request-with-http --- [r:8a821446]
 # Plain HTTP to a service on this LAN that speaks no TLS, reachable only

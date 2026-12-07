@@ -193,7 +193,7 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "Base image bumps rebuild every service image, so they are reviewed by hand -- which is what an unmerged merge request already is. Nothing here automerges; the label is what makes them stand out from a library bump in the list.",
+      "description": "Base image bumps rebuild every service image, so they are reviewed by hand -- which is what an unmerged merge request already is. Only the sidecar images in the rule after the digest pins below automerge; the label is what makes them stand out from a library bump in the list.",
       "matchManagers": [
         "dockerfile",
         "docker-compose"
@@ -220,7 +220,42 @@
       "pinDigests": true
     },
     {
-      "description": "MariaDB is the production database. A minor or major moves the data directory (mariadb-upgrade, run by the entrypoint through MARIADB_AUTO_UPGRADE) and only reaches production on a DEPLOY_DB=1 deploy, after the pre-deploy dump -- the operator's runbook, \"Moving MariaDB to a new version\". Labelled so it is never waved through as an ordinary base-image bump, and held for a week rather than three days: a data-directory upgrade is the one update here that is hard to take back. Like every docker update here it never merges on its own.",
+      "description": "autoheal and phpmyadmin hold no data and serve no listener: autoheal restarts unhealthy containers, phpmyadmin is an operator tool. Their digest moves every few days, and those merge requests were half of everything merged by hand. They merge on a green pipeline, majors excluded.",
+      "matchManagers": [
+        "dockerfile",
+        "docker-compose"
+      ],
+      "matchPackageNames": [
+        "willfarrell/autoheal",
+        "phpmyadmin"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pin",
+        "pinDigest",
+        "patch",
+        "minor"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "nginx is the reverse proxy in front of everything, but a digest or patch move of the same minor is a rebuild with security fixes and no configuration change. Those merge on a green pipeline; a minor or major still waits for a person.",
+      "matchManagers": [
+        "dockerfile",
+        "docker-compose"
+      ],
+      "matchPackageNames": [
+        "nginx"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest",
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "MariaDB is the production database. A minor or major moves the data directory (mariadb-upgrade, run by the entrypoint through MARIADB_AUTO_UPGRADE) and only reaches production on a DEPLOY_DB=1 deploy, after the pre-deploy dump -- the operator's runbook, \"Moving MariaDB to a new version\". Labelled so it is never waved through as an ordinary base-image bump, and held for a week rather than three days: a data-directory upgrade is the one update here that is hard to take back. No MariaDB update merges on its own.",
       "matchManagers": [
         "docker-compose"
       ],

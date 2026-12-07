@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## Global Version 7.30.1 (2026-12-07)
+
+- Now Playing has no versions and queue buttons any more: tap the title for the versions, scroll
+  down to "Hierna" for the queue.
+
 ## Global Version 7.30.0 (2026-12-07)
 
 - Daily mixes on hardness can be narrowed to genres, artists and labels, and the mix editor has a

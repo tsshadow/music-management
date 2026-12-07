@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.30.1] - 2026-12-07
+
+### Changed
+- **Now Playing lost its versions and queue buttons in the bottom right.** The web bundle of server
+  0.108.1: a tap on the title opens the song page with every version, and the queue is one scroll
+  down, under "Hierna" (five songs, "Alles tonen" for the whole queue). No native code changed.
+
 ## [7.30.0] - 2026-12-07
 
 ### Added

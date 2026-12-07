@@ -165,7 +165,8 @@
     "pause": "Pauze",
     "play": "Ofspölen",
     "playingFromLabel": "Speult van",
-    "shuffleOn": "Shuffle staot an — 't volgende leedje is een verrassing"
+    "shuffleOn": "Shuffle staot an — 't volgende leedje is een verrassing",
+    "queueEnd": "Dit is 't leste leedje in de wachtrij"
   },
   "player": {
     "next": "Volgende",

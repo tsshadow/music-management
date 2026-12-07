@@ -165,7 +165,8 @@
     "pause": "Pauze",
     "play": "Afspele",
     "playingFromLabel": "Speult uit",
-    "shuffleOn": "Shuffle stao aan — 't volgende nummerke is een verrassing"
+    "shuffleOn": "Shuffle stao aan — 't volgende nummerke is een verrassing",
+    "queueEnd": "Dit is 't leste nummerke in de wachtrij"
   },
   "player": {
     "next": "Volgende",

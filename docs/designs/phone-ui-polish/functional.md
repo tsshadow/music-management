@@ -81,7 +81,7 @@ increments may refine earlier ones, but nothing in an earlier increment depends 
 
 | Situation | Observable outcome |
 |---|---|
-| Scroll below the controls | Sections: "Next up" (the next three tracks in actual play order), "More from <artist>", "Other versions" when the track has versions. |
+| Scroll below the controls | Sections: "Next up" (the next five tracks in actual play order, with "show all" for the whole queue), "More from <artist>", "Other versions" when the track has versions. |
 | Swipe down on the artwork | Closes only when the view is scrolled to the top. |
 | Play next / add to queue from the player | Inserts after the current *position*, even when the same track appears twice in the queue. |
 

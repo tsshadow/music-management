@@ -173,7 +173,7 @@ services:
     labels:
       # Never updated by Watchtower: pinned by digest, changes only through a deploy (issue #68).
       com.centurylinklabs.watchtower.enable: "false"
-    image: nginx:1.31.11-alpine@sha256:05bbdd396baa23e1a0d84ea5d8794b5fc2ff3f1039570159041fd859d7fec96e
+    image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     # nginx's master runs as root, binds :80 (NET_BIND_SERVICE), creates its
     # temp directories for the nginx user (CHOWN), starts workers as that user
     # (SETUID, SETGID) and signals them on reload/stop (KILL). Read-only root:

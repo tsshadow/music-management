@@ -20,7 +20,6 @@
 # NOT YET AUDITED.
 0525b9551066bc34 x1  # bugprone-branch-clone src/libs/database/impl/objects/Release.cpp
 a6fb21498737aabf x2  # bugprone-branch-clone src/libs/database/impl/objects/Types.cpp
-5a668adf833c4ecf x2  # bugprone-branch-clone src/libs/muma/MumaResource.cpp
 23f72c316d0d42fc x1  # bugprone-branch-clone src/libs/subsonic/impl/AuthCache.cpp
 860bd9a97661c93d x1  # bugprone-branch-clone src/libs/subsonic/impl/endpoints/Browsing.cpp
 
@@ -42,7 +41,6 @@ b5d0e67ae29d2b32 x1  # bugprone-easily-swappable-parameters src/libs/database/im
 6867cb19479ee5f2 x1  # bugprone-easily-swappable-parameters src/libs/database/impl/objects/Track.cpp
 8e96b98e75dd456f x1  # bugprone-easily-swappable-parameters src/libs/image/impl/stb/Image.cpp
 f66f42c0c47297bd x1  # bugprone-easily-swappable-parameters src/libs/services/auth/impl/internal/InternalPasswordService.cpp
-eb5c43cd6c7c92bc x1  # bugprone-easily-swappable-parameters src/libs/services/auth/impl/musicmanagement/MusicManagementPasswordService.cpp
 038dc61ec049fc98 x1  # bugprone-easily-swappable-parameters src/libs/services/podcast/impl/PodcastParsing.cpp
 089a24943ece011c x1  # bugprone-easily-swappable-parameters src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 78b26208eab91026 x1  # bugprone-easily-swappable-parameters src/libs/services/scanner/impl/steps/JobQueue.cpp
@@ -161,6 +159,73 @@ fab3da326efe9f58 x4  # bugprone-optional-value-conversion src/libs/subsonic/impl
 aabcbc867f754abc x2  # bugprone-optional-value-conversion src/libs/subsonic/impl/endpoints/transcoding/TranscodeDecision.cpp
 cf779e545894553b x1  # bugprone-optional-value-conversion src/lms/ui/resource/AudioTranscodingResource.cpp
 
+# --- bugprone-signed-bitwise ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# Flag tests on C APIs (poll, ffmpeg) whose fields are signed, and hex digit
+# shifts. The bits are the same for signed and unsigned operands.
+06c10bc5a1a47326 x3  # bugprone-signed-bitwise src/libs/audio/impl/alsa/AudioOutputStream.cpp
+3a8f98912539f7ce x3  # bugprone-signed-bitwise src/libs/audio/impl/ffmpeg/AudioFile.cpp
+8d84a9edf71e89b0 x4  # bugprone-signed-bitwise src/libs/core/impl/String.cpp
+
+# --- bugprone-std-exception-baseclass ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# The Subsonic Error classes have their own root on purpose: they are protocol
+# answers, and SubsonicResource catches them as Error, not as std::exception.
+bb4f8031b1da3a71 x3  # bugprone-std-exception-baseclass src/libs/subsonic/impl/RequestContext.cpp
+c24e73c52f2c1f72 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/RequestContext.cpp
+befc20d817f74684 x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+ccd33402fd965241 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+cdf565ea1019f29b x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+4d6b28f56fd99db1 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+513e4b5df40fdb88 x4  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+35f846358cda244c x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+fa54c4c5598578b4 x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+ad02c24f65a0af6a x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+4ae36de126379524 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+4d3f6f874bdbdbf3 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+f398f3b6009db30f x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/SubsonicResource.cpp
+001901b9b0cefcd2 x4  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+8860c4173b580413 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+ebf6f39878acbb70 x5  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+bdae8f682680f0d0 x5  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+9b007c4b3fedd363 x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Bookmarks.cpp
+47e9cc876f6382e6 x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Browsing.cpp
+9d00e1da9eb10614 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Browsing.cpp
+e463ee81bdeb067a x5  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Browsing.cpp
+5a5ba027d07b7841 x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Jukebox.cpp
+a0a552db04c6c563 x3  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Jukebox.cpp
+cca92c53ccf147d2 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Jukebox.cpp
+3f1350355cbbc9ef x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/MediaAnnotation.cpp
+c23460fe19efcfcc x3  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/MediaAnnotation.cpp
+1e0f88be896a9661 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/MediaLibraryScanning.cpp
+e64d20d290b0921d x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
+1f2fc6da95fbec94 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
+16fe210783295099 x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
+cfbff3910e449025 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
+151d1a7c1032682d x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Memories.cpp
+ddf52ea582ed0068 x4  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Playlists.cpp
+660753438aa63d9c x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Playlists.cpp
+bc18d520ff8e2cde x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Playlists.cpp
+51da19e48fd2c328 x5  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Podcast.cpp
+2c146fde005716a6 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Podcast.cpp
+901efdd90c3b6ba0 x3  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/ScanScope.cpp
+e71cb23fbdb89417 x4  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Searching.cpp
+ddeb15624910168e x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/SongsByPath.cpp
+a05ad9978d30bb3b x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Spotify.cpp
+0cd2c063126fc224 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Spotify.cpp
+57a1ff2dfd126f55 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Transcoding.cpp
+a8e115a6511d7584 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Transcoding.cpp
+15759ddc132bf9b6 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/Transcoding.cpp
+5585877e49b8f0ac x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/UserManagement.cpp
+d173f793b820848e x5  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/UserManagement.cpp
+8c2a518dbddbed3c x4  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/UserManagement.cpp
+a1ada4d148327f9c x2  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/UserManagement.cpp
+559a2c63d9ef20fe x4  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/transcoding/AudioFileInfo.cpp
+78ccb98f09f973b3 x1  # bugprone-std-exception-baseclass src/libs/subsonic/impl/endpoints/transcoding/TranscodeDecision.cpp
+86a9f6ffe2cb5601 x28  # bugprone-std-exception-baseclass src/libs/subsonic/impl/payloads/ClientInfo.cpp
+
 # --- bugprone-std-namespace-modification ---
 # Accepted wholesale on 2026-09-02 with the alpine 3.21 -> 3.24 bump of the tidy image
 # (LLVM 19.1 -> 22.1): this check did not exist in the old release, so every entry is
@@ -242,9 +307,7 @@ d1794da18a6f467b x1  # cppcoreguidelines-avoid-c-arrays src/libs/database/impl/o
 baf2df77c5d09d5f x1  # cppcoreguidelines-avoid-c-arrays src/libs/services/scanner/impl/ScannerService.cpp
 83a78e33cc4c5f34 x1  # cppcoreguidelines-avoid-c-arrays src/libs/services/scanner/impl/scanners/audiofile/Utils.cpp
 c04c1650b3e2557e x1  # cppcoreguidelines-avoid-c-arrays src/lms/main.cpp
-8a9a1f16b936fe12 x1  # cppcoreguidelines-avoid-c-arrays src/lms/main.cpp
 57669d85fc4a2571 x1  # cppcoreguidelines-avoid-c-arrays src/lms/ui/LmsApplication.cpp
-86dd50a8a8d75661 x1  # cppcoreguidelines-avoid-c-arrays src/tools/audioinfo/LmsAudioInfo.cpp
 
 # --- cppcoreguidelines-avoid-const-or-ref-data-members ---
 # NOT YET AUDITED.
@@ -252,7 +315,6 @@ c04c1650b3e2557e x1  # cppcoreguidelines-avoid-c-arrays src/lms/main.cpp
 17be7e359c363c3a x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/libs/services/scanner/impl/steps/ScanStepAssociateExternalLyrics.cpp
 a0fe09cda0e29162 x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/libs/services/scanner/impl/steps/ScanStepAssociatePlayListTracks.cpp
 f518329fe7aabed3 x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/libs/services/scanner/impl/steps/ScanStepAssociatePlayListTracks.cpp
-585a16239c5b378c x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/libs/services/scanner/impl/steps/ScanStepAssociateReleaseImages.cpp
 7d9c7f9f3cce84a5 x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/libs/services/scanner/impl/steps/ScanStepAssociateReleaseImages.cpp
 803dd64ae39aeb72 x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/libs/services/scanner/impl/steps/ScanStepAssociateReleaseImages.cpp
 480b343836a390bc x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/libs/services/scanner/impl/steps/ScanStepAssociateTrackImages.cpp
@@ -263,10 +325,6 @@ c14b4cba948bc0fe x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/lms
 b48a068691c32479 x2  # cppcoreguidelines-avoid-const-or-ref-data-members src/lms/ui/admin/MediaLibraryModal.cpp
 ab0786c770b80070 x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/lms/ui/admin/ScannerReportResource.cpp
 b4386f9936ac9cef x1  # cppcoreguidelines-avoid-const-or-ref-data-members src/tools/db-generator/LmsDbGenerator.cpp
-
-# --- cppcoreguidelines-avoid-do-while ---
-# NOT YET AUDITED.
-c0410f5654d3eef9 x2  # cppcoreguidelines-avoid-do-while src/libs/services/scanner/impl/ScannerService.cpp
 
 # --- cppcoreguidelines-avoid-magic-numbers ---
 # Mostly HTTP status codes and audio constants, at their point of use.
@@ -285,12 +343,12 @@ dcf634d27db6d57e x15  # cppcoreguidelines-avoid-magic-numbers src/libs/core/impl
 79e44355332d6a4f x2  # cppcoreguidelines-avoid-magic-numbers src/libs/core/impl/String.cpp
 2c5d3e8911bdd8a8 x2  # cppcoreguidelines-avoid-magic-numbers src/libs/core/impl/TraceLogger.cpp
 af9d6717f5dc6db8 x2  # cppcoreguidelines-avoid-magic-numbers src/libs/core/impl/UUID.cpp
-974b5c38a8bbaefd x2  # cppcoreguidelines-avoid-magic-numbers src/libs/core/impl/http/ProxyContinuation.cpp
+974b5c38a8bbaefd x1  # cppcoreguidelines-avoid-magic-numbers src/libs/core/impl/http/ProxyContinuation.cpp
 3a217ec6e2df01ba x4  # cppcoreguidelines-avoid-magic-numbers src/libs/core/impl/http/SendQueue.cpp
 79e6889dd81feba6 x2  # cppcoreguidelines-avoid-magic-numbers src/libs/database/impl/Db.cpp
 743e0ed4623f6a57 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/database/impl/Session.cpp
 509fc0f6ad9303a8 x2  # cppcoreguidelines-avoid-magic-numbers src/libs/database/impl/objects/Track.cpp
-d86b0ad397149945 x56  # cppcoreguidelines-avoid-magic-numbers src/libs/muma/MumaResource.cpp
+d86b0ad397149945 x51  # cppcoreguidelines-avoid-magic-numbers src/libs/muma/MumaResource.cpp
 f2b80bdaee6f0d05 x5  # cppcoreguidelines-avoid-magic-numbers src/libs/services/artwork/impl/ArtworkService.cpp
 a04250796f6f6fe6 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/auth/impl/AuthServiceBase.cpp
 e8831239f474f4d1 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/auth/impl/AuthTokenService.cpp
@@ -299,7 +357,6 @@ c598a89b2ffbd297 x4  # cppcoreguidelines-avoid-magic-numbers src/libs/services/a
 5a33d4641e1df9e5 x7  # cppcoreguidelines-avoid-magic-numbers src/libs/services/auth/impl/musicmanagement/MusicManagementPasswordService.cpp
 2af6f846b22f27dc x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/auth/impl/musicmanagement/UserSynchronizer.cpp
 ef296c8d849bb442 x3  # cppcoreguidelines-avoid-magic-numbers src/libs/services/feedback/impl/listenbrainz/FeedbacksSynchronizer.cpp
-25fb0d86a29edcd1 x2  # cppcoreguidelines-avoid-magic-numbers src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
 0c911bd82a68da6c x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/jukebox/impl/JukeboxService.cpp
 70bfd7fddebdc124 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/podcast/impl/steps/DownloadEpisodesStep.cpp
 437044e553a7a85e x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/podcast/impl/steps/RemoveEpisodesStep.cpp
@@ -322,7 +379,6 @@ f53a99de0a5dc1a9 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/s
 ce5cba9808dac959 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/scanner/impl/steps/ScanStepAssociateTrackImages.cpp
 44b7466e11214f77 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/scanner/impl/steps/ScanStepCheckForRemovedFiles.cpp
 8b75348b205f1c07 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/scanner/impl/steps/ScanStepCheckForRemovedFiles.cpp
-6333b915f7f7b9e5 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/scanner/impl/steps/ScanStepComputeClusterStats.cpp
 6bca36f221649b08 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/scanner/impl/steps/ScanStepOptimize.cpp
 ed46965c445db669 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/scanner/impl/steps/ScanStepOptimize.cpp
 b9ce44500f39eea2 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/services/scrobbling/impl/ScrobblingService.cpp
@@ -337,7 +393,7 @@ a1fbc0aaeed9244e x2  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/i
 c8d7662a3a461737 x6  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
 29ea0d51900d4981 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/impl/endpoints/Memories.cpp
 1f9330f1aad877ae x2  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/impl/endpoints/Podcast.cpp
-1454718c3ad6c7bd x9  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/impl/endpoints/Spotify.cpp
+1454718c3ad6c7bd x4  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/impl/endpoints/Spotify.cpp
 78b545d4c39b7383 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/impl/endpoints/transcoding/TranscodeDecision.cpp
 4ec5e5d4855b39c5 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/impl/responses/Podcast.cpp
 d7e67c368f8da8c8 x1  # cppcoreguidelines-avoid-magic-numbers src/libs/subsonic/impl/responses/Song.cpp
@@ -360,6 +416,25 @@ fa8d005dbd0afad6 x2  # cppcoreguidelines-avoid-magic-numbers src/tools/audioplay
 # NOT YET AUDITED.
 dddf560a3490f9c5 x1  # cppcoreguidelines-avoid-non-const-global-variables src/libs/database/impl/TransactionChecker.cpp
 
+# --- cppcoreguidelines-explicit-constructor ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# Constructors of classes that are local to one .cpp file.
+3d9cb4a50ce6f0f5 x1  # cppcoreguidelines-explicit-constructor src/libs/core/impl/ArchiveZipper.cpp
+f088c7b7bd9991fa x1  # cppcoreguidelines-explicit-constructor src/libs/core/impl/TraceLogger.cpp
+2a906b2f1e0cb401 x1  # cppcoreguidelines-explicit-constructor src/libs/database/impl/Db.cpp
+ece28b4c4ba680a2 x1  # cppcoreguidelines-explicit-constructor src/libs/database/impl/Migration.cpp
+4efa01d2ec228ae8 x2  # cppcoreguidelines-explicit-constructor src/lms/main.cpp
+87bfc2ce272a9b03 x1  # cppcoreguidelines-explicit-constructor src/lms/ui/Auth.cpp
+af04fddc8266cb1e x1  # cppcoreguidelines-explicit-constructor src/lms/ui/admin/InitWizardView.cpp
+ad801c32cd930fe9 x3  # cppcoreguidelines-explicit-constructor src/lms/ui/admin/MediaLibraryModal.cpp
+aa10f45f1283b3f5 x1  # cppcoreguidelines-explicit-constructor src/lms/ui/admin/ScanSettingsView.cpp
+bb3c6a8f981aff89 x1  # cppcoreguidelines-explicit-constructor src/lms/ui/admin/ScannerReportResource.cpp
+76ac31026f5891ed x1  # cppcoreguidelines-explicit-constructor src/lms/ui/admin/debug/Database.cpp
+74b2fdf165ddfaec x1  # cppcoreguidelines-explicit-constructor src/lms/ui/admin/debug/Tracing.cpp
+36ae12052d6e6c38 x1  # cppcoreguidelines-explicit-constructor src/lms/ui/common/PasswordValidator.cpp
+85519781de586e43 x1  # cppcoreguidelines-explicit-constructor src/tools/db-generator/LmsDbGenerator.cpp
+
 # --- cppcoreguidelines-explicit-virtual-functions ---
 # NOT YET AUDITED.
 aae8c1cefb7d9370 x1  # cppcoreguidelines-explicit-virtual-functions src/lms/ui/Auth.cpp
@@ -374,8 +449,6 @@ f7b2160d2a3a9d05 x1  # cppcoreguidelines-explicit-virtual-functions src/lms/ui/c
 b2be4766980ca804 x1  # cppcoreguidelines-init-variables src/libs/core/impl/Md5.cpp
 42885ba5816e55ba x1  # cppcoreguidelines-init-variables src/libs/database/impl/Migration.cpp
 ecad7e1b498dfb58 x1  # cppcoreguidelines-init-variables src/libs/services/scanner/impl/scanners/audiofile/Utils.cpp
-02c7155d35216ea7 x1  # cppcoreguidelines-init-variables src/libs/services/scanner/impl/steps/ScanStepComputeClusterStats.cpp
-d243b674aafd1f84 x1  # cppcoreguidelines-init-variables src/libs/services/scanner/impl/steps/ScanStepComputeClusterStats.cpp
 da9326d16fa898f7 x1  # cppcoreguidelines-init-variables src/libs/subsonic/impl/endpoints/Browsing.cpp
 bbd70dbd61de5144 x1  # cppcoreguidelines-init-variables src/lms/ui/Auth.cpp
 4920ae06e831ddc6 x1  # cppcoreguidelines-init-variables src/lms/ui/SettingsView.cpp
@@ -554,10 +627,6 @@ f42f33539a08c16b x4  # cppcoreguidelines-pro-type-vararg src/libs/core/impl/Chil
 # NOT YET AUDITED.
 004d8a60c64fa4ae x1  # cppcoreguidelines-rvalue-reference-param-not-moved src/libs/audio/impl/taglib/TagReader.cpp
 d47b3d00a4e6a4e6 x1  # cppcoreguidelines-rvalue-reference-param-not-moved src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
-35c8669bc87aebaa x1  # cppcoreguidelines-rvalue-reference-param-not-moved src/libs/services/scanner/impl/scanners/ImageFileScanner.cpp
-4c25d08f846af5b6 x1  # cppcoreguidelines-rvalue-reference-param-not-moved src/libs/services/scanner/impl/scanners/artistinfo/ArtistInfoFileScanner.cpp
-a2b5d245b1ac5ae1 x1  # cppcoreguidelines-rvalue-reference-param-not-moved src/libs/services/scanner/impl/scanners/lyrics/LyricsFileScanner.cpp
-740e326d1b2d28ac x1  # cppcoreguidelines-rvalue-reference-param-not-moved src/libs/services/scanner/impl/scanners/playlist/PlayListFileScanner.cpp
 
 # --- cppcoreguidelines-special-member-functions ---
 # NOT YET AUDITED.
@@ -583,32 +652,47 @@ d00af664073ec2c5 x1  # cppcoreguidelines-use-enum-class src/lms/ui/PlayQueue.cpp
 # bury every real finding in this file under a reformat-sized diff. Left as
 # it is on purpose.
 c6f2f8b2c1d9671e x1  # misc-const-correctness src/libs/audio/impl/alsa/AudioOutputStream.cpp
+11dd1082da9f52de x1  # misc-const-correctness src/libs/audio/impl/ffmpeg/AudioFile.cpp
 d8e09b94e4de0b29 x2  # misc-const-correctness src/libs/audio/impl/ffmpeg/AudioFile.cpp
+6814714909692a0d x1  # misc-const-correctness src/libs/audio/impl/ffmpeg/AudioFile.cpp
 94db7d6a6f8b40d9 x5  # misc-const-correctness src/libs/audio/impl/ffmpeg/PcmDecoder.cpp
 f60f7df2f42ae649 x1  # misc-const-correctness src/libs/audio/impl/ffmpeg/PcmDecoder.cpp
+705e64b19c332129 x1  # misc-const-correctness src/libs/audio/impl/ffmpeg/TagReader.cpp
+e1a1b17adbeddbab x1  # misc-const-correctness src/libs/audio/impl/ffmpeg/TagReader.cpp
 6ab4a11c0fff5cfd x1  # misc-const-correctness src/libs/audio/impl/ffmpeg/Transcoder.cpp
 f7e2994645e06b8f x1  # misc-const-correctness src/libs/audio/impl/ffmpeg/Utils.cpp
 7df3a09e1213ee35 x1  # misc-const-correctness src/libs/audio/impl/pulseaudio/AudioOutput.cpp
 5385b8b636e17a3e x1  # misc-const-correctness src/libs/audio/impl/pulseaudio/AudioOutputStream.cpp
 8fa422d4e478a986 x8  # misc-const-correctness src/libs/audio/impl/pulseaudio/AudioOutputStream.cpp
 4ca5ae0a5734d566 x1  # misc-const-correctness src/libs/audio/impl/pulseaudio/AudioOutputStream.cpp
-80c0fb6a45f9f8c3 x1  # misc-const-correctness src/libs/audio/impl/pulseaudio/AudioOutputStream.cpp
 bbfec01ca3e31b93 x4  # misc-const-correctness src/libs/audio/impl/taglib/ImageReader.cpp
 6a12208c53c824e3 x1  # misc-const-correctness src/libs/audio/impl/taglib/ImageReader.cpp
 bac4c9964b0a86d0 x1  # misc-const-correctness src/libs/audio/impl/taglib/ImageReader.cpp
 57d861bb2a24c822 x1  # misc-const-correctness src/libs/audio/impl/taglib/ImageReader.cpp
 5984656b0384caea x1  # misc-const-correctness src/libs/audio/impl/taglib/ImageReader.cpp
+7cddab7bea9fca32 x4  # misc-const-correctness src/libs/audio/impl/taglib/ImageReader.cpp
+d29b43aba9118b0e x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
+c184785b4262627e x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
+ef1b2f053f3f6d22 x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
+89c9385c04049b55 x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
+bc7ae4549209429f x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
 3d718aa2b82a9e66 x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
+90a6d6a8689429c9 x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
 badb8cfdcd4f7f92 x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
 901d8a76da0fa938 x1  # misc-const-correctness src/libs/audio/impl/taglib/TagReader.cpp
 d349ac9c1a6b5b0b x1  # misc-const-correctness src/libs/audio/impl/taglib/Utils.cpp
 a718a48f992ee840 x1  # misc-const-correctness src/libs/core/impl/ArchiveZipper.cpp
+2aa3008b1909fa79 x1  # misc-const-correctness src/libs/core/impl/ArchiveZipper.cpp
+31b2874d82301712 x1  # misc-const-correctness src/libs/core/impl/ArchiveZipper.cpp
+64370348f7c45094 x1  # misc-const-correctness src/libs/core/impl/ArchiveZipper.cpp
 ef3f04d26a43a817 x1  # misc-const-correctness src/libs/core/impl/ArchiveZipper.cpp
+29acaf14a23ac6c3 x1  # misc-const-correctness src/libs/core/impl/ArchiveZipper.cpp
 635810df950ed6c2 x1  # misc-const-correctness src/libs/core/impl/Config.cpp
 7d89591188e9a32d x1  # misc-const-correctness src/libs/core/impl/FileResourceHandler.cpp
 b8b54603c4504680 x1  # misc-const-correctness src/libs/core/impl/FileResourceHandler.cpp
 a4c695d56e5c9619 x5  # misc-const-correctness src/libs/core/impl/JobScheduler.cpp
 5dcfe5bee390d053 x1  # misc-const-correctness src/libs/core/impl/Logger.cpp
+755c47d95fba9158 x1  # misc-const-correctness src/libs/core/impl/MimeTypes.cpp
 d443f904620b8c31 x1  # misc-const-correctness src/libs/core/impl/PartialDateTime.cpp
 ddaf023bc7965424 x1  # misc-const-correctness src/libs/core/impl/Path.cpp
 9fa5ab150872dff8 x4  # misc-const-correctness src/libs/core/impl/RecursiveSharedMutex.cpp
@@ -618,95 +702,186 @@ ddaf023bc7965424 x1  # misc-const-correctness src/libs/core/impl/Path.cpp
 f8f326871a103310 x1  # misc-const-correctness src/libs/core/impl/TraceLogger.cpp
 f658787545fc3713 x6  # misc-const-correctness src/libs/core/impl/TraceLogger.cpp
 d23b9283e458690b x1  # misc-const-correctness src/libs/core/impl/TraceLogger.cpp
+fb2bb35312ccd6af x2  # misc-const-correctness src/libs/core/impl/TraceLogger.cpp
+ccef510ff0816bcf x1  # misc-const-correctness src/libs/core/impl/UUID.cpp
+90056d6b5f97c7dd x1  # misc-const-correctness src/libs/core/impl/http/ProxyContinuation.cpp
 b5e58430e00d67e7 x7  # misc-const-correctness src/libs/database/impl/Db.cpp
 8ebabb207cf8034c x1  # misc-const-correctness src/libs/database/impl/Db.cpp
 74f171713973fa80 x2  # misc-const-correctness src/libs/database/impl/Migration.cpp
+01122eb47ef623b9 x2  # misc-const-correctness src/libs/database/impl/Migration.cpp
 74edaa8902d97f1d x1  # misc-const-correctness src/libs/database/impl/Migration.cpp
+58efcef3449231fe x1  # misc-const-correctness src/libs/database/impl/Migration.cpp
+b987a93fbf5adc8f x1  # misc-const-correctness src/libs/database/impl/Migration.cpp
 43ba86878d1517db x1  # misc-const-correctness src/libs/database/impl/QueryPlanRecorder.cpp
+48b5e05fe48c8276 x1  # misc-const-correctness src/libs/database/impl/QueryPlanRecorder.cpp
 8e571ea9c476931d x1  # misc-const-correctness src/libs/database/impl/QueryPlanRecorder.cpp
+c05ce5b7b58fe748 x4  # misc-const-correctness src/libs/database/impl/Session.cpp
 5d4a98ceeabdc754 x1  # misc-const-correctness src/libs/database/impl/Session.cpp
+4932299b58622d0d x1  # misc-const-correctness src/libs/database/impl/Session.cpp
+3ccf1ccdae7bdcc8 x1  # misc-const-correctness src/libs/database/impl/Session.cpp
+37d6db39411083d1 x2  # misc-const-correctness src/libs/database/impl/Session.cpp
 5c35a6d1e51f27ed x1  # misc-const-correctness src/libs/database/impl/Session.cpp
+7c7b24c858c91f8e x1  # misc-const-correctness src/libs/database/impl/Transaction.cpp
 6232e6a1e32ff557 x1  # misc-const-correctness src/libs/database/impl/Transaction.cpp
 488555613c89ee15 x2  # misc-const-correctness src/libs/database/impl/objects/Artist.cpp
 821a8f9cb23e9055 x2  # misc-const-correctness src/libs/database/impl/objects/Artist.cpp
+a4196b27b1f21f98 x1  # misc-const-correctness src/libs/database/impl/objects/Artist.cpp
 13fb5d8df3e5e53a x1  # misc-const-correctness src/libs/database/impl/objects/Artist.cpp
+c8ec53a350a4cf32 x1  # misc-const-correctness src/libs/database/impl/objects/ArtistInfo.cpp
+c0c92f965ea2098e x2  # misc-const-correctness src/libs/database/impl/objects/ArtistInfo.cpp
+2106210273af47df x1  # misc-const-correctness src/libs/database/impl/objects/Cluster.cpp
+a02bf9c6032f9aed x1  # misc-const-correctness src/libs/database/impl/objects/Cluster.cpp
+21a94d89c6667673 x1  # misc-const-correctness src/libs/database/impl/objects/Cluster.cpp
 059d0b8cb6ff0fa3 x1  # misc-const-correctness src/libs/database/impl/objects/Directory.cpp
 db99f0b43a273e06 x1  # misc-const-correctness src/libs/database/impl/objects/Directory.cpp
+1d2453f935044624 x1  # misc-const-correctness src/libs/database/impl/objects/Directory.cpp
+7cb2b5c32ec83995 x1  # misc-const-correctness src/libs/database/impl/objects/Image.cpp
+fff05643a1c15363 x1  # misc-const-correctness src/libs/database/impl/objects/Image.cpp
+8b24a1435ad08bd7 x2  # misc-const-correctness src/libs/database/impl/objects/Image.cpp
 fa7ce8f4e3f23dc6 x2  # misc-const-correctness src/libs/database/impl/objects/Listen.cpp
+ab3c7c92e27fe6ec x1  # misc-const-correctness src/libs/database/impl/objects/MediaLibrary.cpp
+f820c8967678dc1c x1  # misc-const-correctness src/libs/database/impl/objects/Medium.cpp
+2263cf128d5058a1 x2  # misc-const-correctness src/libs/database/impl/objects/PlayListFile.cpp
+8f72dfe463724b15 x2  # misc-const-correctness src/libs/database/impl/objects/PlayListFile.cpp
+320f12b82a06e7c9 x1  # misc-const-correctness src/libs/database/impl/objects/Podcast.cpp
 2277372261e200c6 x2  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
 4ba67b61322eecb3 x2  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
 33d2984721a22098 x1  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+0096d4d88b55319c x1  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+bab8051d51594aca x1  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+e41f331f31dcfb99 x2  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+53a9b894e6f08ce5 x2  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+75225cc3ddfdb023 x1  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+5aaa83896b093c7f x1  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+1523fd960d358a73 x2  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+5299f9c5464b452f x1  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+1531919aabd5b80d x1  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+5c93f283f7c13778 x1  # misc-const-correctness src/libs/database/impl/objects/Release.cpp
+5b009b2f8593e118 x1  # misc-const-correctness src/libs/database/impl/objects/StarredArtist.cpp
+d47c00164893ba21 x1  # misc-const-correctness src/libs/database/impl/objects/StarredRelease.cpp
+3ac21186106e711a x1  # misc-const-correctness src/libs/database/impl/objects/StarredTrack.cpp
 1e6f51bb3ff93a19 x2  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
 05acc4bf3ffb0b35 x2  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
 7ba7173cb7e20b5f x1  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
+16b774353c2e0ab4 x2  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
+ed98f58ec4f416a5 x1  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
 1552c1e03a89060c x2  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
 403c1f0542e86285 x4  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
 005784de8760f274 x1  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
+a3492722ce639442 x1  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
+64863a10fabafd3f x1  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
+600f56317b048446 x1  # misc-const-correctness src/libs/database/impl/objects/Track.cpp
+30990e5e804a9a59 x1  # misc-const-correctness src/libs/database/impl/objects/TrackEmbeddedImage.cpp
 0363debd2ae01b18 x1  # misc-const-correctness src/libs/database/impl/objects/TrackList.cpp
 7f721bfd85b49c86 x1  # misc-const-correctness src/libs/database/impl/objects/TrackList.cpp
+a5fbf1d5f46efde2 x1  # misc-const-correctness src/libs/database/impl/objects/TrackList.cpp
+6f932c16f09dbe24 x1  # misc-const-correctness src/libs/database/impl/objects/TrackList.cpp
+22bb9f642d1bbc41 x1  # misc-const-correctness src/libs/database/impl/objects/TrackLyrics.cpp
+cb70468cf453c806 x2  # misc-const-correctness src/libs/database/impl/objects/TrackLyrics.cpp
 fedad358f3e75d5d x1  # misc-const-correctness src/libs/database/impl/objects/Types.cpp
+2dab1afb8e9e3e90 x2  # misc-const-correctness src/libs/database/impl/objects/UIState.cpp
+6725819496c906e6 x1  # misc-const-correctness src/libs/database/impl/objects/User.cpp
 ded2007b89b7a339 x1  # misc-const-correctness src/libs/image/impl/EncodedImage.cpp
+8f5baccca62c0b27 x1  # misc-const-correctness src/libs/image/impl/stb/Image.cpp
 11f951024dbdd99b x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+893f87b0c10f26f5 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+a8cb576c2f3f6552 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
 fad82f56fb359d7e x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
-0f1e1935374d7107 x5  # misc-const-correctness src/libs/muma/MumaResource.cpp
-484dc6f456b50efc x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
-e66522a70d0fa6ff x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
-6d080d13aba496a7 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+0f1e1935374d7107 x4  # misc-const-correctness src/libs/muma/MumaResource.cpp
 2834c9b6a1f4d4a8 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
 1b918a75b285554e x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+3c5e42b99ed1393a x2  # misc-const-correctness src/libs/muma/MumaResource.cpp
 b6a57cbd5769aec0 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
 8e1e7b4f9c37ad1c x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
 3affb6d757a6da29 x2  # misc-const-correctness src/libs/muma/MumaResource.cpp
 362af0708b77100f x2  # misc-const-correctness src/libs/muma/MumaResource.cpp
 fcb76af3385eb993 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
 62af8c44b81cd22f x2  # misc-const-correctness src/libs/muma/MumaResource.cpp
+c808e15f33d6d9ad x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
 75afe99b101b0db6 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
 b668df7cd145b0dc x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
 62190e7e512fc8e9 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+9d8756235ba1f267 x2  # misc-const-correctness src/libs/muma/MumaResource.cpp
 ff09384ad603ba27 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
-572ef9760d79e7c0 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
-e49d8e2ffdd9e9f4 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
-e030e0acd35d0bf2 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
-2d741cc5cb59b7d4 x2  # misc-const-correctness src/libs/muma/MumaResource.cpp
-a1d3763fe612f793 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+58cd1e09101246c3 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+668c59605761a10a x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+7ccb4cf5422a1982 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+cc00d43b24e00b12 x1  # misc-const-correctness src/libs/muma/MumaResource.cpp
+2416e27c380c36b5 x4  # misc-const-correctness src/libs/services/artwork/impl/ArtworkService.cpp
 618848f388d68d25 x1  # misc-const-correctness src/libs/services/artwork/impl/ArtworkService.cpp
 a1a6550621e6d8c6 x1  # misc-const-correctness src/libs/services/artwork/impl/ArtworkService.cpp
+c15ccd0e3940b118 x1  # misc-const-correctness src/libs/services/artwork/impl/ImageCache.cpp
+faf8279824a447b5 x3  # misc-const-correctness src/libs/services/auth/impl/AuthServiceBase.cpp
+fbd675d95b025280 x1  # misc-const-correctness src/libs/services/auth/impl/AuthServiceBase.cpp
+82fbcadf66a1c5d0 x4  # misc-const-correctness src/libs/services/auth/impl/AuthTokenService.cpp
+818e6db98af54333 x1  # misc-const-correctness src/libs/services/auth/impl/AuthTokenService.cpp
 d57cc1b5e119db8c x1  # misc-const-correctness src/libs/services/auth/impl/AuthTokenService.cpp
 2e661461a0e1afeb x1  # misc-const-correctness src/libs/services/auth/impl/AuthTokenService.cpp
+b1c5903fb09908a9 x1  # misc-const-correctness src/libs/services/auth/impl/AuthTokenService.cpp
+641fead7a74d05b6 x1  # misc-const-correctness src/libs/services/auth/impl/AuthTokenService.cpp
+1432b9b11b51b0c2 x1  # misc-const-correctness src/libs/services/auth/impl/LoginThrottler.cpp
+71f90a39c76ebc29 x1  # misc-const-correctness src/libs/services/auth/impl/LoginThrottler.cpp
 968aeac3e111a2a9 x1  # misc-const-correctness src/libs/services/auth/impl/PasswordServiceBase.cpp
 e666248693c43fd2 x1  # misc-const-correctness src/libs/services/auth/impl/PasswordServiceBase.cpp
+7b75b29860a5ffbb x1  # misc-const-correctness src/libs/services/auth/impl/internal/InternalPasswordService.cpp
 b1c6f0e3884dcc74 x1  # misc-const-correctness src/libs/services/auth/impl/internal/InternalPasswordService.cpp
-7907497f7dddf5b9 x1  # misc-const-correctness src/libs/services/auth/impl/musicmanagement/UserSynchronizer.cpp
-4dc1357fd1dd2093 x1  # misc-const-correctness src/libs/services/feedback/impl/listenbrainz/FeedbacksSynchronizer.cpp
+3c1d0b5183f3f209 x2  # misc-const-correctness src/libs/services/auth/impl/internal/InternalPasswordService.cpp
+6513090e5f3da801 x1  # misc-const-correctness src/libs/services/auth/impl/musicmanagement/UserSynchronizer.cpp
+6cca125ba257db3a x1  # misc-const-correctness src/libs/services/auth/impl/musicmanagement/UserSynchronizer.cpp
+42f5480cfed273b7 x5  # misc-const-correctness src/libs/services/feedback/impl/FeedbackService.cpp
+97772462606e886b x2  # misc-const-correctness src/libs/services/feedback/impl/internal/InternalBackend.cpp
+84d055965b5fd6a8 x1  # misc-const-correctness src/libs/services/feedback/impl/listenbrainz/FeedbacksSynchronizer.cpp
+9041b8635a0ee447 x3  # misc-const-correctness src/libs/services/feedback/impl/listenbrainz/FeedbacksSynchronizer.cpp
 60d9b1b081782ab8 x2  # misc-const-correctness src/libs/services/feedback/impl/listenbrainz/FeedbacksSynchronizer.cpp
 76ee7a6cb5c6b742 x1  # misc-const-correctness src/libs/services/feedback/impl/listenbrainz/FeedbacksSynchronizer.cpp
-8c7c2629f596ffe9 x1  # misc-const-correctness src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
-fde73a3bb9162e12 x3  # misc-const-correctness src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
-cc3414c64e240b30 x1  # misc-const-correctness src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
-f1c4421bd8cc23e8 x1  # misc-const-correctness src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
-c2f00ab509135afe x1  # misc-const-correctness src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
-dd333cc5add94f6e x1  # misc-const-correctness src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
+d5a5727750f1205c x2  # misc-const-correctness src/libs/services/feedback/impl/listenbrainz/ListenBrainzBackend.cpp
+8663b9e027f97c94 x1  # misc-const-correctness src/libs/services/feedback/impl/listenbrainz/Utils.cpp
+c68008d2ccab2c46 x3  # misc-const-correctness src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
+4666f004345e7601 x3  # misc-const-correctness src/libs/services/feedback/impl/musicmanagement/MusicManagementBackend.cpp
 df0e7fe13b9291cd x13  # misc-const-correctness src/libs/services/jukebox/impl/JukeboxService.cpp
 2a7f05292954abfb x5  # misc-const-correctness src/libs/services/jukebox/impl/JukeboxService.cpp
 5cf1fda6a964c04a x1  # misc-const-correctness src/libs/services/jukebox/impl/JukeboxService.cpp
+7333c37c87f0a83e x1  # misc-const-correctness src/libs/services/jukebox/impl/JukeboxService.cpp
+6916a73c690b3a29 x3  # misc-const-correctness src/libs/services/mumaoutbox/impl/MumaOutboxRelay.cpp
+ec279e16d548a0c9 x5  # misc-const-correctness src/libs/services/mumaoutbox/impl/MumaOutboxRelay.cpp
+a4dc2c02bcbee16a x1  # misc-const-correctness src/libs/services/podcast/impl/PodcastParsing.cpp
 a4f2a9c2bcb987be x2  # misc-const-correctness src/libs/services/podcast/impl/PodcastParsing.cpp
 8ca0452a4336d56a x1  # misc-const-correctness src/libs/services/podcast/impl/PodcastParsing.cpp
+db2b51a243488b48 x4  # misc-const-correctness src/libs/services/podcast/impl/PodcastService.cpp
+e5df65224f0e0f1f x1  # misc-const-correctness src/libs/services/podcast/impl/PodcastService.cpp
+e8f9957849450107 x1  # misc-const-correctness src/libs/services/podcast/impl/PodcastService.cpp
 90f75c5101ace42a x1  # misc-const-correctness src/libs/services/podcast/impl/steps/CheckForMissingFilesStep.cpp
+fd00fba836ccc7f6 x2  # misc-const-correctness src/libs/services/podcast/impl/steps/CheckForMissingFilesStep.cpp
 ce1d99f172ee5332 x1  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadEpisodeArtworksStep.cpp
+8c7dda25a4f9f205 x2  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadEpisodeArtworksStep.cpp
 cc6bfbbf55377208 x2  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadEpisodeArtworksStep.cpp
+fd09c592e699104a x2  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadEpisodesStep.cpp
 0477e898f0684ad8 x1  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadEpisodesStep.cpp
 0d8868679bb7075a x2  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadEpisodesStep.cpp
 5210797a5c85ae1e x1  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadPodcastArtworksStep.cpp
+7c4523fad611c7fe x2  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadPodcastArtworksStep.cpp
 3e8c3911c4fa54ec x2  # misc-const-correctness src/libs/services/podcast/impl/steps/DownloadPodcastArtworksStep.cpp
 7f55e0c175cf9f13 x1  # misc-const-correctness src/libs/services/podcast/impl/steps/RefreshPodcastsStep.cpp
 dd01a4f491ed30cb x1  # misc-const-correctness src/libs/services/podcast/impl/steps/RefreshPodcastsStep.cpp
 44bff66c12b62a96 x1  # misc-const-correctness src/libs/services/podcast/impl/steps/RefreshPodcastsStep.cpp
+f74453603477a76d x2  # misc-const-correctness src/libs/services/podcast/impl/steps/RefreshPodcastsStep.cpp
 5b64f4bacc70e8d7 x1  # misc-const-correctness src/libs/services/podcast/impl/steps/RemoveEpisodesStep.cpp
+5adef324fb10b8a8 x1  # misc-const-correctness src/libs/services/podcast/impl/steps/RemoveEpisodesStep.cpp
 13ab838efb03441e x1  # misc-const-correctness src/libs/services/podcast/impl/steps/RemoveEpisodesStep.cpp
+07e0d7ab254e7477 x1  # misc-const-correctness src/libs/services/podcast/impl/steps/RemovePodcastsStep.cpp
+5430f18bc650b06a x1  # misc-const-correctness src/libs/services/recommendation/impl/PlaylistGeneratorService.cpp
+3674773fe836505f x1  # misc-const-correctness src/libs/services/recommendation/impl/RecommendationService.cpp
+f32c1d2cdc9b554d x4  # misc-const-correctness src/libs/services/recommendation/impl/clusters/ClustersEngine.cpp
+57a50df686a1c897 x1  # misc-const-correctness src/libs/services/recommendation/impl/clusters/ClustersEngine.cpp
+6eeb130af389f9f9 x1  # misc-const-correctness src/libs/services/recommendation/impl/clusters/ClustersEngine.cpp
+5a2414d82a13f5c1 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesDefs.cpp
 8e04fc87ad5a3828 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
+ceed9c29d85340d8 x7  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
 ffa8f350994c4478 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
 1eed4e6431d0bc3d x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
 e1273bfb70d01c60 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
+ae58b2394bde27ac x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
+3e0b97d9ab69c858 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
 996a8e5e26e458dd x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
 2488a2c1772fa623 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
 3fa2c4f95fa455d4 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngineCache.cpp
@@ -715,13 +890,24 @@ e1273bfb70d01c60 x1  # misc-const-correctness src/libs/services/recommendation/i
 3e60d2189f87ddd6 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngineCache.cpp
 ce972aac4440ff34 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngineCache.cpp
 6f8d5309d76a7fe1 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngineCache.cpp
+f67eb8aeeefa025d x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngineCache.cpp
+a73bbe1a9136dd80 x1  # misc-const-correctness src/libs/services/recommendation/impl/features/FeaturesEngineCache.cpp
+007c0ee5a6744d77 x1  # misc-const-correctness src/libs/services/recommendation/impl/playlist-constraints/ConsecutiveArtists.cpp
+9dc86cbb99cc46b5 x1  # misc-const-correctness src/libs/services/recommendation/impl/playlist-constraints/ConsecutiveReleases.cpp
+99819b882b7e2989 x2  # misc-const-correctness src/libs/services/scanner/impl/FileScanners.cpp
+0f8446fc9e134e21 x4  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
+f765b8caad41a2ff x1  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
 2e97929fc3129428 x3  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
 cacc69644769ffdf x1  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
 d7c6e2eb8a4de8c9 x1  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
 492dd5ff18b619c1 x5  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
 987408cff97529c8 x1  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
+82fa34b282a6194a x1  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
+4521dc9776193e7b x1  # misc-const-correctness src/libs/services/scanner/impl/ScannerServiceTraceLogger.cpp
 865a3f842dae2cba x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/ImageFileScanner.cpp
+cae600511781710f x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/ImageFileScanner.cpp
 e195f3a0755bf6bb x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/artistinfo/ArtistInfoFileScanner.cpp
+c0647820f0c0fc20 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/artistinfo/ArtistInfoFileScanner.cpp
 699cdbf5f1749eee x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/artistinfo/ArtistInfoFileScanner.cpp
 915c919c2d68e0e0 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/artistinfo/ArtistInfoParser.cpp
 dee6d7dd543f7c4c x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileInfoParserSet.cpp
@@ -729,6 +915,7 @@ dee6d7dd543f7c4c x1  # misc-const-correctness src/libs/services/scanner/impl/sca
 90015ad34c13e5c6 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 eee64af2ff567a0d x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 e5b2d51621def432 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
+6b5e9c271ef927f3 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 4396f2044c68bf7e x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 fd93ab85e46e7bb0 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 9659a753a7c7e98d x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
@@ -736,72 +923,139 @@ fd93ab85e46e7bb0 x1  # misc-const-correctness src/libs/services/scanner/impl/sca
 e7f70bbc39e5e6cf x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 e6a420947660212c x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 a561c703a8b83b71 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
+f894c9ea93b65282 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanner.cpp
+59b07bae2d60cc54 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 0fd098bd6f9b3fde x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 6da2dd9e8f37f5c3 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 7c8727f49ba3fc6a x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 56521196441d4393 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 53f988ad3acca8d1 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
+e4b5b61d588d0f1b x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 b4d9c643fd0ac231 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 a47229e355da8467 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 4971669c66400134 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/audiofile/Utils.cpp
 f9b1870a3284e0dd x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsFileScanner.cpp
+ae77eaf2de8c7196 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsFileScanner.cpp
 0d12d266eaa1c0e6 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
 6ab3655472dd6f52 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
 cc9447213727f752 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
 54d4ee70d5cd067d x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
 dd42314bb7586a76 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
 de71c9d898aa5667 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
+491db2af0a6678e2 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
 eaabb8121092bdff x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
 36fd537486fd22fa x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
+ea096e5faa570d83 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/lyrics/LyricsParser.cpp
 02bb673daa0d6640 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/playlist/PlayListFileScanner.cpp
+10caa909a21dc195 x1  # misc-const-correctness src/libs/services/scanner/impl/scanners/playlist/PlayListFileScanner.cpp
+7c59224e2dfee05d x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanScope.cpp
 2602f816dbba9104 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
 716f3350528b57c0 x2  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
 1865dab591f3d992 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
 0785a57500046630 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
 43a99260f59c9691 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
+51ca5a4e7e841256 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
+ff2a7087523c1f32 x5  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
+b28f2b3c1f9d16b0 x5  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
 5624e3a70590b147 x2  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
 481e46888284bf90 x2  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
 60543115a78d8e39 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateArtistImages.cpp
 4a0f7efd64f6ff0e x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateArtistImages.cpp
+02ca95d9d99212f9 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateArtistImages.cpp
+c2f909fedfdc77c8 x3  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateArtistImages.cpp
+4dcd1513f102c89d x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateArtistImages.cpp
+fd3b52f0f8f299f0 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateExternalLyrics.cpp
 71208ea65af0ae43 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateExternalLyrics.cpp
+52c5dbef96b13bc9 x2  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateExternalLyrics.cpp
 3f7207fecffeed85 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateExternalLyrics.cpp
+6e80fe8d6312089e x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateExternalLyrics.cpp
 303a9eefcdd06cef x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateMediumImages.cpp
 673d30be96c50fa7 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateMediumImages.cpp
+1e87f3d15265acbb x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateMediumImages.cpp
+63172bee57ad76a6 x3  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateMediumImages.cpp
+52da266af0f7ab4d x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateMediumImages.cpp
 19e411afd54ec824 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociatePlayListTracks.cpp
+829bdba2d83a0b6d x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociatePlayListTracks.cpp
+4c47faf00338eaa8 x3  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociatePlayListTracks.cpp
+800b2e98c4d3d442 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociatePlayListTracks.cpp
 fd19c903602aaec2 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateReleaseImages.cpp
+f2cc510e4e32a9f0 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateReleaseImages.cpp
+3e11101a7aa66512 x3  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateReleaseImages.cpp
+5558d798a1f636ad x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateReleaseImages.cpp
+ad27f78fad66095e x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateTrackImages.cpp
+1b146d5623073c69 x3  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateTrackImages.cpp
+914bfa4baa810cad x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepAssociateTrackImages.cpp
+14434dd67ef63b87 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepCheckForDuplicatedFiles.cpp
+fde90e23fe86a6b1 x2  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepCheckForRemovedFiles.cpp
+46ed1b045c68b04f x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepCheckForRemovedFiles.cpp
+7ad05cd6a447d10f x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepCheckForRemovedFiles.cpp
 4de2d238515eaab0 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepCheckForRemovedFiles.cpp
+4f48c03ee4fb7451 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepCheckForRemovedFiles.cpp
+98fb3dab07eb6acb x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepComputeClusterStats.cpp
+6c7fe6e1afda0663 x5  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepComputeClusterStats.cpp
+193937af9e1b58b3 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepRemoveOrphanedDbEntries.cpp
+dd76312d94fdd18a x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepRemoveOrphanedDbEntries.cpp
 91b98a8e815fcd5e x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepScanFiles.cpp
 fba31e4cced8b801 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepScanFiles.cpp
+09c2615ccedaca78 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepScanFiles.cpp
+fb32c22ad73c47bd x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepScanFiles.cpp
+b1cb1fbf910cd5a4 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepUpdateLibraryFields.cpp
+06e847ba81e5b6be x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepUpdateLibraryFields.cpp
 9cbcbc9bf7454d15 x1  # misc-const-correctness src/libs/services/scanner/impl/steps/ScanStepUpdateLibraryFields.cpp
 767243a99d13ed9b x1  # misc-const-correctness src/libs/services/scrobbling/impl/ScrobblingService.cpp
+d8b9f50c54f8262d x12  # misc-const-correctness src/libs/services/scrobbling/impl/ScrobblingService.cpp
 298b9d99fa40d440 x1  # misc-const-correctness src/libs/services/scrobbling/impl/ScrobblingService.cpp
+7955f5880a7c74fb x1  # misc-const-correctness src/libs/services/scrobbling/impl/internal/InternalBackend.cpp
+7bebda981662a416 x1  # misc-const-correctness src/libs/services/scrobbling/impl/listenbrainz/ListenBrainzBackend.cpp
 37e3809db6ca86bc x1  # misc-const-correctness src/libs/services/scrobbling/impl/listenbrainz/ListensParser.cpp
+dd7feab0c1c892f8 x4  # misc-const-correctness src/libs/services/scrobbling/impl/listenbrainz/ListensSynchronizer.cpp
 f8330f9a583493de x1  # misc-const-correctness src/libs/services/scrobbling/impl/listenbrainz/ListensSynchronizer.cpp
 7c54d88caaf2f09e x1  # misc-const-correctness src/libs/services/scrobbling/impl/listenbrainz/ListensSynchronizer.cpp
 85f49c6cd2d42c86 x1  # misc-const-correctness src/libs/services/scrobbling/impl/listenbrainz/ListensSynchronizer.cpp
 f636069f5d9ed1e8 x1  # misc-const-correctness src/libs/services/scrobbling/impl/listenbrainz/ListensSynchronizer.cpp
+df92518008b0b891 x1  # misc-const-correctness src/libs/services/scrobbling/impl/listenbrainz/Utils.cpp
+e4df283b8dc8fe7d x1  # misc-const-correctness src/libs/services/scrobbling/impl/musicmanagement/MusicManagementBackend.cpp
 b110149a40f2047b x1  # misc-const-correctness src/libs/services/scrobbling/impl/musicmanagement/MusicManagementBackend.cpp
-c6b8e0956f5f7eb5 x1  # misc-const-correctness src/libs/services/scrobbling/impl/musicmanagement/MusicManagementBackend.cpp
+8e7c0b769f531e1f x1  # misc-const-correctness src/libs/services/scrobbling/impl/musicmanagement/MusicManagementBackend.cpp
+2452438bf827c59f x1  # misc-const-correctness src/libs/som/impl/DataNormalizer.cpp
 4c2190015533d486 x1  # misc-const-correctness src/libs/som/impl/Network.cpp
+030ae3cbb42f5856 x1  # misc-const-correctness src/libs/som/impl/Network.cpp
 d37d119a9bbe1783 x1  # misc-const-correctness src/libs/som/impl/Network.cpp
+a4970a1e681a35ad x1  # misc-const-correctness src/libs/som/impl/Network.cpp
 7d69d79d15f64722 x1  # misc-const-correctness src/libs/som/impl/Network.cpp
+b7a11c60cebed216 x2  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
 e92540527db8a839 x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
+324efa676e9a0836 x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
+2c92220c456d3cbe x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
+ea801a3b10284c70 x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
 e309b7eaea18bbca x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
 e614d682623757a8 x3  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
+90b0bd853e9a37c0 x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
+4e5aa79a483940e0 x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
 326751346dece11c x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResource.cpp
 eec8fd476e3e18a1 x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResponse.cpp
 e625150f64a60bad x1  # misc-const-correctness src/libs/subsonic/impl/SubsonicResponse.cpp
 a32437b1f95ffdef x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+dcc3aa080aeabe61 x7  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+f2b4501281094a6b x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+32547ac263c8ccc7 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
 64ff16d3155ca782 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+43c273bb6d0cdb43 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+f961f08cee34a5a8 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
 86eb99a94476b6b1 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
 842fb8e4dcf458cf x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
 0b071b04970c2c80 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
 2c73fc87da1339a5 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
 5f65a93f2f4abc3f x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+2670c6c180ec6e33 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+78b593d55b03f1d4 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/AlbumSongLists.cpp
+0c0a65d6442b8c71 x3  # misc-const-correctness src/libs/subsonic/impl/endpoints/Bookmarks.cpp
 c9e6ed41ac0ab743 x3  # misc-const-correctness src/libs/subsonic/impl/endpoints/Bookmarks.cpp
 328eb60ee5040732 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Bookmarks.cpp
+4bb625f4c3e0c897 x4  # misc-const-correctness src/libs/subsonic/impl/endpoints/Bookmarks.cpp
 0f637078590921a8 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Bookmarks.cpp
 6f456c8e530c6ee0 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
+cb743bf411191969 x27  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 aae66a7716877c92 x4  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 faf66c53b8a4ede8 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 4fc62d4329fb4323 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
@@ -811,60 +1065,113 @@ faac9f5434dc82b0 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/B
 b2435b412a878913 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 8467fe925fac69d7 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 4a9d1da9e98400a8 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
+71eab26cfbb3d299 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 4771ea4e6a665fc6 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 afaad01dc59cb701 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 bf4ea30c8ce2f91a x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 f7c22a020d689628 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
 7c1513a36564f900 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Browsing.cpp
+b5dfc1dae18ce6ca x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/Jukebox.cpp
+a0b2c702160c27d1 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Jukebox.cpp
+cbcc9312f8350932 x10  # misc-const-correctness src/libs/subsonic/impl/endpoints/Jukebox.cpp
+3f955bb343bc2973 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Jukebox.cpp
+5c4856122e5e875c x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaAnnotation.cpp
+70bbb2ef313bafb6 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaAnnotation.cpp
+de71360b0219c466 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaLibraryScanning.cpp
+2a20656d47f53c61 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaLibraryScanning.cpp
+4a06408475127e6d x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaLibraryScanning.cpp
+f114c0ae9057e2fa x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaLibraryScanning.cpp
 fe38027954e74ef2 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaLibraryScanning.cpp
+8cd3a6c680a41da1 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaLibraryScanning.cpp
+89fb2d3b4e6650a4 x4  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
 6b93e65c4ade5701 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
 6a2e32ab5f12463e x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
 f29719588d3f3588 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
+902034963189d5c4 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
 dc6dac12dd3da425 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
 3620f78d28685f74 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
 a6931bcd15e843bf x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
+49dff637b78cf758 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Memories.cpp
+3146a92d56b8aa8b x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Memories.cpp
+f90b61053699d39c x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
 1b13c79c65462dc4 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
 b39a2787a372c46c x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
+398be481061ea49b x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
 ab38b534b28337a9 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
+8af6d89d7892be3e x3  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
 9379372d4a004277 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
 dcc090f3f2f81690 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
 d65554be8223627d x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
 1b201ff7e4e91215 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Playlists.cpp
+bf01e9102bfb3c69 x3  # misc-const-correctness src/libs/subsonic/impl/endpoints/Podcast.cpp
+e8fc29843b58a341 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Podcast.cpp
 6c71cac04609f64c x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Podcast.cpp
+c97d3d2ee0da68f2 x5  # misc-const-correctness src/libs/subsonic/impl/endpoints/Podcast.cpp
+d2bd0bf8cc8b5eee x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Searching.cpp
+5728d34933bf47c3 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Searching.cpp
+314f9d26ffa72cd7 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Searching.cpp
+b4cd74e29254460c x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Searching.cpp
+41f2b683afd2be14 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Searching.cpp
+12e78a5bb9548a44 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/SongsByPath.cpp
+5d95b558dfcd8e7e x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
 a8510bd8f96eb351 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
-57f823e5954d14ac x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
-cec8a82ec084b417 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
-dbe64d183527f669 x3  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
-4a650aff6ffee96e x3  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+fd31a9fabbfbfcf8 x4  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+fa4f9ee5a01246a9 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
 76c8ceef4e3250ce x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
-9416e2c508c1924c x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+e9211922532633d5 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+e9c9d5c523aeeef5 x4  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+77b42d8a04762cca x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+651b453b49419034 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+c5f28c276498eb47 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+b08a091193db895e x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Spotify.cpp
+a52b42c48908f3cd x3  # misc-const-correctness src/libs/subsonic/impl/endpoints/System.cpp
+567d3127da581cd0 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Transcoding.cpp
 2e29a08f95cc9c8a x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/Transcoding.cpp
+e7f21cc5b5e1dbfe x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
+0f9b9042b41092c0 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
 789abc752ad98765 x4  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
+cacdab8f18e06bd1 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
 c05ef565a5ecece2 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
 ac17cd32bef3f975 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
-0f9b9042b41092c0 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
+92acfa5f2bb57df3 x4  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
 41b1abeaf2cd5a37 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/UserManagement.cpp
+6045e9906057e99b x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/transcoding/AudioFileInfo.cpp
 4e36edd3776eb7d9 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/transcoding/AudioFileInfo.cpp
 3030b09cbb539bb5 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/transcoding/TranscodeDecision.cpp
 b77f8eb6e9ee8419 x2  # misc-const-correctness src/libs/subsonic/impl/endpoints/transcoding/TranscodeDecisionTracker.cpp
+84ff60aea7c31968 x1  # misc-const-correctness src/libs/subsonic/impl/endpoints/transcoding/TranscodeDecisionTracker.cpp
 0da3607a9cb912f4 x1  # misc-const-correctness src/libs/subsonic/impl/payloads/ClientInfo.cpp
+24bdb225e510612a x1  # misc-const-correctness src/libs/subsonic/impl/payloads/ClientInfo.cpp
 095b254f51c9dfcf x1  # misc-const-correctness src/libs/subsonic/impl/responses/Album.cpp
+23944c5b73884653 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Album.cpp
 cf773a20d024b384 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Album.cpp
+172096270bd2e045 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Album.cpp
+642a18593016c84a x1  # misc-const-correctness src/libs/subsonic/impl/responses/AlbumInfo.cpp
 d237fab3e4d6fd87 x2  # misc-const-correctness src/libs/subsonic/impl/responses/Artist.cpp
 a8ef61aa2bd38cc0 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Artist.cpp
 ed11aaa5025226c4 x1  # misc-const-correctness src/libs/subsonic/impl/responses/DiscTitle.cpp
+03c619602773f665 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Genre.cpp
+c2274f4f00dcb611 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Lyrics.cpp
+d4605f886217e92c x1  # misc-const-correctness src/libs/subsonic/impl/responses/Lyrics.cpp
+88db61a93169e6a7 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Lyrics.cpp
+e34208f212a99d19 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Playlist.cpp
 cefd9b8174642a93 x1  # misc-const-correctness src/libs/subsonic/impl/responses/Playlist.cpp
 18427e864f9cee0e x2  # misc-const-correctness src/libs/subsonic/impl/responses/Podcast.cpp
+b4c4378b49bcb28d x1  # misc-const-correctness src/libs/subsonic/impl/responses/Song.cpp
 4edb80be3a8abc2c x1  # misc-const-correctness src/libs/subsonic/impl/responses/Song.cpp
+404649d4e46a0eac x1  # misc-const-correctness src/libs/subsonic/impl/responses/Song.cpp
+bb32dd7653c0d84d x1  # misc-const-correctness src/libs/subsonic/impl/responses/Song.cpp
 568112e49d4fa4ea x1  # misc-const-correctness src/libs/subsonic/impl/responses/User.cpp
 ef07ad6f61343821 x1  # misc-const-correctness src/lms/main.cpp
 4db41bfe2533ae32 x1  # misc-const-correctness src/lms/main.cpp
+99ca317d7a62bcc4 x1  # misc-const-correctness src/lms/main.cpp
 7718707264ee10c9 x1  # misc-const-correctness src/lms/main.cpp
 42cb9979bfe2ea2f x1  # misc-const-correctness src/lms/main.cpp
 856da54ddcac6527 x1  # misc-const-correctness src/lms/main.cpp
 893104407e8d7f1f x1  # misc-const-correctness src/lms/main.cpp
 77dda02157ab18e8 x1  # misc-const-correctness src/lms/main.cpp
 b59505410bff4af9 x1  # misc-const-correctness src/lms/main.cpp
+e443781910bcf278 x1  # misc-const-correctness src/lms/main.cpp
 b9e616b646eae37a x1  # misc-const-correctness src/lms/main.cpp
 59bd89f0c0cbf6a2 x1  # misc-const-correctness src/lms/main.cpp
 53e001c3db8f9170 x1  # misc-const-correctness src/lms/main.cpp
@@ -886,70 +1193,155 @@ ffc5489cf5fbd28a x1  # misc-const-correctness src/lms/main.cpp
 ab9b93089fc85cf5 x1  # misc-const-correctness src/lms/main.cpp
 18e91f31c25bdbda x1  # misc-const-correctness src/lms/main.cpp
 a89e5e75e4e7cee0 x1  # misc-const-correctness src/lms/main.cpp
+6ea75b6451aec6f5 x1  # misc-const-correctness src/lms/ui/Auth.cpp
+df3a7e83e064ec7d x1  # misc-const-correctness src/lms/ui/Auth.cpp
+ae1190c03ba0124e x1  # misc-const-correctness src/lms/ui/Auth.cpp
+25fa4303bac72253 x1  # misc-const-correctness src/lms/ui/Auth.cpp
 691536c26f671ff7 x1  # misc-const-correctness src/lms/ui/Auth.cpp
 a16ce8ddec6f5d5c x1  # misc-const-correctness src/lms/ui/LmsApplication.cpp
+50faffec0fa05d46 x2  # misc-const-correctness src/lms/ui/LmsApplication.cpp
 533d355946544b73 x2  # misc-const-correctness src/lms/ui/LmsApplicationManager.cpp
 59f6463983692a69 x1  # misc-const-correctness src/lms/ui/MediaPlayer.cpp
+b258416ea20a79c8 x1  # misc-const-correctness src/lms/ui/MediaPlayer.cpp
+ed3585fd1dda0a31 x7  # misc-const-correctness src/lms/ui/PlayQueue.cpp
+ef7e7a4b69e8e065 x9  # misc-const-correctness src/lms/ui/PlayQueue.cpp
 c9a1e1aa3bf0d4bf x1  # misc-const-correctness src/lms/ui/PlayQueue.cpp
 75b9b26af19ba317 x2  # misc-const-correctness src/lms/ui/PlayQueue.cpp
 61094cbcaf171eb6 x1  # misc-const-correctness src/lms/ui/PlayQueue.cpp
 c183c401f4aa54b5 x1  # misc-const-correctness src/lms/ui/PlayQueue.cpp
+c949c88bf159b167 x1  # misc-const-correctness src/lms/ui/PlayQueue.cpp
+dec5bd009c6e6d16 x1  # misc-const-correctness src/lms/ui/PlayQueue.cpp
 87b6e79a766a218a x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
 61deb9a6ab91f40d x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
+dd9b081e76bc6097 x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
+5c7f2f2703940da1 x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
 83d2439a16ac86c2 x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
 0a1daa9c0f49c28e x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
+7bdabe34f6f8c47d x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
 392606f6c5fe76b6 x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
+376d11ee5b7615c3 x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
+b8c27d788e0ede9c x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
+ceae588fd009d4e6 x1  # misc-const-correctness src/lms/ui/SettingsView.cpp
+71c89c7d1f2fecd2 x2  # misc-const-correctness src/lms/ui/State.cpp
 a680f8d3718e85fd x1  # misc-const-correctness src/lms/ui/State.cpp
+69143ab924a4b43e x1  # misc-const-correctness src/lms/ui/State.cpp
+76a45d104937c0fd x1  # misc-const-correctness src/lms/ui/Utils.cpp
+52d03d561df5b4a5 x1  # misc-const-correctness src/lms/ui/Utils.cpp
 431ea4e9ac193b38 x1  # misc-const-correctness src/lms/ui/Utils.cpp
 77557562b7d40899 x1  # misc-const-correctness src/lms/ui/Utils.cpp
+2a22a3e64f7c8ed8 x1  # misc-const-correctness src/lms/ui/Utils.cpp
 4946d1cf35da70c7 x2  # misc-const-correctness src/lms/ui/Utils.cpp
+00afac3548a8b5f9 x1  # misc-const-correctness src/lms/ui/Utils.cpp
 c2e3d0af923c0a96 x2  # misc-const-correctness src/lms/ui/Utils.cpp
+c86d7a5e94fce80c x1  # misc-const-correctness src/lms/ui/Utils.cpp
+1a2b0bfd3fbbe56d x1  # misc-const-correctness src/lms/ui/Utils.cpp
+24f353fe0dd12f7e x1  # misc-const-correctness src/lms/ui/admin/InitWizardView.cpp
+8a37b0303dd3f589 x1  # misc-const-correctness src/lms/ui/admin/InitWizardView.cpp
+4dff44c3305edbaa x2  # misc-const-correctness src/lms/ui/admin/MediaLibrariesView.cpp
+c8f4214887b2a400 x1  # misc-const-correctness src/lms/ui/admin/MediaLibrariesView.cpp
 eda4712a1a4e9a64 x1  # misc-const-correctness src/lms/ui/admin/MediaLibrariesView.cpp
+af671a2190c3ad44 x3  # misc-const-correctness src/lms/ui/admin/MediaLibraryModal.cpp
 8952316168e78b8c x1  # misc-const-correctness src/lms/ui/admin/MediaLibraryModal.cpp
+fc23ac9d1506fd34 x1  # misc-const-correctness src/lms/ui/admin/MediaLibraryModal.cpp
 b646477bb6159f46 x1  # misc-const-correctness src/lms/ui/admin/MediaLibraryModal.cpp
 6aea4969a392496c x1  # misc-const-correctness src/lms/ui/admin/MediaLibraryModal.cpp
+b2a0377c7c677ecd x1  # misc-const-correctness src/lms/ui/admin/MediaLibraryModal.cpp
 8e835a7121362f33 x1  # misc-const-correctness src/lms/ui/admin/MediaLibraryModal.cpp
 c963e57c55e06168 x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
+ddce247aa8d29149 x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
+9217ac9fbabefa6c x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
 927b124624629607 x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
 698c01fa9aff261e x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
+f3c413f80e1c4dd3 x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
 056e381aa64e512e x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
 3e8a1c3cd2336f5f x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
+696dd0d15b53d6d4 x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
+8a74c2e933b1ac41 x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
+4040482783114488 x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
+5be34d32ca2e5557 x1  # misc-const-correctness src/lms/ui/admin/ScanSettingsView.cpp
+256240e904ac62fd x1  # misc-const-correctness src/lms/ui/admin/ScannerController.cpp
 676c4f1e88ca3c2a x1  # misc-const-correctness src/lms/ui/admin/ScannerController.cpp
 f963a68952c0c592 x1  # misc-const-correctness src/lms/ui/admin/ScannerController.cpp
 d3096461c0b39326 x1  # misc-const-correctness src/lms/ui/admin/ScannerController.cpp
+fc64007d3926bcdb x1  # misc-const-correctness src/lms/ui/admin/ScannerController.cpp
+845d9ddfb4104d67 x1  # misc-const-correctness src/lms/ui/admin/ScannerReportResource.cpp
+ba2ab6067b0032bc x1  # misc-const-correctness src/lms/ui/admin/ScannerReportResource.cpp
+d8b003e428a6f140 x1  # misc-const-correctness src/lms/ui/admin/UserView.cpp
 2483efdff0322319 x1  # misc-const-correctness src/lms/ui/admin/UserView.cpp
+508e5c6f6ebd954d x6  # misc-const-correctness src/lms/ui/admin/UserView.cpp
+43a84b21600913f5 x1  # misc-const-correctness src/lms/ui/admin/UserView.cpp
+ef677f63d18ef535 x1  # misc-const-correctness src/lms/ui/admin/UsersView.cpp
+924eb0e367d1f65e x1  # misc-const-correctness src/lms/ui/admin/UsersView.cpp
+0d2df69595106234 x1  # misc-const-correctness src/lms/ui/admin/debug/Database.cpp
+f5d6921037a31e1d x1  # misc-const-correctness src/lms/ui/admin/debug/Tracing.cpp
 db1d8e93ea82be17 x1  # misc-const-correctness src/lms/ui/common/Template.cpp
+9d5f9eb65e559c73 x4  # misc-const-correctness src/lms/ui/explore/ArtistCollector.cpp
+c4473a0460aea7cf x5  # misc-const-correctness src/lms/ui/explore/ArtistView.cpp
+bfda43fd416bb6c3 x1  # misc-const-correctness src/lms/ui/explore/ArtistView.cpp
 6e66d4b337d7739b x1  # misc-const-correctness src/lms/ui/explore/ArtistView.cpp
+001bd9eb78a8014f x1  # misc-const-correctness src/lms/ui/explore/ArtistView.cpp
+27b7ff44b009e456 x1  # misc-const-correctness src/lms/ui/explore/ArtistView.cpp
 297df1f71ee860d9 x1  # misc-const-correctness src/lms/ui/explore/ArtistsView.cpp
+81048649b3d83031 x1  # misc-const-correctness src/lms/ui/explore/ArtistsView.cpp
+07286a9c1e7498c0 x5  # misc-const-correctness src/lms/ui/explore/Filters.cpp
+f3c798e13b02a912 x5  # misc-const-correctness src/lms/ui/explore/PlayQueueController.cpp
 8c446b656b2e6bd0 x1  # misc-const-correctness src/lms/ui/explore/PlayQueueController.cpp
+d689d570cabe4934 x1  # misc-const-correctness src/lms/ui/explore/PlayQueueController.cpp
+207458bd56a23b46 x5  # misc-const-correctness src/lms/ui/explore/ReleaseCollector.cpp
 60968036c4643caa x1  # misc-const-correctness src/lms/ui/explore/ReleaseHelpers.cpp
 e711c62c0feecd34 x1  # misc-const-correctness src/lms/ui/explore/ReleaseHelpers.cpp
 1cd643c11056292c x1  # misc-const-correctness src/lms/ui/explore/ReleaseHelpers.cpp
+ce3999989318d7bf x3  # misc-const-correctness src/lms/ui/explore/ReleaseView.cpp
 ca3bee0948950111 x1  # misc-const-correctness src/lms/ui/explore/ReleaseView.cpp
+644c3eb712b6cf7f x1  # misc-const-correctness src/lms/ui/explore/ReleaseView.cpp
 ccf74437a419ae98 x1  # misc-const-correctness src/lms/ui/explore/ReleaseView.cpp
 78f6e6c11cf3548f x1  # misc-const-correctness src/lms/ui/explore/ReleaseView.cpp
 62fc4c194b5bd636 x1  # misc-const-correctness src/lms/ui/explore/ReleaseView.cpp
 9f5c5f3a0f796c4a x1  # misc-const-correctness src/lms/ui/explore/ReleaseView.cpp
 595fcc18712b189d x1  # misc-const-correctness src/lms/ui/explore/ReleaseView.cpp
+15c481fadb600798 x1  # misc-const-correctness src/lms/ui/explore/ReleasesView.cpp
+af0d95e98b3a7648 x1  # misc-const-correctness src/lms/ui/explore/TrackArtistTypeSelector.cpp
+9f2c156befe2fad0 x5  # misc-const-correctness src/lms/ui/explore/TrackCollector.cpp
+2bcf059799135f0d x2  # misc-const-correctness src/lms/ui/explore/TrackListHelpers.cpp
 601e1323bd879c8b x1  # misc-const-correctness src/lms/ui/explore/TrackListHelpers.cpp
 7f711c7970d0692a x1  # misc-const-correctness src/lms/ui/explore/TrackListHelpers.cpp
+aa74677b38ad6701 x1  # misc-const-correctness src/lms/ui/explore/TrackListHelpers.cpp
 f5e5472b3eba21c7 x1  # misc-const-correctness src/lms/ui/explore/TrackListHelpers.cpp
 99c4b4b71fca4411 x1  # misc-const-correctness src/lms/ui/explore/TrackListHelpers.cpp
+7ab0ee6d6e9629e0 x2  # misc-const-correctness src/lms/ui/explore/TrackListView.cpp
+6fa7576e89152b62 x1  # misc-const-correctness src/lms/ui/explore/TrackListView.cpp
+908147e0cf461c80 x1  # misc-const-correctness src/lms/ui/explore/TrackListsView.cpp
+b5cd9c107f2f1ae8 x1  # misc-const-correctness src/lms/ui/explore/TrackListsView.cpp
+b4f6f7ff9e4de262 x1  # misc-const-correctness src/lms/ui/explore/TracksView.cpp
+2cb263a8f4cf8934 x1  # misc-const-correctness src/lms/ui/resource/AudioFileResource.cpp
+18f2fef79df2a358 x1  # misc-const-correctness src/lms/ui/resource/AudioFileResource.cpp
 bb11e59a0389585d x1  # misc-const-correctness src/lms/ui/resource/AudioTranscodingResource.cpp
+c4966c5bb5f6c84c x1  # misc-const-correctness src/lms/ui/resource/AudioTranscodingResource.cpp
+125edb8ec456bcf5 x1  # misc-const-correctness src/lms/ui/resource/DownloadResource.cpp
+5667993ff5d09a6e x1  # misc-const-correctness src/lms/ui/resource/DownloadResource.cpp
+c26ced84b8f8f4bf x8  # misc-const-correctness src/lms/ui/resource/DownloadResource.cpp
 68d5335f1b022b86 x1  # misc-const-correctness src/lms/ui/resource/DownloadResource.cpp
 d3f1af4e51ba5642 x1  # misc-const-correctness src/lms/ui/resource/DownloadResource.cpp
+d63571e131356100 x1  # misc-const-correctness src/lms/ui/resource/DownloadResource.cpp
 10a4b206e80676b0 x1  # misc-const-correctness src/lms/ui/resource/DownloadResource.cpp
 85c92e8e6938db9d x1  # misc-const-correctness src/tools/audioinfo/LmsAudioInfo.cpp
+c458ef18ad0f9fcc x1  # misc-const-correctness src/tools/audioinfo/LmsAudioInfo.cpp
 8dc381a1b4a13951 x1  # misc-const-correctness src/tools/audioinfo/LmsAudioInfo.cpp
 7ef13d47cedd7264 x1  # misc-const-correctness src/tools/audioplay/LmsAudioPlay.cpp
 cc1ca8f79b8f8eaa x1  # misc-const-correctness src/tools/audioplay/LmsAudioPlay.cpp
 9895cdbf4a2f5625 x1  # misc-const-correctness src/tools/db-generator/LmsDbGenerator.cpp
 70fc75be2734ca09 x1  # misc-const-correctness src/tools/db-generator/LmsDbGenerator.cpp
+cbf058ee0fc71551 x2  # misc-const-correctness src/tools/db-generator/LmsDbGenerator.cpp
 1c39746308904c1a x1  # misc-const-correctness src/tools/db-generator/LmsDbGenerator.cpp
 875df297363f5251 x1  # misc-const-correctness src/tools/db-generator/LmsDbGenerator.cpp
+90983e5d4a55213d x3  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
+cc577cc984419dd0 x6  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
+558a41d677d73943 x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
 e16ff110a7585f9d x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
+a65177c439fca96b x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
 48d540be85aa9d55 x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
 d708c631c5928d2e x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
+fa8d64704ec046e3 x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
 ba709b8723fbd0ec x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
 d727115f25d06356 x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
 faa13a2ba9e1d070 x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
@@ -957,7 +1349,6 @@ faa13a2ba9e1d070 x1  # misc-const-correctness src/tools/recommendation/LmsRecomm
 9b135e9fa5130e8a x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
 6b61051023393d7b x1  # misc-const-correctness src/tools/recommendation/LmsRecommendation.cpp
 
-44b985e50c9f0056 x1  # misc-const-correctness src/libs/services/scanner/impl/ScannerService.cpp
 # --- misc-override-with-different-visibility ---
 # Accepted wholesale on 2026-09-02 with the alpine 3.21 -> 3.24 bump of the tidy image
 # (LLVM 19.1 -> 22.1): this check did not exist in the old release, so every entry is
@@ -1192,6 +1583,16 @@ be6bf07bb1cf149a x15  # performance-avoid-endl src/tools/recommendation/LmsRecom
 d800b6e4ba25f929 x1  # performance-enum-size src/lms/ui/PlayQueue.cpp
 5a0aed314826ca6f x1  # performance-enum-size src/lms/ui/explore/Explore.cpp
 
+# --- performance-faster-string-find ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# A one-character append: speed only, the result is the same.
+108d7a7d9e9876ec x3  # performance-faster-string-find src/libs/core/impl/String.cpp
+c59e97f1d9b31aff x3  # performance-faster-string-find src/libs/database/impl/SqlQuery.cpp
+108b40efdccf88aa x3  # performance-faster-string-find src/libs/subsonic/impl/ParameterParsing.cpp
+9ad2596630bed112 x1  # performance-faster-string-find src/libs/subsonic/impl/responses/Lyrics.cpp
+6cc0b9c3b1517eef x1  # performance-faster-string-find src/libs/subsonic/impl/responses/User.cpp
+
 # --- performance-for-range-copy ---
 # NOT YET AUDITED.
 75206d4da7a3b04d x2  # performance-for-range-copy src/libs/database/impl/objects/Track.cpp
@@ -1213,6 +1614,20 @@ cb783087eaa9a74e x1  # performance-inefficient-vector-operation src/libs/databas
 c8905d11d73164c4 x3  # performance-move-const-arg src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
 ea855aaff2f33a56 x1  # performance-move-const-arg src/libs/subsonic/impl/responses/Lyrics.cpp
 f9aa82e0fbbdfcbf x1  # performance-move-const-arg src/lms/ui/LmsApplication.cpp
+
+# --- performance-no-automatic-move ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# One extra copy of a parsed parameter.
+f59d2cac2b9c419e x1  # performance-no-automatic-move src/libs/subsonic/impl/endpoints/Memories.cpp
+
+# --- performance-string-view-conversions ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# One extra copy of a short string, mostly in migrations that run once.
+2ba16862bf6f81e2 x3  # performance-string-view-conversions src/libs/database/impl/Migration.cpp
+82afadb2a6b729fd x5  # performance-string-view-conversions src/libs/database/impl/Session.cpp
+0285ac786d706af0 x1  # performance-string-view-conversions src/libs/subsonic/impl/responses/User.cpp
 
 # --- performance-unnecessary-copy-initialization ---
 # NOT YET AUDITED.
@@ -1299,6 +1714,7 @@ cecc952fd2d511e6 x1  # readability-container-size-empty src/libs/subsonic/impl/e
 
 # --- readability-else-after-return ---
 # NOT YET AUDITED.
+e7184dd04015270d x1  # readability-else-after-return src/libs/core/impl/ChildProcess.cpp
 1daa0ad462e2a83e x1  # readability-else-after-return src/libs/core/impl/String.cpp
 71096f8c860414cb x1  # readability-else-after-return src/libs/database/impl/Session.cpp
 9985e0325c6d1c89 x1  # readability-else-after-return src/libs/database/impl/SqlQuery.cpp
@@ -1330,7 +1746,6 @@ e4de389a65e4ab86 x1  # readability-function-cognitive-complexity src/libs/audio/
 a4390b32b458b503 x1  # readability-function-cognitive-complexity src/libs/database/impl/objects/Track.cpp
 2c2f9352a0db898f x1  # readability-function-cognitive-complexity src/libs/database/impl/objects/Track.cpp
 ad508a8aa0677d44 x1  # readability-function-cognitive-complexity src/libs/muma/MumaResource.cpp
-cd4433a7061d7d91 x1  # readability-function-cognitive-complexity src/libs/services/auth/impl/musicmanagement/UserSynchronizer.cpp
 59b580e571f02a09 x1  # readability-function-cognitive-complexity src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 9975d243f4e1940a x1  # readability-function-cognitive-complexity src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 68987b0e1762dfb8 x1  # readability-function-cognitive-complexity src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
@@ -1343,7 +1758,6 @@ bfd446edece68608 x1  # readability-function-cognitive-complexity src/libs/subson
 808fcc25f07ed4ab x1  # readability-function-cognitive-complexity src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
 00f863f1de497ed6 x1  # readability-function-cognitive-complexity src/libs/subsonic/impl/endpoints/Memories.cpp
 885957f63f1466ba x1  # readability-function-cognitive-complexity src/libs/subsonic/impl/endpoints/Spotify.cpp
-4bdb655c9b0d137a x1  # readability-function-cognitive-complexity src/libs/subsonic/impl/endpoints/UserManagement.cpp
 5cbd56500a6526aa x1  # readability-function-cognitive-complexity src/libs/subsonic/impl/endpoints/transcoding/TranscodeDecision.cpp
 7f665e105ccce601 x1  # readability-function-cognitive-complexity src/libs/subsonic/impl/payloads/ClientInfo.cpp
 b9872a2aa1553ad5 x1  # readability-function-cognitive-complexity src/libs/subsonic/impl/responses/Album.cpp
@@ -1394,7 +1808,7 @@ e636b0e0e0f0fc0e x3  # readability-inconsistent-declaration-parameter-name src/l
 b0535d487559e020 x3  # readability-inconsistent-ifelse-braces src/libs/core/impl/FileResourceHandler.cpp
 802a2ac572898bce x2  # readability-inconsistent-ifelse-braces src/libs/core/impl/String.cpp
 5c926a5dd1e2dc47 x3  # readability-inconsistent-ifelse-braces src/libs/database/impl/objects/Track.cpp
-21e0da36fec21953 x3  # readability-inconsistent-ifelse-braces src/libs/muma/MumaResource.cpp
+21e0da36fec21953 x2  # readability-inconsistent-ifelse-braces src/libs/muma/MumaResource.cpp
 baaed217f1a237eb x1  # readability-inconsistent-ifelse-braces src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 2f17181d03f2353b x1  # readability-inconsistent-ifelse-braces src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
 723cc5c92ac690ef x1  # readability-inconsistent-ifelse-braces src/libs/services/scanner/impl/scanners/audiofile/Utils.cpp
@@ -1447,7 +1861,6 @@ cce539a41f8ac8a0 x1  # readability-named-parameter src/lms/ui/admin/debug/Databa
 6f87a239e6576711 x2  # readability-qualified-auto src/libs/core/impl/String.cpp
 cc72b86927ca3365 x2  # readability-qualified-auto src/libs/core/impl/String.cpp
 7dd7083c25096026 x1  # readability-qualified-auto src/libs/core/impl/media/Codec.cpp
-f28c56281454dfa1 x2  # readability-qualified-auto src/libs/muma/MumaResource.cpp
 e961999f758ca0e8 x1  # readability-qualified-auto src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
 fff17d32ebb27ada x1  # readability-qualified-auto src/libs/subsonic/impl/SubsonicResource.cpp
 772dd712e7a25779 x1  # readability-qualified-auto src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
@@ -1484,16 +1897,44 @@ dc95c1872b11e5b1 x1  # readability-redundant-inline-specifier src/lms/ui/admin/S
 632362fb015d35c5 x1  # readability-redundant-inline-specifier src/lms/ui/admin/ScanSettingsView.cpp
 765b36442ed82415 x1  # readability-redundant-inline-specifier src/lms/ui/admin/ScanSettingsView.cpp
 
+# --- readability-redundant-lambda-parameter-list ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# Style only.
+2467037dfdcc9c68 x1  # readability-redundant-lambda-parameter-list src/libs/core/impl/http/ProxyContinuation.cpp
+33f153801cbfd5a1 x7  # readability-redundant-lambda-parameter-list src/libs/muma/MumaResource.cpp
+e930cbf931cf7d0d x1  # readability-redundant-lambda-parameter-list src/libs/services/auth/impl/musicmanagement/UserSynchronizer.cpp
+af3a634579fd114c x2  # readability-redundant-lambda-parameter-list src/libs/services/scanner/impl/ScannerService.cpp
+eb10fe175415db4a x1  # readability-redundant-lambda-parameter-list src/libs/subsonic/impl/SubsonicResource.cpp
+382777cd0cdd4a53 x1  # readability-redundant-lambda-parameter-list src/lms/ui/LmsApplication.cpp
+c5c6a685dff1aeb0 x1  # readability-redundant-lambda-parameter-list src/lms/ui/admin/ScanSettingsView.cpp
+5e6452a021f51790 x1  # readability-redundant-lambda-parameter-list src/lms/ui/admin/ScannerController.cpp
+6b6a69b5dcf32fe8 x2  # readability-redundant-lambda-parameter-list src/lms/ui/admin/UserView.cpp
+1170bd4c80d8f6cb x2  # readability-redundant-lambda-parameter-list src/lms/ui/admin/UsersView.cpp
+fc1be83106c03bf7 x1  # readability-redundant-lambda-parameter-list src/tools/recommendation/LmsRecommendation.cpp
+
 # --- readability-redundant-member-init ---
 # NOT YET AUDITED.
-e0611dc1389a70a2 x1  # readability-redundant-member-init src/libs/core/impl/http/ProxyContinuation.cpp
 7e0729d9da8e30fc x1  # readability-redundant-member-init src/lms/ui/admin/ScanSettingsView.cpp
+
+# --- readability-redundant-nested-if ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# Style only.
+9739f4cec981a8ae x1  # readability-redundant-nested-if src/libs/audio/impl/taglib/ImageReader.cpp
+ff2d84b625016192 x2  # readability-redundant-nested-if src/libs/audio/impl/taglib/TagReader.cpp
+58378476934755ea x1  # readability-redundant-nested-if src/libs/core/impl/ChildProcess.cpp
+5e8e515eab59c865 x1  # readability-redundant-nested-if src/libs/subsonic/impl/AuthCache.cpp
+515cbd801246ff63 x1  # readability-redundant-nested-if src/libs/subsonic/impl/RequestContext.cpp
+9d8f1f7127257ae5 x1  # readability-redundant-nested-if src/lms/ui/SettingsView.cpp
 
 # --- readability-redundant-parentheses ---
 # Accepted wholesale on 2026-09-02 with the alpine 3.21 -> 3.24 bump of the tidy image
 # (LLVM 19.1 -> 22.1): this check did not exist in the old release, so every entry is
 # a new rule on unchanged code, not a new site. Audit the file when you next touch it;
 # a fresh finding under this check still fails the job.
+aa32c426f29878b2 x1  # readability-redundant-parentheses src/libs/database/impl/objects/Release.cpp
+fafbdbd8adda5f1e x1  # readability-redundant-parentheses src/libs/services/scanner/impl/ScannerService.cpp
 325922c81829658f x1  # readability-redundant-parentheses src/lms/ui/explore/TrackListHelpers.cpp
 
 # --- readability-redundant-typename ---
@@ -1525,6 +1966,85 @@ facd9d13be130abc x1  # readability-static-definition-in-anonymous-namespace src/
 # --- readability-suspicious-call-argument ---
 # NOT YET AUDITED.
 e030739f9942c691 x1  # readability-suspicious-call-argument src/lms/ui/admin/MediaLibraryModal.cpp
+
+# --- readability-trailing-comma ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# Layout only.
+3848430984db85b1 x1  # readability-trailing-comma src/libs/audio/impl/alsa/AudioOutputStream.cpp
+338694a298d0ac6c x1  # readability-trailing-comma src/libs/audio/impl/ffmpeg/ImageReader.cpp
+ae3db2f6e71ce0f3 x2  # readability-trailing-comma src/libs/audio/impl/ffmpeg/PcmDecoder.cpp
+45f5b53fdfc4c359 x4  # readability-trailing-comma src/libs/audio/impl/pulseaudio/AudioOutputStream.cpp
+462fd47b42f282a3 x4  # readability-trailing-comma src/libs/core/impl/ArchiveZipper.cpp
+7ec9869d430cc4c5 x1  # readability-trailing-comma src/libs/core/impl/JobScheduler.cpp
+196f8084265a2fbf x1  # readability-trailing-comma src/libs/core/impl/PartialDateTime.cpp
+32eee5521889ead8 x1  # readability-trailing-comma src/libs/core/impl/String.cpp
+2adb97ecadeae847 x1  # readability-trailing-comma src/libs/core/impl/UUID.cpp
+53f0db372f4649b5 x1  # readability-trailing-comma src/libs/database/impl/Db.cpp
+b1782fcab4ad0f0a x3  # readability-trailing-comma src/libs/database/impl/Db.cpp
+39986a10c57ab764 x1  # readability-trailing-comma src/libs/database/impl/objects/Artist.cpp
+08365def99773fac x1  # readability-trailing-comma src/libs/database/impl/objects/Cluster.cpp
+c4ffa37f57534f77 x2  # readability-trailing-comma src/libs/database/impl/objects/Release.cpp
+096ddafbeb6b79e0 x1  # readability-trailing-comma src/libs/database/impl/objects/Track.cpp
+f92550d8aab173bf x1  # readability-trailing-comma src/libs/image/impl/stb/Image.cpp
+1b9edd44d68d3208 x1  # readability-trailing-comma src/libs/muma/MumaResource.cpp
+a43bcea803d43328 x1  # readability-trailing-comma src/libs/services/auth/impl/musicmanagement/UserSynchronizer.cpp
+c77a20d52b832acd x1  # readability-trailing-comma src/libs/services/feedback/impl/listenbrainz/FeedbacksParser.cpp
+8346beeab27a32aa x3  # readability-trailing-comma src/libs/services/feedback/impl/listenbrainz/FeedbacksSynchronizer.cpp
+3e135996460ba89f x1  # readability-trailing-comma src/libs/services/podcast/impl/PodcastParsing.cpp
+ca636f23bb5448e9 x1  # readability-trailing-comma src/libs/services/podcast/impl/PodcastService.cpp
+f5909529d67bba8f x2  # readability-trailing-comma src/libs/services/podcast/impl/steps/RemoveEpisodesStep.cpp
+9d4d1680d0966bc0 x1  # readability-trailing-comma src/libs/services/podcast/impl/steps/RemovePodcastsStep.cpp
+113f299ceaad532c x4  # readability-trailing-comma src/libs/services/recommendation/impl/features/FeaturesEngine.cpp
+787b745256df3f2c x1  # readability-trailing-comma src/libs/services/scanner/impl/ScanStepSequence.cpp
+f42b1917e31a4443 x3  # readability-trailing-comma src/libs/services/scanner/impl/ScannerService.cpp
+cbddca120d667529 x1  # readability-trailing-comma src/libs/services/scanner/impl/scanners/audiofile/AudioFileScanOperation.cpp
+94d17b99ce724eb4 x1  # readability-trailing-comma src/libs/services/scanner/impl/scanners/audiofile/TrackMetadataParser.cpp
+c8e9eac7b195b800 x1  # readability-trailing-comma src/libs/services/scanner/impl/steps/ReleaseArtworkRules.cpp
+f0682bff7ec38c78 x1  # readability-trailing-comma src/libs/services/scanner/impl/steps/ScanStepArtistReconciliation.cpp
+fa52f088a8c62843 x3  # readability-trailing-comma src/libs/services/scanner/impl/steps/ScanStepCheckForRemovedFiles.cpp
+e44fed0617942717 x1  # readability-trailing-comma src/libs/services/scanner/impl/steps/ScanStepComputeClusterStats.cpp
+bdae21e5fbf595ed x1  # readability-trailing-comma src/libs/services/scanner/impl/steps/ScanStepScanFiles.cpp
+78318b250040492c x1  # readability-trailing-comma src/libs/som/impl/Network.cpp
+5592a43de4d574d5 x4  # readability-trailing-comma src/libs/subsonic/impl/SubsonicResource.cpp
+b2c8c59098d9aafe x1  # readability-trailing-comma src/libs/subsonic/impl/SubsonicResourceConfig.cpp
+832776ea47b32e53 x2  # readability-trailing-comma src/libs/subsonic/impl/SubsonicResponse.cpp
+293be1bba081a490 x12  # readability-trailing-comma src/libs/subsonic/impl/endpoints/Browsing.cpp
+d37cf7ee0b61035a x1  # readability-trailing-comma src/libs/subsonic/impl/endpoints/MediaAnnotation.cpp
+4511e3b70ac52ac9 x2  # readability-trailing-comma src/libs/subsonic/impl/endpoints/MediaRetrieval.cpp
+28ff1b68d1584c9c x1  # readability-trailing-comma src/libs/subsonic/impl/endpoints/Playlists.cpp
+c3d3cc95508218de x1  # readability-trailing-comma src/libs/subsonic/impl/endpoints/Podcast.cpp
+f38be3c410bdf795 x1  # readability-trailing-comma src/libs/subsonic/impl/endpoints/ScanScope.cpp
+5bfdd9ac0a95060b x6  # readability-trailing-comma src/libs/subsonic/impl/endpoints/Searching.cpp
+53bc2d5855140491 x1  # readability-trailing-comma src/libs/subsonic/impl/endpoints/SongsByPath.cpp
+0d7771d582099c6b x2  # readability-trailing-comma src/libs/subsonic/impl/endpoints/Spotify.cpp
+97d7bd54951674a9 x1  # readability-trailing-comma src/libs/subsonic/impl/endpoints/Transcoding.cpp
+dc9679fee770755a x1  # readability-trailing-comma src/libs/subsonic/impl/endpoints/transcoding/TranscodeDecision.cpp
+66e2fb70a1c49c46 x1  # readability-trailing-comma src/libs/subsonic/impl/payloads/ClientInfo.cpp
+9d99b9e816908b7b x1  # readability-trailing-comma src/libs/subsonic/impl/responses/Album.cpp
+faf6916b472899d5 x2  # readability-trailing-comma src/libs/subsonic/impl/responses/Lyrics.cpp
+dc6b79fb9039aadd x1  # readability-trailing-comma src/libs/subsonic/impl/responses/Song.cpp
+c00365b4c95f6162 x4  # readability-trailing-comma src/lms/main.cpp
+1e26afa4458f0030 x1  # readability-trailing-comma src/lms/ui/Auth.cpp
+b00d85a2c59eccb1 x1  # readability-trailing-comma src/lms/ui/LmsApplication.cpp
+c18cc229be1d17a8 x4  # readability-trailing-comma src/lms/ui/SettingsView.cpp
+e0f8b9e33080329f x1  # readability-trailing-comma src/lms/ui/Utils.cpp
+e3e6a8fe0b682ab2 x4  # readability-trailing-comma src/lms/ui/admin/ScanSettingsView.cpp
+f489292797ec025c x1  # readability-trailing-comma src/lms/ui/common/PasswordValidator.cpp
+c961462bd3a7e1bd x7  # readability-trailing-comma src/lms/ui/explore/ArtistCollector.cpp
+606f4121c218cc34 x1  # readability-trailing-comma src/lms/ui/explore/ArtistType.cpp
+6b766c76f1bd70df x1  # readability-trailing-comma src/lms/ui/explore/Filters.cpp
+984ea309668509a3 x1  # readability-trailing-comma src/lms/ui/explore/ReleaseHelpers.cpp
+c32243281fb8421b x1  # readability-trailing-comma src/lms/ui/explore/ReleaseView.cpp
+28d650279b8c0b41 x2  # readability-trailing-comma src/tools/recommendation/LmsRecommendation.cpp
+
+# --- readability-trivial-switch ---
+# Accepted on 2026-12-18 with the alpine 3.24 -> 3.25 bump of the tidy image
+# (LLVM 22.1 -> 23.1): a new rule on unchanged code, not a new site.
+# Style only.
+da32eade3c207a3d x1  # readability-trivial-switch src/libs/audio/impl/pulseaudio/AudioOutput.cpp
+8ab93a52542b60b6 x1  # readability-trivial-switch src/libs/audio/impl/pulseaudio/AudioOutputStream.cpp
+e1ec7a4b989f8ab0 x1  # readability-trivial-switch src/libs/subsonic/impl/responses/Song.cpp
 
 # --- readability-use-concise-preprocessor-directives ---
 # Accepted wholesale on 2026-09-02 with the alpine 3.21 -> 3.24 bump of the tidy image
